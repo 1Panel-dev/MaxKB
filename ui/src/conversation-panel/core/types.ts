@@ -59,7 +59,8 @@ export interface SendMessageOptions {
   message: ChatContent // 后端 message dict {content,type,image_list?,...}
   newQuestion: boolean // true=新增 question(新 USER 气泡 + 新 answer 消息);false=续跑已存在的 assistant 消息
   questionContent?: ChatContent // newQuestion=true 时 USER 气泡展示的 content 项，缺省用 message
-  reChat?: boolean
+  reChat?: boolean // 透传后端 re_chat;不影响前端已有内容
+  replaceContent?: boolean // true=收到首个分片时清空目标回答(重新生成);表单续跑保留已有内容并按 id 合并
   formData?: Dict<unknown>
   position?: unknown
   chatRecordId?: string | null

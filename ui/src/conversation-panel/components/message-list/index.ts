@@ -264,7 +264,7 @@ export function createMessageListStore(deps: MessageListDeps) {
       () => chatMessage(cid, payload),
       (chunk) => {
         if (chunk?.chat_record_id && !target.recordId) target.recordId = chunk.chat_record_id
-        if (opts.reChat && !replacementStarted) {
+        if (opts.replaceContent && !replacementStarted) {
           target.content = []
           target.record = undefined
           target.write_ed = false
@@ -290,7 +290,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     const index = messages.value.indexOf(message)
     const question = messages.value[index - 1]
     if (index < 1 || question?.role !== 'USER' || !question.content[0]) return
-    sendMessage({ message: question.content[0], newQuestion: false, reChat: true, chatRecordId: message.recordId })
+    sendMessage({ message: question.content[0], newQuestion: false, reChat: true, replaceContent: true, chatRecordId: message.recordId })
   }
 
   // 优雅停止:仅通知后端取消,本地流继续读到 [DONE] 自行结束
