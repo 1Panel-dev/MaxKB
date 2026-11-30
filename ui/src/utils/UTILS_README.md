@@ -109,9 +109,8 @@ isWorkspaceResource 仅匹配 workspace，不包含 workspace-shared；未配置
 
 ## VNode 插槽内容判断
 
-组件需要根据插槽是否存在真实渲染内容决定是否显示触发器或操作区时，使用
-`vnode.ts` 导出的 `hasRenderableSlotContent()`。该函数会递归检查 Fragment，并忽略空白文本、
-注释和空 Fragment；不要仅通过 `$slots.xxx` 判断带 `v-if` 的条件插槽是否有可见内容。
+按插槽可见内容决定入口显隐时，使用 vnode.ts 的 hasRenderableSlotContent()。
+它递归检查 Fragment，忽略空白、注释和空 Fragment；不能仅用 $slots.xxx 判断条件插槽是否可见。
 
 ## 消息提示
 
