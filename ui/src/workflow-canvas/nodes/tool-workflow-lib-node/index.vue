@@ -6,7 +6,7 @@ import type { ToolFieldConfig, ToolInputField, ToolOutputField } from '../tool-b
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
 import JsonInput from '@/components/codemirror-editor/Json.vue'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { createAnchorGuard, handleNodeWheel } from '@/workflow-canvas/core/utils'
 import { useWorkflowStore } from '@/workflow-canvas/store'

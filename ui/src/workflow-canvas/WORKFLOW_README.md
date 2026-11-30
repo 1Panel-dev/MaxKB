@@ -52,9 +52,12 @@ src/workflow-canvas/
 
 节点容器统一通过 `handleNodeWheel()` 隔离滚轮冒泡，保留下拉浮层等内部区域的原生滚动，避免画布处理滚轮并取消默认滚动。
 
-`component/NodeCascader.vue` 提供上游变量选择，已在内部统一管理下拉层的锚点保护，使用方无需重复接入。
+`component/node-cascader/index.vue` 提供上游变量选择，已在内部统一管理下拉层的锚点保护，使用方无需重复接入。
 组件在选值回写及 Vue 更新完成后触发表单校验，清空统一回写空数组；`validateEvent` 默认为
 `true`，设为 `false` 可关闭自动校验。
+上游字段配置变化或展开下拉时刷新选项。图片理解、视频理解、图生视频首帧和文档内容提取复用
+同目录 `node-reference.ts` 的 `getRequiredReferenceRules()`。失焦、选值变化和整表校验时，无可用选项统一提示「请选择」，
+保留原路径以便来源恢复后回显。
 下拉展开时通过 `document` 捕获阶段的 `pointerdown` 处理外部点击，排除组件内部的输入框和
 未 Teleport 的下拉面板；关闭及卸载时移除监听。不要移除节点容器的鼠标事件隔离来恢复外部关闭，
 以免操作表单时触发画布拖拽。
@@ -182,7 +185,7 @@ System 资源管理合并普通与共享模型，System 共享范围仅返回标
 
 节点自身的表单、状态和专属校验留在节点目录；多个节点共享且属于画布基础协议的能力才上移到
 `core`。节点应复用 `core/node-container/index.vue`，需要选择上游节点字段时复用
-`component/NodeCascader.vue`。
+`component/node-cascader/index.vue`。
 
 复杂节点中的普通表单区块直接放在节点 `index.vue`，避免为简单字段读写增加 Props、Emits 和
 中间 computed。独立弹窗、资源选择等具有完整交互边界的能力放在节点目录的 `component/` 下；

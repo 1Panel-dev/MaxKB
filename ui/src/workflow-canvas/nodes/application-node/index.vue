@@ -6,7 +6,7 @@ import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
 import { APPLICATION_TYPE } from '@/api/enums'
 import ApplicationApi from '@/api/admin/workspace/application/application'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { WorkflowMode, WorkflowNodeType } from '@/workflow-canvas/types'
 

@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import type { ModelItem, ModelProviderItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
+import { getRequiredReferenceRules } from '@/workflow-canvas/component/node-cascader/node-reference'
 import NodeModelSelect from '@/workflow-canvas/component/node-model-select/index.vue'
 import { FILE_REFERENCE_EXAMPLE, START_NODE_REFERENCES } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
@@ -156,11 +157,7 @@ onMounted(() => {
         </el-form-item>
 
         <!-- 首帧图片 -->
-        <el-form-item
-          class="mk-hide-asterisk"
-          prop="first_frame_url"
-          :rules="{ required: true, message: t('workflow.imageToVideo.firstFrame.requiredMessage'), trigger: 'change' }"
-        >
+        <el-form-item class="mk-hide-asterisk" prop="first_frame_url" :rules="getRequiredReferenceRules(model)">
           <template #label>
             <span class="flex-align-center gap-1">
               <span class="mk-required">{{ t('workflow.imageToVideo.firstFrame.label') }}</span>
