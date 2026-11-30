@@ -113,7 +113,10 @@ function toUrl(url?: string) {
         <el-divider />
         <MkDropdownMenu>
           <!-- 修改密码 -->
-          <MkDropdownItem @click="handleOpenChangePassword" v-if="perm.system.other.changePassword()">
+          <MkDropdownItem
+            @click="handleOpenChangePassword"
+            v-if="perm.system.other.changePassword() && user.userInfo?.source === LOGIN_METHOD.LOCAL"
+          >
             <template #icon><MkIcon name="icon-key_outlined" /></template>
             <span>{{ t('auth.changePassword.title') }}</span>
           </MkDropdownItem>

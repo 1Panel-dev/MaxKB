@@ -14,13 +14,19 @@ from common.auth.struct.permission import Permission
 from common.constants.authentication_type import UserType
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
-from common.exception.app_exception import AppUnauthorizedFailed
+from common.exception.app_exception import AppApiException, AppUnauthorizedFailed
+from common.utils.common import password_encrypt
+from chat.serializers.chat_user_serializer import ChatUserAccessTokenV3Serializer
 from role_setting.models import RolePermission, RoleSetting, UserRoleRelation
 from system_manage.models import ChatUser, UserGroup, UserGroupRelation
 from system_manage.models.log_management import Log
 from system_manage.serializers import user_group_resource_permission as user_group_resource_permission_serializer
 from system_manage.serializers import user_resource_permission as user_resource_permission_serializer
-from system_manage.serializers.chat_user import ChatUserSerializer
+from system_manage.serializers.chat_user import (
+    ChatUserProfileSerializer,
+    ChatUserSerializer,
+    RePasswordSerializer as ChatUserRePasswordSerializer,
+)
 from system_manage.views import (
     resource_chat_user_group,
     user_group_resource_permission,
@@ -706,6 +712,92 @@ class ChatUserEditTests(TestCase):
         operate.re_password({"password": "Password1!", "re_password": "Password1!"}, with_valid=True)
 
         self.assertTrue(UserGroupRelation.objects.filter(user=user, group=group).exists())
+
+
+class ThirdPartyChatUserPasswordTests(TestCase):
+    def setUp(self):
+        self.password = "Password1!"
+        self.encrypted_password = password_encrypt(self.password)
+        self.user = ChatUser.objects.create(
+            username="third-party-chat-user",
+            nick_name="Third Party Chat User",
+            email="third-party-chat-user@example.com",
+            password=self.encrypted_password,
+            source="lark",
+        )
+
+    def test_chat_user_management_password_change_rejects_third_party_user(self):
+        operate = ChatUserSerializer.Operate(data={"id": self.user.id})
+
+        with self.assertRaises(AppApiException):
+            operate.re_password({"password": "Password2!", "re_password": "Password2!"}, with_valid=True)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
+
+    def test_current_chat_user_password_change_rejects_third_party_user(self):
+        serializer = ChatUserRePasswordSerializer(data={"password": "Password2!", "re_password": "Password2!"})
+
+        with self.assertRaises(AppApiException):
+            serializer.reset_password(self.user.id)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
+
+    def test_chat_user_local_login_rejects_third_party_user(self):
+        with patch.object(
+            ChatUserAccessTokenV3Serializer,
+            "_get_login_policy",
+            return_value=("chat-user", -1, 5, 10),
+        ):
+            with self.assertRaises(AppApiException):
+                ChatUserAccessTokenV3Serializer.local_login(
+                    {"username": self.user.username, "password": self.password},
+                    access_token=None,
+                )
+
+    def test_current_chat_user_password_change_rejects_local_session_for_third_party_user(self):
+        serializer = ChatUserRePasswordSerializer(data={"password": "Password2!", "re_password": "Password2!"})
+
+        with self.assertRaises(AppApiException):
+            serializer.reset_password(self.user.id, source="LOCAL")
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
+
+    def test_chat_user_profile_does_not_mask_third_party_source_with_local_login(self):
+        with patch("system_manage.serializers.chat_user.DatabaseModelManage.get_model", return_value=None):
+            profile = ChatUserProfileSerializer().profile(self.user, source="LOCAL")
+
+        self.assertEqual(profile["source"], "lark")
+
+
+class EffectiveChatUserLoginSourceTests(TestCase):
+    def setUp(self):
+        self.password = "Password1!"
+        self.encrypted_password = password_encrypt(self.password)
+        self.user = ChatUser.objects.create(
+            username="local-chat-user-with-sso-session",
+            nick_name="Local Chat User",
+            email="local-chat-user-with-sso-session@example.com",
+            password=self.encrypted_password,
+            source="LOCAL",
+        )
+
+    def test_chat_user_profile_uses_login_source(self):
+        with patch("system_manage.serializers.chat_user.DatabaseModelManage.get_model", return_value=None):
+            profile = ChatUserProfileSerializer().profile(self.user, source="OIDC")
+
+        self.assertEqual(profile["source"], "OIDC")
+
+    def test_current_chat_user_password_change_rejects_third_party_login_source(self):
+        serializer = ChatUserRePasswordSerializer(data={"password": "Password2!", "re_password": "Password2!"})
+
+        with self.assertRaises(AppApiException):
+            serializer.reset_password(self.user.id, source="OIDC")
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
 
 
 class ChatUserDeleteTests(TestCase):

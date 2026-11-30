@@ -25,9 +25,18 @@ from common.utils.rsa_util import decrypt
 from maxkb.const import CONFIG
 from system_manage.models import ChatUser, UserGroup, UserGroupRelation
 from system_manage.models.chat_user_token_quota import ChatUserTokenQuota, QuotaType
-from users.serializers.user import PASSWORD_REGEX
+from users.serializers.user import PASSWORD_REGEX, _is_default_password
 
 application_third_party_version, application_third_party_get_key = Cache_Version.APPLICATION_THIRD_PARTY.value
+
+
+def _is_local_source(source):
+    return str(source or "").upper() == "LOCAL"
+
+
+def _ensure_local_chat_user(user, source=None):
+    if not user or not _is_local_source(user.source) or (source is not None and not _is_local_source(source)):
+        raise AppApiException(1005, _("Third-party users cannot change passwords"))
 
 
 def clear_application_third_party_chat_user_cache(usernames):
@@ -433,6 +442,7 @@ class ChatUserSerializer(serializers.Serializer):
                         raise AppApiException(500, _("Invalid encrypted data"))
                 ChatUserSerializer.RePasswordInstance(data=instance).is_valid(raise_exception=True)
             user = ChatUser.objects.filter(id=self.data.get("id")).first()
+            _ensure_local_chat_user(user)
             user.password = password_encrypt(instance.get("password"))
             user.save()
             return True
@@ -677,11 +687,12 @@ class RePasswordSerializer(serializers.Serializer):
             )
         return True
 
-    def reset_password(self, user_id):
+    def reset_password(self, user_id, source=None):
         """
         修改密码
         :return: 是否成功
         """
+        _ensure_local_chat_user(ChatUser.objects.filter(id=user_id).first(), source)
         if self.is_valid():
             QuerySet(ChatUser).filter(id=user_id).update(password=password_encrypt(self.data.get("password")))
             return True
@@ -689,7 +700,7 @@ class RePasswordSerializer(serializers.Serializer):
 
 class ChatUserProfileSerializer(serializers.Serializer):
     @staticmethod
-    def profile(user: ChatUser):
+    def profile(user: ChatUser, source=None):
         """
           获取对话用户详情
         @param user: 用户对象
@@ -697,6 +708,7 @@ class ChatUserProfileSerializer(serializers.Serializer):
         """
         if not user:
             return {}
+        login_source = source or user.source
         license_is_valid = DatabaseModelManage.get_model("license_is_valid") or (lambda: False)
         license_is_valid = license_is_valid() if license_is_valid() is not None else False
         token_quota = None
@@ -716,8 +728,11 @@ class ChatUserProfileSerializer(serializers.Serializer):
             "nick_name": user.nick_name,
             "email": user.email,
             "language": user.language,
-            "source": user.source,
+            "source": login_source,
             "token_quota": token_quota,
+            "is_edit_password": _is_default_password(CONFIG.get("DEFAULT_PASSWORD", "MaxKB@123.."), user.password)
+            if str(login_source or "").upper() == "LOCAL"
+            else False,
         }
 
 

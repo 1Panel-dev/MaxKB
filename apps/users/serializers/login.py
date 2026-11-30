@@ -21,7 +21,6 @@ from common.exception.app_exception import AppApiException
 from common.utils.common import get_random_chars, needs_password_upgrade, password_encrypt, password_verify
 from common.utils.logger import maxkb_logger
 from common.utils.rsa_util import decrypt
-from django.core import signing
 from django.core.cache import cache
 from django.utils.translation import gettext_lazy as _
 from maxkb.const import CONFIG
@@ -106,7 +105,7 @@ class LoginSerializer(serializers.Serializer):
     def _authenticate(username: str, password: str) -> User | None:
         """校验用户名密码，失败记录计数并抛异常"""
         user = User.objects.filter(username=username).first()
-        if not user or not password_verify(password, user.password):
+        if not user or str(user.source).upper() != "LOCAL" or not password_verify(password, user.password):
             return None
 
         # Transparently upgrade legacy MD5 hash to PBKDF2
@@ -118,7 +117,7 @@ class LoginSerializer(serializers.Serializer):
     @staticmethod
     def _issue_token(user: User) -> str:
         """签发登录 token 并写入缓存"""
-        token = SystemToken(str(user.id), AuthenticationType.SYSTEM_USER).to_token()
+        token = SystemToken(str(user.id), AuthenticationType.SYSTEM_USER, source="LOCAL").to_token()
         version, get_key = Cache_Version.TOKEN.value
         cache.set(get_key(token), user, timeout=CONFIG.get_session_timeout(), version=version)
         return token

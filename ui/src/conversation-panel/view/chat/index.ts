@@ -98,7 +98,9 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
     rename: api.rename,
     account: computed(() => {
       const profile = user.chatUserProfile
-      return profile?.username ? { nickName: profile.nick_name, username: profile.username, token_quota: profile.token_quota } : null
+      return profile?.username
+        ? { nickName: profile.nick_name, username: profile.username, source: profile.source, token_quota: profile.token_quota }
+        : null
     }),
     appInfo,
   })

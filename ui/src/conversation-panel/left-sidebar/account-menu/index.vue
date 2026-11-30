@@ -3,7 +3,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/locales/config'
-import { QUOTA_TYPE } from '@/api/enums'
+import { LOGIN_METHOD, QUOTA_TYPE } from '@/api/enums'
 import ChatUserApi from '@/api/chat/chat-user'
 import { useConversationListStore } from '../conversation-list/index'
 import ApiKeyDialog from './ApiKeyDialog.vue'
@@ -118,7 +118,7 @@ const goLogin = () => {
         <el-divider />
         <MkDropdownMenu>
           <!-- 修改密码 -->
-          <MkDropdownItem @click="userPwdDialogRef?.open()">
+          <MkDropdownItem v-if="account?.source === LOGIN_METHOD.LOCAL" @click="userPwdDialogRef?.open()">
             <template #icon><MkIcon name="icon-key_outlined" /></template>
             <span>{{ t('auth.changePassword.title') }}</span>
           </MkDropdownItem>

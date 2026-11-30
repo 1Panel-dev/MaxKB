@@ -29,40 +29,42 @@ def get_key():
 
 
 class SystemToken:
-    def __init__(self, user_id, _type: AuthenticationType, **kwargs):
+    def __init__(self, user_id, _type: AuthenticationType, source=None, **kwargs):
         self.id = user_id
         self.type = _type
+        self.source = source
         self.kwargs = kwargs
 
     def to_dict(self):
+        details = {"id": str(self.id), "type": str(self.type.value)}
+        if self.source:
+            details["source"] = str(self.source)
         if self.kwargs:
-            return {"user_id": self.id, "type": str(self.type.value), "kwargs": self.kwargs}
-        return {"id": str(self.id), "type": str(self.type.value)}
+            details["kwargs"] = self.kwargs
+        return details
 
     def to_token(self):
         return signing.dumps(self.to_dict(), key=get_key())
 
 
 class ChatToken:
-    def __init__(self, user_id, _type: AuthenticationType, login_type: str, **kwargs):
+    def __init__(self, user_id, _type: AuthenticationType, login_type: str, source=None, **kwargs):
         self.id = user_id
         self.type = _type
         self.login_type = login_type
+        self.source = source or login_type
         self.kwargs = kwargs
 
     def to_dict(self):
-        if self.kwargs:
-            return {
-                "id": str(self.id),
-                "type": str(self.type.value),
-                "login_type": str(self.login_type),
-                "kwargs": self.kwargs,
-            }
-        return {
+        details = {
             "id": str(self.id),
             "type": str(self.type.value),
             "login_type": str(self.login_type),
+            "source": str(self.source),
         }
+        if self.kwargs:
+            details["kwargs"] = self.kwargs
+        return details
 
     def to_token(self):
         return signing.dumps(self.to_dict(), key=get_key())
@@ -73,6 +75,17 @@ def parse_token(token):
     _type = details.get("type")
     if _type:
         if _type == AuthenticationType.SYSTEM_USER.value:
-            return SystemToken(details.get("id"), details.get("type"), **details.get("kwargs", {}))
-        return ChatToken(details.get("id"), details.get("type"), details.get("login_type"), **details.get("kwargs", {}))
+            return SystemToken(
+                details.get("id") or details.get("user_id"),
+                details.get("type"),
+                source=details.get("source"),
+                **details.get("kwargs", {}),
+            )
+        return ChatToken(
+            details.get("id"),
+            details.get("type"),
+            details.get("login_type"),
+            source=details.get("source"),
+            **details.get("kwargs", {}),
+        )
     raise AppAuthenticationFailed(1001, "")

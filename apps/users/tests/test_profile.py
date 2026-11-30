@@ -32,12 +32,12 @@ class UserProfilePasswordCacheTests(SimpleTestCase):
         )
         self.auth = Auth(roles=set(), permissions={})
 
-    def _profile(self):
+    def _profile(self, source=None):
         with (
             patch("users.serializers.user.DatabaseModelManage.get_model", return_value=None),
             patch("users.serializers.user.get_workspace_list_by_user", return_value=[]),
         ):
-            return UserProfileSerializer().profile(self.user, self.auth)
+            return UserProfileSerializer().profile(self.user, self.auth, source=source)
 
     def test_profile_caches_default_password_check_for_same_hash(self):
         with patch("users.serializers.user.password_verify", return_value=True) as verify_password:
@@ -57,3 +57,17 @@ class UserProfilePasswordCacheTests(SimpleTestCase):
         self.assertTrue(first["is_edit_password"])
         self.assertFalse(second["is_edit_password"])
         self.assertEqual(verify_password.call_count, 2)
+
+    def test_profile_uses_login_source_for_password_visibility(self):
+        profile = self._profile(source="OIDC")
+
+        self.assertEqual(profile["source"], "OIDC")
+        self.assertFalse(profile["is_edit_password"])
+
+    def test_profile_does_not_mask_third_party_source_with_local_login(self):
+        self.user.source = "lark"
+
+        profile = self._profile(source="LOCAL")
+
+        self.assertEqual(profile["source"], "lark")
+        self.assertFalse(profile["is_edit_password"])

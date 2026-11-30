@@ -10,6 +10,7 @@ export type ConversationAppInfo = ChatApplicationProfile
 export interface ConversationAccount {
   nickName?: string
   username?: string
+  source?: string
   token_quota?: ChatUserProfile['token_quota']
 }
 

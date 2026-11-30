@@ -45,7 +45,11 @@ export function createDebugConversation(application: Readonly<Ref<ApplicationDet
     pageConversations: api.pageConversations,
     remove: api.remove,
     rename: api.rename,
-    account: computed(() => (user.userInfo ? { nickName: user.userInfo.nick_name, username: user.userInfo.username } : null)),
+    account: computed(() =>
+      user.userInfo
+        ? { nickName: user.userInfo.nick_name, username: user.userInfo.username, source: user.userInfo.source }
+        : null,
+    ),
     appInfo,
   })
   const msgs = createMessageListStore({

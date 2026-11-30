@@ -138,7 +138,7 @@ class ChatUserAccessTokenV3Serializer(serializers.Serializer):
 
         user = ChatUser.objects.filter(username=username).first()
 
-        if not user or not password_verify(password, user.password):
+        if not user or str(user.source).upper() != "LOCAL" or not password_verify(password, user.password):
             cls._handle_failed_login(scope, username, failed_attempts, lock_time)
             raise AppApiException(500, _("The username or password is incorrect"))
 

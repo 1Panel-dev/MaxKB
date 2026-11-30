@@ -406,7 +406,7 @@ class ResetCurrentUserPasswordView(APIView):
             except Exception:
                 raise AppApiException(500, _("Invalid encrypted data"))
         serializer_obj = RePasswordSerializer(data=request_data)
-        if serializer_obj.reset_password(request.user.id):
+        if serializer_obj.reset_password(request.user.id, request.user.kwargs.get("source")):
             version, get_key = Cache_Version.CHAT_USER_TOKEN.value
             auth = request.META.get("HTTP_AUTHORIZATION")
             cache.delete(get_key(token=auth), version=version)
@@ -426,7 +426,12 @@ class ChatUserProfileView(APIView):
         responses=UserProfileAPI.get_response(),
     )
     def get(self, request: Request):
-        return result.success(ChatUserProfileSerializer().profile(request.user))
+        return result.success(
+            ChatUserProfileSerializer().profile(
+                request.user.profile,
+                source=request.user.kwargs.get("source"),
+            )
+        )
 
 
 class Logout(APIView):
