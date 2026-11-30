@@ -63,7 +63,7 @@ function getRefreshFieldList() {
     value: field.field ?? field.variable,
   }))
   const apiFields = (cloneDeep(baseNode?.properties.api_input_field_list ?? []) as SourceField[]).map((field: SourceField) => ({
-    label: field.name ?? field.variable,
+    label: field.name || field.variable,
     value: field.variable,
   }))
   return [...userFields, ...apiFields]
