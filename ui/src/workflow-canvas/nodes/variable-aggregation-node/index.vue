@@ -192,7 +192,6 @@ onBeforeUnmount(() => {
                   v-if="formData.strategy === 'variable_to_dict'"
                   class="small w-25 shrink-0"
                   :prop="`group_list.${gIndex}.variable_list.${vIndex}.key`"
-                  :rules="{ whitespace: true, required: true, message: t('workflow.variableAggregation.key.requiredMessage'), trigger: 'blur' }"
                 >
                   <el-input v-model="item.key" :placeholder="t('workflow.variableAggregation.key.placeholder')" maxlength="256" />
                 </el-form-item>
