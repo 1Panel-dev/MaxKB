@@ -147,7 +147,7 @@ class LoginSerializer(serializers.Serializer):
             LoginSerializer._validate_captcha(username, captcha, failed_attempts, lock_time)
 
         # 验证用户凭据：先按用户名查找，再用 password_verify 验证密码
-        user = User.objects.filter(username=username).first()
+        user = User.objects.filter(username=username, source='LOCAL').first()
 
         if not user or not password_verify(password, user.password):
             LoginSerializer._handle_failed_login(username, failed_attempts, lock_time)
@@ -170,6 +170,7 @@ class LoginSerializer(serializers.Serializer):
                 "username": user.username,
                 "id": str(user.id),
                 "email": user.email,
+                "source": "LOCAL",
                 "type": AuthenticationType.SYSTEM_USER.value,
             }
         )

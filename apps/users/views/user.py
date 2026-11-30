@@ -399,7 +399,7 @@ class ResetCurrentUserPasswordView(APIView):
             except Exception as e:
                 raise AppApiException(500, _("Invalid encrypted data"))
         serializer_obj = ResetCurrentUserPassword(data=request_data)
-        if serializer_obj.reset_password(request.user.id):
+        if serializer_obj.reset_password(request.user.id, getattr(request.auth, "source", None)):
             version, get_key = Cache_Version.TOKEN.value
             cache.delete(get_key(token=request.auth), version=version)
             return result.success(True)

@@ -61,6 +61,12 @@ PASSWORD_REGEX = re.compile(
 version, get_key = Cache_Version.SYSTEM.value
 
 
+def _ensure_local_user(user=None, source=None):
+    login_source = source or (user.source if user else None)
+    if login_source and str(login_source).upper() != "LOCAL":
+        raise AppApiException(1005, _("Third-party users cannot change passwords"))
+
+
 # 验证码校验相关的安全限制
 MAX_VERIFY_CODE_ATTEMPTS = 5
 VERIFY_CODE_EXPIRE_SECONDS = 10 * 60
@@ -210,16 +216,17 @@ class UserProfileSerializer(serializers.Serializer):
             )
             role_name = [relation.role.role_name for relation in user_role_relations]
 
+        login_source = getattr(auth, "source", None) or user.source
         return {
             'id': user.id,
             'username': user.username,
             'nick_name': user.nick_name,
             'email': user.email,
-            'source': user.source,
+            'source': login_source,
             'role': auth.role_list,
             'permissions': auth.permission_list,
             'is_edit_password': password_verify(CONFIG.get('DEFAULT_PASSWORD', 'MaxKB@123..'),
-                                                user.password) if user.source == 'LOCAL' else False,
+                                                user.password) if str(login_source).upper() == 'LOCAL' else False,
             'language': user.language,
             'workspace_list': workspace_list,
             'role_name': role_name
@@ -626,6 +633,7 @@ class UserManageSerializer(serializers.Serializer):
                         raise AppApiException(500, _("Invalid encrypted data"))
                 UserManageSerializer.RePasswordInstance(data=instance).is_valid(raise_exception=True)
             user = User.objects.filter(id=self.data.get('id')).first()
+            _ensure_local_user(user)
             user.password = password_encrypt(instance.get('password'))
             user.save()
             return True
@@ -1100,9 +1108,15 @@ class RePasswordSerializer(serializers.Serializer):
         """
         if self.is_valid():
             email = self.data.get("email")
-            QuerySet(User).filter(email=email).update(
-                password=password_encrypt(self.data.get('password')))
-            return True
+            password = password_encrypt(self.data.get('password'))
+            if QuerySet(User).filter(email=email, source="LOCAL").update(password=password):
+                return True
+            user = QuerySet(User).filter(email=email).first()
+            _ensure_local_user(user)
+            if user:
+                QuerySet(User).filter(email=email).update(password=password)
+                return True
+            return False
 
 
 class ResetCurrentUserPassword(serializers.Serializer):
@@ -1144,12 +1158,16 @@ class ResetCurrentUserPassword(serializers.Serializer):
                                   ExceptionCodeConstants.PASSWORD_NOT_EQ_RE_PASSWORD.value.message)
         return True
 
-    def reset_password(self, user_id: str):
+    def reset_password(self, user_id: str, source=None):
         """
         修改密码
         :return: 是否成功
         """
         if self.is_valid():
+            if source is None:
+                _ensure_local_user(User.objects.filter(id=user_id).first())
+            else:
+                _ensure_local_user(source=source)
             QuerySet(User).filter(id=user_id).update(
                 password=password_encrypt(self.data.get('password')))
             return True
