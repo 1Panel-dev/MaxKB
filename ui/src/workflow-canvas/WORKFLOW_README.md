@@ -336,11 +336,19 @@ AI 对话节点的 `component/resource-setting` 仅渲染技能卡片内的 MCP�
 工具和 Skills 的添加入口复用 `SelectToolDialog`，智能体入口使用 `SelectApplicationDialog`；
 工具选择从 `resourceWorkspaceId` 注入读取详情所属空间，通过 `workspaceId` 传给弹窗，简易智能体与 AI 对话节点共用此流程。
 System 共享资源不展示智能体分组，也不挂载智能体选择弹窗。
-Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。确认后同时更新执行用的
-ID 数组及 `tool_list`、`skill_tool_list`、`application_list` 回显快照；移除时同步清理快照，
-取消不更新节点，旧数据缺少快照时继续显示 ID。
+Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。确认后只更新执行用的
+ID 数组，不在节点中保存回显快照；节点加载时清除旧数据遗留的 `tool_list`、`skill_tool_list`、
+`application_list`。取消不更新节点。
 标题、输出执行过程开关与 `mk-white-card` 由节点入口维护。组件通过 `setting`
 读取资源配置、通过 `update` 提交局部变更；资源选项由 Props 传入，未接入数据源时默认为空数组。
+回显按 ID 先查资源选项，再查本组件内记住的弹窗返回结果（不写入节点），都缺失时显示 ID。
+
+AI 对话节点的回显选项来自工作流 Store，查询条件与选择弹窗一致：`getToolList` / `getSkillToolList`
+通过各范围的 `getAllTool` 查询自有工具和 Skills（Workspace 带根目录 `folder_id`，System 资源管理带
+`workspace_id`，空间未就绪时返回空数组）；`getSharedToolList` / `getSharedSkillToolList` 通过
+`getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组；
+`getApplicationList` 查询已发布智能体，不支持的范围返回空数组。自有与共享分别缓存和存储，
+传给资源设置时合并；节点在 `resourceWorkspaceId` 就绪或切换时重新加载。
 
 AI 对话节点的提示词、历史记录、视觉理解和输出思考表单直接在节点入口维护，统一使用全局
 `MdEditorMagnify` 和节点表单样式。AI 对话、LLM、图片理解和视频理解的系统提示词生成统一使用
