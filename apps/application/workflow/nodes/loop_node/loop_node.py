@@ -119,7 +119,8 @@ class LoopNode(INode):
         if loop_type == "ARRAY":
             iterator = _generate_loop_array(array, start_index=start_index)
         elif loop_type == "LOOP":
-            iterator = _generate_while_loop(number or MAX_LOOP_COUNT, start_index=start_index)
+            # 无限循环以 MAX_LOOP_COUNT 作为上限
+            iterator = _generate_while_loop(MAX_LOOP_COUNT, start_index=start_index)
         else:
             iterator = _generate_loop_number(number, start_index=start_index)
         self._workflow_params = workflow_params
