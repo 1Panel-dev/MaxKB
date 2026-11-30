@@ -191,7 +191,7 @@ class SystemChatUserView(APIView):
             get_operation_object=lambda r, k: get_batch_delete_user_operation_object(r.data.get("ids", [])),
         )
         def post(self, request: Request):
-            return result.success(ChatUserSerializer.BatchDeleteInstance({"ids": request.data}).batch_delete())
+            return result.success(ChatUserSerializer.BatchDeleteInstance(data={"ids": request.data}).batch_delete())
 
     class BatchAddGroup(APIView):
         authentication_classes = [TokenAuth]
