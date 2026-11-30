@@ -168,7 +168,7 @@ async function handleOpenCreateParagraph(position?: number) {
 }
 
 async function handleOpenParagraphDetail(paragraph: ParagraphItem, initialMode: 'detail' | 'edit' = 'detail') {
-  if (loading.value) return
+  if (loading.value || isWorkspaceSharedResource()) return
   editDialogMounted.value = true
   await nextTick()
   editDialogRef.value?.open(paragraph, initialMode)
@@ -362,9 +362,9 @@ onMounted(() => {
               <el-card
                 :id="`paragraph-${paragraph.id}`"
                 shadow="never"
-                class="mk-paragraph-card relative cursor-pointer overflow-visible!"
+                class="mk-paragraph-card relative overflow-visible!"
                 body-class="overflow-visible!"
-                :class="{ selectable: batchMode, active: batchMode && selectedParagraphIds.includes(paragraph.id), disabled: !paragraph.is_active }"
+                :class="{ 'cursor-pointer': !isWorkspaceSharedResource(), selectable: batchMode, active: batchMode && selectedParagraphIds.includes(paragraph.id), disabled: !paragraph.is_active }"
                 @click="handleClickParagraphCard(paragraph)"
               >
                 <div

@@ -74,9 +74,10 @@ const { knowledge, resourceApi } = useKnowledgeDetailContext()
 /* 图片分段详情：取首个分段，弹窗关闭后卸载。 */
 const paragraphDialogRef = ref<InstanceType<typeof ParagraphDialog>>()
 const selectedParagraph = ref<ParagraphItem & { source_file_id?: string }>()
+const imageRowClassName = computed(() => (isWorkspaceSharedResource() ? '' : 'cursor-pointer'))
 
 function handleOpenParagraph(document: DocumentItem, column?: TableColumnCtx<DocumentItem> | null) {
-  if (loading.value || operationLoading.value || selectedParagraph.value || column?.type === 'selection') return
+  if (isWorkspaceSharedResource() || loading.value || operationLoading.value || selectedParagraph.value || column?.type === 'selection') return
   operationLoading.value = true
   return resourceApi.paragraph
     .getParagraphPage(knowledgeId.value, document.id, { currentPage: 1, pageSize: 1 })
@@ -333,7 +334,7 @@ onBeforeUnmount(() => {
     @size-change="loadDocuments()"
     @selection-change="handleSelectionChange"
     @row-click="handleOpenParagraph"
-    row-class-name="cursor-pointer"
+    :row-class-name="imageRowClassName"
     resizable
   >
     <el-table-column type="selection" width="40" reserve-selection v-if="!isWorkspaceSharedResource()" />
