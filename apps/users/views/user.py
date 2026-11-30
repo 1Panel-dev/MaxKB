@@ -166,14 +166,6 @@ class UserList(APIView):
         parameters=UserListApi.get_parameters(),
         responses=UserListApi.get_response(),
     )
-    @has_permissions(
-        RoleConstants.WORKSPACE_MANAGE,
-        RoleConstants.ADMIN,
-        RoleConstants.EXTENDS_ADMIN,
-        RoleConstants.EXTENDS_WORKSPACE_MANAGE,
-        RoleConstants.USER,
-        RoleConstants.EXTENDS_USER,
-    )
     def get(self, request: Request):
         nick_name = request.query_params.get("nick_name", None)
         return result.success(UserManageSerializer().get_all_user_list(nick_name))
