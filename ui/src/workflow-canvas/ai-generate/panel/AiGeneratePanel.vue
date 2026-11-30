@@ -7,6 +7,7 @@ import type { AgentEvent, AgentHandle, AgentMessage } from '../type'
 import type { DefaultModelSettingPayload, ModelItem, ModelProviderItem } from '@/api/types'
 import type LogicFlow from '@logicflow/core'
 import type { ScrollbarInstance } from 'element-plus'
+import type { Ref } from 'vue'
 import SelectModel from '@/components/business/select-model/index.vue'
 import ContentList from '@/conversation-panel/components/content-list/index.vue'
 import QuickQuestion from '@/conversation-panel/components/markdown-renderer/QuickQuestion.vue'
@@ -36,6 +37,7 @@ const props = withDefaults(
 const emit = defineEmits<{ (event: 'done'): void }>()
 
 const resourceScope = inject('resourceScope', 'workspace')
+const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const route = useRoute()
 const store = useWorkflowStore(resourceScope)
 
@@ -152,6 +154,7 @@ async function run(text: string) {
         workflowMode: props.workflowMode,
         resourceScope,
         resourceId: resourceIdOf(),
+        getResourceWorkspaceId: () => resourceWorkspaceId.value,
         position: [],
         maxIterations: 200,
         context: sessionGoal,
