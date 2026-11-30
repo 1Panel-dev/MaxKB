@@ -33,5 +33,6 @@ export default {
   getProviderList: ProviderApi.getProviderList,
   getModelParamsForm: ModelApi.getModelParamsForm,
   getToolListWithShared: ToolApi.getToolListWithShared,
+  getAllTool: ToolApi.getAllTool,
   getToolById: ToolApi.getToolDetail,
 }

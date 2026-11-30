@@ -57,15 +57,26 @@ function submitToolDialog(tools: (Partial<ToolItem> & { id: string })[]) {
   else submitTools(tools)
 }
 
-// 同时写回执行所需 ID 和回显快照，关闭后再次打开仍保留选择。
+// 节点只保存执行所需 ID；弹窗返回的资源仅在本组件内用于回显，补足选项列表尚未包含的新选资源。
+const pickedTools = ref<(Partial<ToolItem> & { id: string })[]>([])
+const pickedApplications = ref<(Partial<ApplicationDetail> & { id: string })[]>([])
+
+function rememberPicked<T extends { id: string }>(picked: T[], resources: T[]) {
+  const resourceIds = new Set(resources.map(({ id }) => id))
+  return [...picked.filter(({ id }) => !resourceIds.has(id)), ...cloneDeep(resources)]
+}
+
 function submitTools(tools: (Partial<ToolItem> & { id: string })[]) {
-  updateSetting({ tool_ids: tools.map(({ id }) => id), tool_list: cloneDeep(tools) })
+  pickedTools.value = rememberPicked(pickedTools.value, tools)
+  updateSetting({ tool_ids: tools.map(({ id }) => id) })
 }
 function submitSkills(tools: (Partial<ToolItem> & { id: string })[]) {
-  updateSetting({ skill_tool_ids: tools.map(({ id }) => id), skill_tool_list: cloneDeep(tools) })
+  pickedTools.value = rememberPicked(pickedTools.value, tools)
+  updateSetting({ skill_tool_ids: tools.map(({ id }) => id) })
 }
 function submitApplications(applications: (Partial<ApplicationDetail> & { id: string })[]) {
-  updateSetting({ application_ids: applications.map(({ id }) => id), application_list: cloneDeep(applications) })
+  pickedApplications.value = rememberPicked(pickedApplications.value, applications)
+  updateSetting({ application_ids: applications.map(({ id }) => id) })
 }
 
 const loadedMcpOptions = ref<ToolItem[]>([])
@@ -78,22 +89,18 @@ const selectedMcpTools = computed(() =>
 )
 const mcpCount = computed(() => props.setting.mcp_tool_ids.length + Number(Boolean(props.setting.mcp_servers)))
 
-const selectedTools = computed(() =>
-  props.setting.tool_ids.map((id) => {
-    const tool = props.toolOptions.find((option) => option.id === id) ?? props.setting.tool_list?.find((option) => option.id === id)
-    return { ...tool, id, icon: tool?.icon, tool_type: tool?.tool_type, name: tool?.name }
-  }),
-)
-const selectedSkills = computed(() =>
-  props.setting.skill_tool_ids.map((id) => {
-    const tool = props.skillOptions.find((option) => option.id === id) ?? props.setting.skill_tool_list?.find((option) => option.id === id)
-    return { ...tool, id, icon: tool?.icon, tool_type: tool?.tool_type, name: tool?.name }
-  }),
-)
+// 按 ID 从资源选项中回显，找不到时退回本次弹窗返回的资源；均缺失时只保留 ID。
+function resolveTool(options: ToolResourceOption[], id: string): Partial<ToolItem> & { id: string } {
+  const tool = options.find((option) => option.id === id) ?? pickedTools.value.find((option) => option.id === id)
+  return { ...tool, id, icon: tool?.icon, tool_type: tool?.tool_type, name: tool?.name }
+}
+
+const selectedTools = computed(() => props.setting.tool_ids.map((id) => resolveTool(props.toolOptions, id)))
+const selectedSkills = computed(() => props.setting.skill_tool_ids.map((id) => resolveTool(props.skillOptions, id)))
 const selectedApplications = computed(() =>
   props.setting.application_ids.map((id) => {
     const application =
-      props.applicationOptions.find((option) => option.id === id) ?? props.setting.application_list?.find((option) => option.id === id)
+      props.applicationOptions.find((option) => option.id === id) ?? pickedApplications.value.find((option) => option.id === id)
     return { ...application, id, icon: application?.icon, name: application?.name }
   }),
 )
@@ -103,9 +110,6 @@ function updateSetting(changes: Partial<ResourceSetting>) {
 }
 
 function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' | 'tool_ids', id: string) {
-  if (field === 'tool_ids') return submitTools(selectedTools.value.filter((resource) => resource.id !== id))
-  if (field === 'skill_tool_ids') return submitSkills(selectedSkills.value.filter((resource) => resource.id !== id))
-  if (field === 'application_ids') return submitApplications(selectedApplications.value.filter((resource) => resource.id !== id))
   updateSetting({ [field]: props.setting[field].filter((resourceId) => resourceId !== id) })
 }
 </script>

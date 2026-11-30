@@ -9,7 +9,10 @@ import type {
   ModelProviderItem,
   PromptGeneratePayload,
   ToolItem,
+  ToolType,
 } from '@/api/types'
+import { TOOL_TYPE } from '@/api/enums'
+import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { t } from '@/locales'
 
 export interface McpTool {
@@ -29,6 +32,10 @@ type ApiModule = {
   getModelParamsForm: (modelId: string) => Promise<DynamicFormField[]>
   getMcpTools?: (resourceType: string, resourceId: string, mcpServers: string) => Promise<McpTool[]>
   getToolListWithShared?: (query?: Dict<unknown>) => Promise<ToolItem[]>
+  /** 当前范围自有工具的不分页列表，与工具选择弹窗非共享目录一致 */
+  getAllTool?: (query?: Dict<unknown>) => Promise<ToolItem[]>
+  /** 共享给当前范围的工具不分页列表，与工具选择弹窗共享目录一致 */
+  getAllSharedTool?: (query?: Dict<unknown>) => Promise<ToolItem[]>
   getToolById?: (toolId: string) => Promise<ToolItem>
   getKnowledgeTags?: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   getLatestKnowledgeAction?: (knowledgeId: string) => Promise<KnowledgeWorkflowAction | null>
@@ -47,6 +54,16 @@ export type WorkflowStoreApi = {
   getModelParamsForm: (modelId: string) => Promise<DynamicFormField[]>
   getMcpTools: (resourceType: string, resourceId: string, mcpServers: string) => Promise<McpTool[]>
   getToolListWithShared: (query?: Dict<unknown>) => Promise<ToolItem[]>
+  /** AI 对话节点可挂载的自有工具（CUSTOM / WORKFLOW / INTERNAL） */
+  getToolList: () => Promise<ToolItem[]>
+  /** AI 对话节点可挂载的共享工具；当前范围或版本不支持共享时返回空数组 */
+  getSharedToolList: () => Promise<ToolItem[]>
+  /** AI 对话节点可挂载的自有 Skills */
+  getSkillToolList: () => Promise<ToolItem[]>
+  /** AI 对话节点可挂载的共享 Skills；当前范围或版本不支持共享时返回空数组 */
+  getSharedSkillToolList: () => Promise<ToolItem[]>
+  /** AI 对话节点可挂载的已发布智能体；当前范围不支持时返回空数组 */
+  getApplicationList: () => Promise<ApplicationDetail[]>
   getToolById: (toolId: string) => Promise<ToolItem>
   getKnowledgeTags: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   /** 知识库工作流最近一次执行（调试或导入）的详情，不缓存；当前范围不支持或没有记录时为 null */
@@ -65,6 +82,10 @@ const apiMap = Object.fromEntries(
     return [key, mod.default]
   }),
 ) as Record<string, ApiModule>
+
+/** AI 对话节点「工具」分组的工具类型，与工具选择弹窗默认值一致；Skills 单独查询 */
+export const NODE_TOOL_TYPES: ToolType[] = [TOOL_TYPE.CUSTOM, TOOL_TYPE.WORKFLOW, TOOL_TYPE.INTERNAL]
+const NODE_SKILL_TYPES: ToolType[] = [TOOL_TYPE.SKILL]
 
 const cacheMap = new Map<string, Map<string, unknown>>()
 const pendingMap = new Map<string, Map<string, Promise<unknown>>>()
@@ -95,6 +116,28 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
 
     pending.set(key, promise)
     return promise
+  }
+
+  // 自有工具查询与工具选择弹窗一致：Workspace 查询根目录，System 资源管理附带资源所属空间，未确定空间时不查询。
+  function buildOwnToolQuery(toolTypes: ToolType[]): Dict<unknown> | null {
+    const query = { tool_type_list: toolTypes }
+    if (resourceScope === 'workspace') return { ...query, folder_id: FOLDER_ENTRY_ID.ALL }
+    if (resourceScope !== 'system-resource') return query
+    const workspaceId = getResourceWorkspaceId?.()
+    if (getResourceWorkspaceId && !workspaceId) return null
+    return workspaceId ? { ...query, workspace_id: workspaceId } : query
+  }
+
+  function getOwnTools(toolTypes: ToolType[], force: boolean): Promise<ToolItem[]> {
+    const query = buildOwnToolQuery(toolTypes)
+    if (!requestApi.getAllTool || !query) return Promise.resolve([])
+    return withCache(`tool-all:${JSON.stringify(query)}`, () => requestApi.getAllTool!(query), force)
+  }
+
+  function getSharedTools(toolTypes: ToolType[], force: boolean): Promise<ToolItem[]> {
+    if (!requestApi.getAllSharedTool) return Promise.resolve([])
+    const query = { tool_type_list: toolTypes }
+    return withCache(`tool-shared:${JSON.stringify(query)}`, () => requestApi.getAllSharedTool!(query), force)
   }
 
   // 生成一组接口方法;force 为 true 时对应的调用会跳过缓存强制刷新。
@@ -142,6 +185,24 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
         if (resourceScope === 'system-resource' && getResourceWorkspaceId && !workspaceId) return Promise.resolve([])
         const toolQuery = resourceScope === 'system-resource' && workspaceId ? { ...query, workspace_id: workspaceId } : query
         return withCache(`tool-list:${JSON.stringify(toolQuery ?? {})}`, () => requestApi.getToolListWithShared!(toolQuery), force)
+      },
+      getToolList(): Promise<ToolItem[]> {
+        return getOwnTools(NODE_TOOL_TYPES, force)
+      },
+      getSharedToolList(): Promise<ToolItem[]> {
+        return getSharedTools(NODE_TOOL_TYPES, force)
+      },
+      getSkillToolList(): Promise<ToolItem[]> {
+        return getOwnTools(NODE_SKILL_TYPES, force)
+      },
+      getSharedSkillToolList(): Promise<ToolItem[]> {
+        return getSharedTools(NODE_SKILL_TYPES, force)
+      },
+      // 与智能体选择弹窗一致：只查已发布智能体，Workspace 查询根目录；与 getAllApplication 共用缓存。
+      getApplicationList(): Promise<ApplicationDetail[]> {
+        if (!requestApi.getAllApplication) return Promise.resolve([])
+        const query = { ...(resourceScope === 'workspace' ? { folder_id: FOLDER_ENTRY_ID.ALL } : {}), publish_status: 'published' }
+        return withCache(`application-list:${JSON.stringify(query)}`, () => requestApi.getAllApplication!(query), force)
       },
       getToolById(toolId: string): Promise<ToolItem> {
         if (!requestApi.getToolById) return Promise.resolve({} as ToolItem)

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { AiChatNodeForm } from './types'
-import type { ModelItem, ModelProviderItem } from '@/api/types'
+import type { ApplicationDetail, ModelItem, ModelProviderItem, ToolItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 import type { FormInstance } from 'element-plus'
+import type { Ref } from 'vue'
 import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
 import PromptGenerate from '@/workflow-canvas/component/PromptGenerate.vue'
 import ThinkingSetting from '@/workflow-canvas/component/ThinkingSetting.vue'
@@ -25,13 +26,23 @@ defineOptions({ name: 'WorkflowAiChatNode' })
 const getModel = inject('getModel') as () => WorkflowNodeModel
 const resourceScope = (inject('resourceScope') as string) || 'workspace'
 const workflowMode = inject<WorkflowMode>('workflowMode', WorkflowMode.Application)
+const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const model = getModel()
-const store = useWorkflowStore(resourceScope)
+const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
 
 const formRef = useTemplateRef<FormInstance>('formRef')
 
 const modelOptions = ref<ModelItem[]>([])
 const providerOptions = ref<ModelProviderItem[]>([])
+
+// 技能资源回显选项：自有与共享分开查询和存储，传给资源设置时合并。
+const ownToolOptions = ref<ToolItem[]>([])
+const sharedToolOptions = ref<ToolItem[]>([])
+const ownSkillOptions = ref<ToolItem[]>([])
+const sharedSkillOptions = ref<ToolItem[]>([])
+const applicationOptions = ref<ApplicationDetail[]>([])
+const toolOptions = computed(() => [...ownToolOptions.value, ...sharedToolOptions.value])
+const skillOptions = computed(() => [...ownSkillOptions.value, ...sharedSkillOptions.value])
 
 const defaultThinkingSetting: ReasoningSettingData = {
   reasoning_content_enable: false,
@@ -67,7 +78,15 @@ function normalizeMcpServers(value: unknown) {
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
 
-const savedForm = cloneDeep(model.properties.node_data) as (Partial<AiChatNodeForm> & { mcp_tool_id?: string }) | undefined
+// 旧数据可能带有回显快照，节点现在只保存资源 ID。
+type LegacyAiChatNodeForm = Partial<AiChatNodeForm> & {
+  application_list?: unknown
+  mcp_tool_id?: string
+  skill_tool_list?: unknown
+  tool_list?: unknown
+}
+
+const savedForm = cloneDeep(model.properties.node_data) as LegacyAiChatNodeForm | undefined
 const mcpServers = normalizeMcpServers(savedForm?.mcp_servers)
 const normalizedForm = {
   ...cloneDeep(defaultForm),
@@ -95,8 +114,11 @@ const normalizedForm = {
   tool_ids: Array.isArray(savedForm?.tool_ids) ? savedForm.tool_ids : [],
   video_list: Array.isArray(savedForm?.video_list) ? savedForm.video_list : [],
   vision: savedForm?.vision ?? defaultForm.vision,
-} as AiChatNodeForm & { mcp_tool_id?: string }
+} as AiChatNodeForm & Omit<LegacyAiChatNodeForm, keyof AiChatNodeForm>
 delete normalizedForm.mcp_tool_id
+delete normalizedForm.tool_list
+delete normalizedForm.skill_tool_list
+delete normalizedForm.application_list
 model.properties.node_data = normalizedForm
 
 const formData = computed(() => model.properties.node_data as AiChatNodeForm)
@@ -124,6 +146,16 @@ onMounted(() => {
   store.getModelListWithShared({ model_type: 'LLM' }).then((models) => (modelOptions.value = models))
   store.getProviderList().then((providers) => (providerOptions.value = providers))
 })
+
+// System 资源管理需要资源所属空间才能查询自有工具，空间就绪或切换后重新加载回显选项。
+function loadResourceOptions() {
+  store.getToolList().then((tools) => (ownToolOptions.value = tools))
+  store.getSharedToolList().then((tools) => (sharedToolOptions.value = tools))
+  store.getSkillToolList().then((tools) => (ownSkillOptions.value = tools))
+  store.getSharedSkillToolList().then((tools) => (sharedSkillOptions.value = tools))
+  store.getApplicationList().then((applications) => (applicationOptions.value = applications))
+}
+watch(() => resourceWorkspaceId.value, loadResourceOptions, { immediate: true })
 </script>
 
 <template>
@@ -261,7 +293,13 @@ onMounted(() => {
           <el-checkbox v-model="formData.mcp_output_enable">{{ t('application.skills.outputExecution') }}</el-checkbox>
         </div>
         <div class="mk-white-card w-full">
-          <ResourceSetting :setting="formData" @update="updateNodeData" />
+          <ResourceSetting
+            :setting="formData"
+            :application-options="applicationOptions"
+            :skill-options="skillOptions"
+            :tool-options="toolOptions"
+            @update="updateNodeData"
+          />
         </div>
 
         <!-- 输出思考 -->
