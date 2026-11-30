@@ -37,7 +37,6 @@ type ApiModule = {
   /** 共享给当前范围的工具不分页列表，与工具选择弹窗共享目录一致 */
   getAllSharedTool?: (query?: Dict<unknown>) => Promise<ToolItem[]>
   getToolById?: (toolId: string) => Promise<ToolItem>
-  getKnowledgeTags?: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   getLatestKnowledgeAction?: (knowledgeId: string) => Promise<KnowledgeWorkflowAction | null>
   postPromptGenerate: (modelId: string, payload: PromptGeneratePayload) => Promise<Response>
   postChatCompletion?: (modelId: string, payload: ChatCompletionPayload, signal?: AbortSignal) => Promise<Response>
@@ -48,7 +47,6 @@ export type WorkflowStoreApi = {
   getAllApplication: (query?: Dict<unknown>) => Promise<ApplicationDetail[]>
   /** 应用详情；当前范围不支持时返回空对象 */
   getApplicationDetail: (applicationId: string) => Promise<ApplicationDetail>
-  getAllTags: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   getModelListWithShared: (query?: Dict<unknown>) => Promise<ModelItem[]>
   getProviderList: () => Promise<ModelProviderItem[]>
   getModelParamsForm: (modelId: string) => Promise<DynamicFormField[]>
@@ -158,10 +156,6 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
         if (!requestApi.getApplicationDetail) return Promise.resolve({} as ApplicationDetail)
         return withCache(`application:${applicationId}`, () => requestApi.getApplicationDetail!(applicationId), force)
       },
-      getAllTags(knowledgeIds: string[]): Promise<KnowledgeTagGroup[]> {
-        if (!requestApi.getAllTags) return Promise.resolve([])
-        return withCache(`knowledge-tags:${JSON.stringify(knowledgeIds)}`, () => requestApi.getAllTags!(knowledgeIds), force)
-      },
       getModelListWithShared(query?: Dict<unknown>): Promise<ModelItem[]> {
         return withCache(`model:${JSON.stringify(query ?? {})}`, () => requestApi.getModelListWithShared(query), force)
       },
@@ -212,8 +206,8 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
         return requestApi.getLatestKnowledgeAction ? requestApi.getLatestKnowledgeAction(knowledgeId) : Promise.resolve(null)
       },
       getKnowledgeTags(knowledgeIds: string[]): Promise<KnowledgeTagGroup[]> {
-        if (!requestApi.getKnowledgeTags) return Promise.resolve([])
-        return withCache(`knowledge-tags:${JSON.stringify(knowledgeIds)}`, () => requestApi.getKnowledgeTags!(knowledgeIds), force)
+        if (!requestApi.getAllTags) return Promise.resolve([])
+        return withCache(`knowledge-tags:${JSON.stringify(knowledgeIds)}`, () => requestApi.getAllTags!(knowledgeIds), force)
       },
     }
   }
