@@ -167,9 +167,15 @@ class LoopNode(INode):
                 self.complete(Status.CANCELLED)
                 return
 
-            if wf_manage.signal == Signal.BREAK or wf_manage.signal == Signal.FORM:
+            if wf_manage.signal == Signal.BREAK:
                 self.data["run_time"] = time.time() - self.data.get("start_time", time.time())
                 self.complete(Status.SUCCESS)
+                return
+
+            # 循环体命中表单：向上传播中断，暂停父工作流，等用户提交后按 position 恢复到本轮
+            if wf_manage.signal == Signal.FORM:
+                self.data["run_time"] = time.time() - self.data.get("start_time", time.time())
+                self.complete(Status.SUCCESS, signal=Signal.FORM)
                 return
 
             if wf_manage.signal == Signal.CONTINUE:
