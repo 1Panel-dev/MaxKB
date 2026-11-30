@@ -251,7 +251,10 @@
               effect="dark"
               :content="$t('views.userManage.setting.updatePwd')"
               placement="top"
-              v-if="hasPermission([RoleConst.ADMIN, PermissionConst.USER_EDIT], 'OR')"
+              v-if="
+                row.source === 'LOCAL' &&
+                hasPermission([RoleConst.ADMIN, PermissionConst.USER_EDIT], 'OR')
+              "
             >
               <span class="mr-8">
                 <el-button

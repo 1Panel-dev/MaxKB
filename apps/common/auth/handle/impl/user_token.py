@@ -316,4 +316,5 @@ class UserToken(AuthBaseHandle):
         if not user.is_active or user.password != cache_token.password:
             raise AppAuthenticationFailed(1002, _('Authentication information is incorrect'))
         auth = get_auth(user)
+        auth.source = auth_details.get("source") or user.source
         return user, auth

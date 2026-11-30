@@ -55,6 +55,7 @@
         <el-dropdown-item
           @click="openResetPassword"
           v-if="
+            user.userInfo?.source === 'LOCAL' &&
             hasPermission(
               new ComplexPermission(
                 [RoleConst.ADMIN, RoleConst.WORKSPACE_MANAGE, RoleConst.USER],

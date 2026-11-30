@@ -260,6 +260,7 @@
                 @click.stop="editPwdUser(row)"
                 :title="$t('views.userManage.setting.updatePwd')"
                 v-if="
+                  row.source === 'LOCAL' &&
                   hasPermission(
                     new ComplexPermission(
                       [RoleConst.ADMIN, RoleConst.WORKSPACE_MANAGE],
