@@ -44,7 +44,7 @@ function currentResourceIds(context: NodeAgentContext) {
  * 工具、Skills 取自有与共享目录合并，MCP 沿用 MCP 设置弹窗的查询；工具类只取已启用的，智能体只取已发布的，均排除当前资源。
  */
 async function loadSkillResources(context: NodeAgentContext): Promise<SkillResources> {
-  const store = useWorkflowStore(context.bindings.resourceScope)
+  const store = useWorkflowStore(context.bindings.resourceScope, context.bindings.getResourceWorkspaceId)
   const [ownTools, sharedTools, ownSkills, sharedSkills, mcps, applications] = await Promise.all([
     store.getToolList(),
     store.getSharedToolList(),
