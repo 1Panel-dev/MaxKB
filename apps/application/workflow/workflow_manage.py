@@ -87,7 +87,8 @@ class WorkflowManage:
         @param nodes: 执行下面要执行的节点
         @return:
         """
-        if [Signal.FORM, Signal.CANCELLED].__contains__(self.signal):
+        # FORM 只阻断表单节点自身的下游(表单节点以空锚点结束),其它分支照常执行到结束
+        if self.signal == Signal.CANCELLED:
             return
         if nodes is None or len(nodes) == 0:
             return
