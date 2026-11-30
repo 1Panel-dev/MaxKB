@@ -53,10 +53,10 @@ function formatJson(value: unknown) {
     <!-- 回答内容 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.answer.label') }}</h6>
-      <div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
         <MdPreview v-if="data.content" :model-value="data.content" noImgZoomIn />
         <template v-else>-</template>
-      </div>
+      </el-scrollbar>
     </div>
 
     <!-- 拒答内容 -->

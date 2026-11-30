@@ -35,10 +35,10 @@ defineProps<{
 
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.answer.aiLabel') }}</h6>
-      <div class="space-y-2">
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
         <MdPreview v-if="data.answer" :model-value="data.answer" noImgZoomIn />
         <template v-else>-</template>
-      </div>
+      </el-scrollbar>
     </div>
   </DetailContainer>
 </template>
