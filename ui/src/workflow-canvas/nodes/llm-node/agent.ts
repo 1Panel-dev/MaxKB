@@ -27,9 +27,8 @@ const params: JsonObjectSchema = {
   type: 'object',
   properties: {
     materials: {
-      type: 'array',
-      items: {},
-      description: '传给模型的上下文素材：用户问题、检索结果、上游输出等',
+      type: 'any',
+      description: '传给模型作上下文的单个变量（上下文）：可为字符串、数组或对象，如用户问题、检索结果、上游输出；绑定后写到 context_variable',
       'x-bind': 'context_variable',
     },
     model_reference: {
@@ -56,7 +55,7 @@ const config: JsonObjectSchema = {
     model_params_setting: { type: 'object', description: '模型参数（temperature 等），按所选模型的可用参数设置，不传则保持默认' },
     system: { type: 'string', description: '系统提示词（角色设定），写清身份、目标、回答规范与限制' },
     prompt: { type: 'string', description: '用户提示词，以 {{节点名称.字段}} 引用入参 materials' },
-    enable_context: { type: 'boolean', description: '是否携带已绑定入参 materials 作为上下文，绑定后默认开启' },
+    enable_context: { type: 'boolean', description: '是否携带入参 materials 作为上下文（写到 context_variable）；绑定 materials 时默认开启，未绑定则不能开启' },
     tools_location: { type: 'string', enum: ['customize', 'reference'], description: '工具声明来源：customize 用下方 tools 声明函数，reference 引用入参 tools_reference 的上游工具定义' },
     tools: {
       type: 'array',
@@ -72,6 +71,10 @@ const config: JsonObjectSchema = {
       description: '模型可调用的工具声明（Function Calling），调用请求经 tool_calls 返回、不在本节点执行。传空数组表示清空',
     },
     is_result: { type: 'boolean', description: '是否把回答输出给用户：最终回答为 true，中间加工为 false' },
+    enable_exception: {
+      type: 'boolean',
+      description: '是否打开「异常捕获」：开启后节点多一个「异常输出」口，输出 exception_message，可接错误处理节点。默认关闭',
+    },
   },
   required: ['model_type'],
 }
@@ -109,21 +112,14 @@ function useAgent(context: NodeAgentContext) {
     : START_NODE_REFERENCES.question
   return useNodeAgent(context, {
     prompt: [
-      'llm-node（大语言模型）配置要点：',
-      '- model_type：default 用工作流默认模型（已配置时首选）；custom 用 get_models 选模型 id；reference 引用上游模型变量（需绑定入参 model_reference）。',
-      '- system：角色设定，写清身份、目标、回答规范与限制（按需求生成完整内容，不要留占位）。',
-      '- prompt：用户提示词，按已绑定入参 materials 给出的 {{节点名称.字段}} 写法引用上下文素材。',
-      '- enable_context：携已绑定入参 materials 作上下文，绑定时默认开启，无需配置。',
-      '- 工具声明：需求要求模型可调用工具（Function Calling）时，在 tools 里以 {name,description,parameters} 声明函数（parameters 为 JSON Schema，写清字段与类型）；调用请求经 tool_calls 返回、不在本节点执行。工具声明通过本 update 工具写入，属于节点配置，不需要父节点的入参。',
-      '- tools_location：默认 customize（在 tools 里直接声明）；仅当父节点已绑定入参 tools_reference 提供工具定义时才用 reference。',
-      '- model_params_setting：按所选模型设置 temperature 等参数，未提及时保持默认。',
-      '- is_result：作为流程最终回答时为 true，作为中间加工步骤时为 false。',
+      'llm-node（大语言模型）：单次调用大模型生成回答。model 选模型（默认用工作流默认模型，没有默认或要指定时 get_models 选 id，引用上游变量用 reference）。',
+      '要引用上游变量时用 get_field_options 查看可引用变量，在 prompt 里按它们给出的 {{节点名称.字段}} 写法引用；绑定的入参 materials 作为节点上下文自动写入 context_variable。需要模型能调用工具时在 tools 里声明函数。is_result：最终回答为 true，中间加工为 false。',
     ].join('\n'),
     tools: [
       {
         name: 'update',
         description:
-          '配置当前大语言模型节点：模型来源与模型参数、系统/用户提示词、是否携带上下文、工具声明、是否输出给用户。只传要设置的字段，其余保持不变。' +
+          '配置当前大语言模型节点：模型、系统/用户提示词、是否携带上下文、工具声明、是否输出给用户、是否开启异常捕获。只传要设置的字段，其余保持不变。' +
           '写入后自动校验，通过即配置完成并交付本节点的输出字段；不通过返回 error 继续修。',
         parameters: config,
         apply: async (args) => {
@@ -164,6 +160,13 @@ function useAgent(context: NodeAgentContext) {
             toolsFields.tools = { location: 'customize', reference: [], tools }
           }
 
+          // 上下文：context_variable 是单个 [节点ID, 字段] 引用，来自入参 materials；与 enable_context 一起原子写入
+          const enableContext = typeof args.enable_context === 'boolean' ? args.enable_context : materialRefs.length ? true : Boolean(nodeData.enable_context)
+          const contextVariable = materialRefs.length ? [...materialRefs[0]!] : Array.isArray(nodeData.context_variable) ? [...nodeData.context_variable] : []
+          if (enableContext && !contextVariable.length) {
+            return new ErrorResult('开启「上下文」需要先绑定入参 materials（上游上下文变量），请让父节点传入该入参，或保持上下文关闭')
+          }
+
           writeNodeProperties(node, {
             node_data: {
               ...nodeData,
@@ -171,10 +174,12 @@ function useAgent(context: NodeAgentContext) {
               ...toolsFields,
               system: typeof args.system === 'string' && args.system ? args.system : (nodeData.system ?? ''),
               prompt: typeof args.prompt === 'string' && args.prompt ? args.prompt : defaultPrompt,
-              enable_context: typeof args.enable_context === 'boolean' ? args.enable_context : (materialRefs.length ? true : (nodeData.enable_context ?? false)),
+              enable_context: enableContext,
+              context_variable: contextVariable,
               is_result: typeof args.is_result === 'boolean' ? args.is_result : (nodeData.is_result ?? true),
               ...(args.model_params_setting !== undefined ? { model_params_setting: args.model_params_setting } : {}),
             },
+            enableException: typeof args.enable_exception === 'boolean' ? args.enable_exception : Boolean(node.properties.enableException),
           })
           if (defaultMissing) {
             return new ErrorResult(
