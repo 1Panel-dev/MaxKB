@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { reaction } from '@logicflow/core'
 import { useFormItem } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
@@ -7,7 +8,8 @@ import type { WorkflowNodeField } from '@/workflow-canvas/types'
 import type { BaseNodeModel } from '@logicflow/core'
 import type { CascaderInstance } from 'element-plus'
 import { createAnchorGuard, handleNodeWheel } from '@/workflow-canvas/core/utils'
-import { iconComponent } from '../icons/utils'
+import { iconComponent } from '../../icons/utils'
+import { getNodeReferenceError, getNodeReferenceOptions } from './node-reference'
 
 defineOptions({ name: 'WorkflowNodeCascader', inheritAttrs: false })
 
@@ -45,13 +47,8 @@ const selectedNodeField = computed(() => {
   return fieldGroup?.children?.some((field) => field.value === fieldValue) ? fieldGroup : undefined
 })
 
-const getOptionsValue = () => {
-  const fieldList = nodeModel.value.getUpNodeFieldList(false, true).filter((field) => Boolean(field.children?.length))
-  return props.global ? fieldList.filter((field) => ['global', 'chat', 'output', 'loop'].includes(field.value)) : fieldList
-}
-
 function refreshOptions(visible = true) {
-  if (visible) options.value = getOptionsValue()
+  if (visible) options.value = getNodeReferenceOptions(nodeModel.value, props.global)
 }
 
 // 捕获外部点击，避免节点容器的 mousedown.stop 阻断原生关闭逻辑。
@@ -74,21 +71,26 @@ function handleVisibleChange(visible: boolean) {
 }
 
 function validate() {
-  if (selectedValue.value.length === 0) return Promise.reject(t('workflow.referenceVariable.requiredMessage'))
-  if (selectedValue.value.length < 2) return Promise.reject(t('workflow.referenceVariable.invalidMessage'))
-
-  const [nodeId, fieldValue] = selectedValue.value
-  const fieldGroup = getOptionsValue().find(({ value }) => value === nodeId)
-  if (!fieldGroup?.children?.some(({ value }) => value === fieldValue)) {
-    selectedValue.value = []
-    return Promise.reject(t('workflow.referenceVariable.missingMessage'))
-  }
+  const error = getNodeReferenceError(nodeModel.value, selectedValue.value, props.global)
+  if (error === 'missingMessage') selectedValue.value = []
+  if (error) return Promise.reject(t(`workflow.referenceVariable.${error}`))
   return Promise.resolve()
 }
 
-onMounted(() => {
-  refreshOptions()
-})
+// 用 LogicFlow 的响应式状态跟踪上游字段，避免 Vue 监听遍历时写入的节点缓存。
+watch(
+  [nodeModel, () => props.global],
+  ([model, global], _previous, onCleanup) => {
+    onCleanup(
+      reaction(
+        () => getNodeReferenceOptions(model, global),
+        (fields) => (options.value = fields),
+        { fireImmediately: true, scheduler: (run) => void nextTick(run) },
+      ),
+    )
+  },
+  { immediate: true },
+)
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', handleOutsidePointerDown, true)
   anchorGuard.reset()

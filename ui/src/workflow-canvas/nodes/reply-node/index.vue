@@ -3,7 +3,7 @@ import { computed, inject, onBeforeUnmount, onMounted, useTemplateRef } from 'vu
 import { useI18n } from 'vue-i18n'
 import type { BaseNodeModel } from '@logicflow/core'
 import type { FormInstance } from 'element-plus'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import { START_NODE_REFERENCES } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { createAnchorGuard, handleNodeWheel, isLastNode } from '@/workflow-canvas/core/utils'

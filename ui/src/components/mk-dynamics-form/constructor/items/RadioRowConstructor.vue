@@ -2,7 +2,7 @@
 import { computed, inject, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DynamicFormConstructorOption, DynamicFormValidatorCallback, DynamicFormValue, FormField } from '../../type'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import RadioRow from '../../items/radio/RadioRow.vue'
 const { t } = useI18n({ useScope: 'global' })
 

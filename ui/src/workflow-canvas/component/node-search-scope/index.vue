@@ -6,7 +6,7 @@ import type { KnowledgeItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormItemInstance } from 'element-plus'
 import SelectKnowledgeDialog from '@/components/business/select-knowledge-dialog/index.vue'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import { createAnchorGuard, handleNodeWheel } from '@/workflow-canvas/core/utils'
 
 defineOptions({ name: 'NodeSearchScope' })

@@ -3,7 +3,8 @@ import { computed, inject, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
+import { getRequiredReferenceRules } from '@/workflow-canvas/component/node-cascader/node-reference'
 import { FILE_REFERENCE_EXAMPLE } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { WorkflowNodeType } from '@/workflow-canvas/types'
@@ -48,11 +49,7 @@ onMounted(() => {
         require-asterisk-position="right"
         @submit.prevent
       >
-        <el-form-item
-          class="mk-hide-asterisk"
-          prop="document_list"
-          :rules="{ type: 'array', required: true, message: t('workflow.document.requiredMessage'), trigger: 'change' }"
-        >
+        <el-form-item class="mk-hide-asterisk" prop="document_list" :rules="getRequiredReferenceRules(model)">
           <template #label>
             <span class="flex-align-center gap-1">
               <span class="mk-required">{{ t('workflow.document.label') }}</span>
@@ -64,12 +61,7 @@ onMounted(() => {
               </MkTooltip>
             </span>
           </template>
-          <NodeCascader
-            ref="documentCascaderRef"
-            v-model="formData.document_list"
-            :node-model="model"
-            :placeholder="t('workflow.document.placeholder')"
-          />
+          <NodeCascader v-model="formData.document_list" :node-model="model" :placeholder="t('workflow.document.placeholder')" />
         </el-form-item>
       </el-form>
     </div>

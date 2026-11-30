@@ -3,7 +3,7 @@ import { computed, inject, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { DynamicFormValidatorCallback, DynamicFormValue } from '../../type'
 import JsonInput from '@/components/mk-dynamics-form/items/JsonInput.vue'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 const { t } = useI18n({ useScope: 'global' })
 
 const props = defineProps<{ modelValue: DynamicFormValue }>()

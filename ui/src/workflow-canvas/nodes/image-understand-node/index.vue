@@ -5,9 +5,10 @@ import type { ModelItem, ModelProviderItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 import type { FormInstance } from 'element-plus'
-import NodeCascader from '@/workflow-canvas/component/NodeCascader.vue'
 import PromptGenerate from '@/workflow-canvas/component/PromptGenerate.vue'
 import ThinkingSetting from '@/workflow-canvas/component/ThinkingSetting.vue'
+import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
+import { getRequiredReferenceRules } from '@/workflow-canvas/component/node-cascader/node-reference'
 import NodeModelSelect from '@/workflow-canvas/component/node-model-select/index.vue'
 import { FILE_REFERENCE_EXAMPLE, START_NODE_REFERENCES } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
@@ -207,11 +208,7 @@ onMounted(() => {
         </el-form-item>
 
         <!-- 选择图片 -->
-        <el-form-item
-          class="mk-hide-asterisk"
-          prop="image_list"
-          :rules="{ required: true, message: t('common.validation.selectRequired'), trigger: 'change' }"
-        >
+        <el-form-item class="mk-hide-asterisk" prop="image_list" :rules="getRequiredReferenceRules(model)">
           <template #label>
             <span class="flex-align-center gap-1">
               <span class="mk-required">{{ t('upload.types.image') }}</span>
@@ -223,7 +220,7 @@ onMounted(() => {
               </MkTooltip>
             </span>
           </template>
-          <NodeCascader ref="imageCascaderRef" v-model="formData.image_list" :node-model="model" :placeholder="t('common.placeholders.select')" />
+          <NodeCascader v-model="formData.image_list" :node-model="model" :placeholder="t('common.placeholders.select')" />
         </el-form-item>
 
         <!-- 输出思考 -->
