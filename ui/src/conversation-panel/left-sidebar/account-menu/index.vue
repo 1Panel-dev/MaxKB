@@ -129,7 +129,7 @@ const goLogin = () => {
           </MkDropdownItem>
           <!-- 切换账号界面语言 -->
           <MkDropdownItem @click.stop class="p-0!">
-            <MkDropdown class="w-full" trigger="hover" placement="left-start">
+            <MkDropdown class="w-full" trigger="hover" placement="right-start">
               <div class="flex-between w-full gap-2 py-[5px] px-2">
                 <div class="flex-align-center gap-2">
                   <MkIcon name="icon_internet_outlined" class="text-N600!" />
