@@ -285,7 +285,11 @@ onMounted(() => loadSystemUsers())
                   </el-button>
                 </MkTooltip>
                 <!-- 修改用户密码 -->
-                <ButtonChangeUserPassword v-if="perm.system.user.edit()" :user="row" @refresh="loadSystemUsers(false)" />
+                <ButtonChangeUserPassword
+                  v-if="perm.system.user.edit() && row.source === LOGIN_METHOD.LOCAL"
+                  :user="row"
+                  @refresh="loadSystemUsers(false)"
+                />
                 <!-- 删除 -->
                 <MkTooltip :content="t('common.actions.delete')" placement="top" v-if="perm.system.user.delete()">
                   <el-button

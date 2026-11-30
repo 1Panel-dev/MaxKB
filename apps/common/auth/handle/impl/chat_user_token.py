@@ -112,6 +112,7 @@ class ChatUserToken(AuthBaseHandle):
     def handle(self, request, token: str, get_token_details):
         auth_details = get_token_details()
         login_type = auth_details.get("login_type")
+        source = auth_details.get("source") or login_type
         user_id = auth_details.get("id")
         application_id = (auth_details.get("kwargs") or {}).get("application_id")
         _type = (
@@ -124,5 +125,5 @@ class ChatUserToken(AuthBaseHandle):
             # 避免返回一个空权限的 Principal 造成静默失败。
             if not auth.permissions.get(f"{Group.CHAT_USER}:r:{application_id}"):
                 raise AppUnauthorizedFailed(403, _("No permission to access"))
-            return Principal(user_id, _type, application_id=application_id, profile=chat_user), auth
-        return Principal(user_id, _type, profile=chat_user), auth
+            return Principal(user_id, _type, application_id=application_id, profile=chat_user, source=source), auth
+        return Principal(user_id, _type, profile=chat_user, source=source), auth

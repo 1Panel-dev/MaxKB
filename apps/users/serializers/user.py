@@ -66,6 +66,15 @@ VERIFY_CODE_LOCKOUT_SECONDS = 10 * 60
 DEFAULT_PASSWORD_CHECK_CACHE_TIMEOUT = 7 * 24 * 60 * 60
 
 
+def _is_local_source(source):
+    return str(source or "").upper() == "LOCAL"
+
+
+def _ensure_local_user(user, source=None):
+    if not user or not _is_local_source(user.source) or (source is not None and not _is_local_source(source)):
+        raise AppApiException(1005, _("Third-party users cannot change passwords"))
+
+
 def _raise_verify_code_limit():
     raise AppApiException(500, _("Too many verification code attempts, please try again later"))
 
@@ -283,7 +292,7 @@ def _is_default_password(default_password: str, hashed_password: str):
 
 class UserProfileSerializer(serializers.Serializer):
     @staticmethod
-    def profile(user: User, auth: Auth):
+    def profile(user: User, auth: Auth, source=None):
         """
           获取用户详情
         @param user: 用户对象
@@ -304,16 +313,18 @@ class UserProfileSerializer(serializers.Serializer):
             role_name = [role.role_name for role in roles]
             role_info = [{"role_id": str(role.id), "role_name": role.role_name} for role in roles]
 
+        login_source = source or user.source
+        can_change_password = _is_local_source(login_source)
         return {
             "id": user.id,
             "username": user.username,
             "nick_name": user.nick_name,
             "email": user.email,
-            "source": user.source,
+            "source": login_source,
             "role": list(auth.roles),
             "permissions": {k: format(v, "x") for k, v in auth.permissions.items()},
             "is_edit_password": _is_default_password(CONFIG.get("DEFAULT_PASSWORD", "MaxKB@123.."), user.password)
-            if user.source == "LOCAL"
+            if can_change_password
             else False,
             "language": user.language,
             "workspace_list": workspace_list,
@@ -766,6 +777,7 @@ class UserManageSerializer(serializers.Serializer):
                         raise AppApiException(500, _("Invalid encrypted data"))
                 UserManageSerializer.RePasswordInstance(data=instance).is_valid(raise_exception=True)
             user = User.objects.filter(id=self.data.get("id")).first()
+            _ensure_local_user(user)
             user.password = password_encrypt(instance.get("password"))
             user.save()
             return True
@@ -1025,6 +1037,7 @@ class RePasswordSerializer(serializers.Serializer):
         """
         if self.is_valid():
             email = self.data.get("email")
+            _ensure_local_user(User.objects.filter(email=email).first())
             QuerySet(User).filter(email=email).update(password=password_encrypt(self.data.get("password")))
             code_cache_key = email + ":reset_password"
             cache.delete(get_key(code_cache_key), version=version)
@@ -1072,11 +1085,12 @@ class ResetCurrentUserPassword(serializers.Serializer):
             )
         return True
 
-    def reset_password(self, user_id: str):
+    def reset_password(self, user_id: str, source=None):
         """
         修改密码
         :return: 是否成功
         """
+        _ensure_local_user(User.objects.filter(id=user_id).first(), source)
         if self.is_valid():
             QuerySet(User).filter(id=user_id).update(password=password_encrypt(self.data.get("password")))
             return True

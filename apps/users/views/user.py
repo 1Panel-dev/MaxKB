@@ -86,7 +86,11 @@ class UserProfileView(APIView):
         responses=UserProfileAPI.get_response(),
     )
     def get(self, request: Request):
-        return result.success(UserProfileSerializer().profile(request.user.profile, request.auth))
+        return result.success(
+            UserProfileSerializer().profile(
+                request.user.profile, request.auth, source=request.user.kwargs.get("source")
+            )
+        )
 
 
 class TestPermissionsUserView(APIView):
@@ -102,7 +106,11 @@ class TestPermissionsUserView(APIView):
     )
     @has_permissions(PermissionConstants.USER_EDIT, RoleConstants.ADMIN)
     def get(self, request: Request):
-        return result.success(UserProfileSerializer().profile(request.user.profile, request.auth))
+        return result.success(
+            UserProfileSerializer().profile(
+                request.user.profile, request.auth, source=request.user.kwargs.get("source")
+            )
+        )
 
 
 class SwitchUserLanguageView(APIView):
@@ -139,7 +147,11 @@ class TestWorkspacePermissionUserView(APIView):
     )
     @has_permissions(PermissionConstants.USER_EDIT.get_workspace_permission(), RoleConstants.ADMIN)
     def get(self, request: Request, workspace_id):
-        return result.success(UserProfileSerializer().profile(request.user.profile, request.auth))
+        return result.success(
+            UserProfileSerializer().profile(
+                request.user.profile, request.auth, source=request.user.kwargs.get("source")
+            )
+        )
 
 
 class UserList(APIView):
@@ -496,7 +508,7 @@ class ResetCurrentUserPasswordView(APIView):
             except Exception:
                 raise AppApiException(500, _("Invalid encrypted data"))
         serializer_obj = ResetCurrentUserPassword(data=request_data)
-        if serializer_obj.reset_password(request.user.id):
+        if serializer_obj.reset_password(request.user.id, request.user.kwargs.get("source")):
             version, get_key = Cache_Version.TOKEN.value
             cache.delete(get_key(token=request.auth), version=version)
             return result.success(True)

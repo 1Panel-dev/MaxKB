@@ -439,7 +439,7 @@ class ResetCurrentUserPasswordView(APIView):
             except Exception:
                 raise AppApiException(500, _("Invalid encrypted data"))
         serializer_obj = RePasswordSerializer(data=request_data)
-        if serializer_obj.reset_password(request.user.id):
+        if serializer_obj.reset_password(request.user.id, request.user.kwargs.get("source")):
             version, get_key = Cache_Version.CHAT_USER_TOKEN.value
             auth = request.META.get("HTTP_AUTHORIZATION")
             cache.delete(get_key(token=auth), version=version)
@@ -465,7 +465,12 @@ class ChatUserProfileView(APIView):
         },
     )
     def get(self, request: Request):
-        return result.success(ChatUserProfileSerializer().profile(request.user.profile))
+        return result.success(
+            ChatUserProfileSerializer().profile(
+                request.user.profile,
+                source=request.user.kwargs.get("source"),
+            )
+        )
 
 
 class ChatUserLanguageView(APIView):
@@ -574,7 +579,6 @@ class LocalLoginView(BaseAuthView):
     def post(self, request: Request):
         access_token = request.query_params.get("accessToken")
         user = ChatUserAccessTokenV3Serializer.local_login(request.data, access_token)
-        user.source = "LOCAL"
         token = self.create_token_and_cache(user, access_token, Operate.LOCAL)
         response = result.success({"token": token})
         return self.generate(request, token, response, path=get_chat_user_cookie_path(access_token))
