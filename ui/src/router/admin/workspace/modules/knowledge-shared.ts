@@ -65,14 +65,14 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
       {
         path: 'retrieval',
         name: 'workspace-shared-knowledge-retrieval',
-        redirect: { name: 'workspace-shared-knowledge-hit-test' },
+        redirect: { name: 'workspace-shared-knowledge-problem' },
         meta: { title: 'knowledge.menu.retrieval', icon: 'icon_trace_outlined', order: 30 },
         children: [
           {
             path: 'hit-test',
             name: 'workspace-shared-knowledge-hit-test',
             component: () => import('@/views/knowledge-detail/hit-test/index.vue'),
-            meta: { title: 'knowledge.hitTest.title', order: 10 },
+            meta: { title: 'knowledge.hitTest.title', order: 10, hidden: true},
           },
           {
             path: 'problem',
