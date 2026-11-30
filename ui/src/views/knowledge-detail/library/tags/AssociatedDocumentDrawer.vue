@@ -13,7 +13,7 @@ import { perm } from '@/permission'
 /**
  * 知识库「文档」权限判断
  */
-type KnowledgeDocPermissionMethod = 'docRead' | 'docEdit'
+type KnowledgeDocPermissionMethod = 'docRead' | 'docEdit' | 'docTag'
 
 function knowledgeDocPermission(method: KnowledgeDocPermissionMethod): boolean {
   if (isSystemResource()) return Boolean(perm.knowledge.system[method]())
@@ -158,7 +158,7 @@ defineExpose({ open })
       </el-tabs>
       <div class="flex-between gap-3">
         <!-- 批量关联或取消关联文档 -->
-        <el-button plain :disabled="!selectedDocuments.length || (loading && !knowledgeDocPermission('docEdit'))" @click="handleBatchLinkDocuments">
+        <el-button v-if="knowledgeDocPermission('docTag')" plain :disabled="!selectedDocuments.length" @click="handleBatchLinkDocuments">
           <MkIcon :name="activeTab === 'linked' ? 'icon_unlink_outlined' : 'icon_link-record_outlined'" />
           <span>{{ activeTab === 'linked' ? t('common.actions.unrelate') : t('common.actions.relate') }}</span>
         </el-button>
@@ -206,7 +206,7 @@ defineExpose({ open })
               display="button"
               :label="activeTab === 'linked' ? t('common.actions.unrelate') : t('common.actions.relate')"
               :icon="activeTab === 'linked' ? 'icon_unlink_outlined' : 'icon_link-record_outlined'"
-              :disabled="loading && !knowledgeDocPermission('docEdit')"
+              v-if="knowledgeDocPermission('docTag')"
               @click="handleLinkDocuments([row.id])"
             />
           </template>
