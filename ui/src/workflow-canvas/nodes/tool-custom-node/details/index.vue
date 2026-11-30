@@ -31,7 +31,7 @@ defineProps<{
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('execution.details.output') }}</h6>
       <div class="break-all">
-        {{ data.result || '-' }}
+        {{ data.result == null || data.result === '' ? '-' : data.result }}
       </div>
     </div>
   </DetailContainer>
