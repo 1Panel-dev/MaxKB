@@ -171,17 +171,17 @@
       >
         <el-checkbox-group v-model="multipleSelection" @change="handleCheckedChatChange">
           <el-row v-if="tool.toolList.length > 0" :gutter="15" class="w-full">
-            <template v-for="(item, index) in tool.toolList" :key="index">
+            <template v-for="item in tool.toolList" :key="item.id">
               <el-col :xs="24" :sm="12" :md="12" :lg="8" :xl="6" class="mb-16">
                 <CardBox
                   :title="item.name"
                   :description="item.desc"
                   class="cursor"
                   :class="{
-                    'border-active': multipleSelection.includes(item.id),
+                    'border-active': selectedSet.has(item.id),
                   }"
                   @click.stop="openEditDialog(item)"
-                  :disabled="!permissionPrecise.edit(item.id) || isBatch"
+                  :disabled="!permissionFlagsMap[item.id]?.edit || isBatch"
                 >
                   <template #icon>
                     <el-avatar v-if="item?.icon" shape="square" :size="32" style="background: none">
@@ -219,7 +219,7 @@
                     </el-text>
                   </template>
                   <template #tag="{ hoverShow }">
-                    <el-checkbox :value="item.id" v-if="isBatch" @change="checkboxChange(item)" />
+                    <el-checkbox :value="item.id" v-if="isBatch" @click.stop />
                     <div v-else>
                       <el-tag v-if="isShared" size="small" type="info" class="info-tag">
                         {{ t('views.shared.title') }}
@@ -228,7 +228,7 @@
                         effect="dark"
                         :content="$t('views.tool.updatedVersion')"
                         v-if="
-                          showUpdateStoreTool(item) && !isShared && permissionPrecise.edit(item.id)
+                          showUpdateStoreTool(item) && !isShared && permissionFlagsMap[item.id]?.edit
                         "
                       >
                         <el-button text @click.stop="updateStoreTool(item)">
@@ -258,13 +258,13 @@
                     </div>
                   </template>
                   <template #mouseEnter>
-                    <div @click.stop v-if="!isShared && MoreFieldPermission(item.id)">
+                    <div @click.stop v-if="!isShared && permissionFlagsMap[item.id]?.more">
                       <el-switch
                         v-model="item.is_active"
                         :before-change="() => changeState(item)"
                         size="small"
                         class="mr-4"
-                        v-if="permissionPrecise.switch(item.id)"
+                        v-if="permissionFlagsMap[item.id]?.switch"
                       />
                       <el-divider direction="vertical" />
                       <el-dropdown trigger="click">
@@ -281,7 +281,7 @@
                               {{ $t('views.tool.mcp.mcpConfig') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="item.template_id && permissionPrecise.edit(item.id)"
+                              v-if="item.template_id && permissionFlagsMap[item.id]?.edit"
                               @click.stop="addInternalTool(item, true)"
                             >
                               <AppIcon iconName="app-edit" class="color-secondary"></AppIcon>
@@ -289,7 +289,8 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               v-else-if="
-                                item.tool_type === 'WORKFLOW' && permissionPrecise.edit(item.id)
+                                item.tool_type === 'WORKFLOW' &&
+                                permissionFlagsMap[item.id]?.edit
                               "
                               @click.stop="openCreateWorkflowDialog(item)"
                             >
@@ -297,7 +298,7 @@
                               {{ $t('common.edit') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-else-if="permissionPrecise.edit(item.id)"
+                              v-else-if="permissionFlagsMap[item.id]?.edit"
                               @click.stop="openEditDialog(item)"
                             >
                               <AppIcon iconName="app-edit" class="color-secondary"></AppIcon>
@@ -312,7 +313,7 @@
                               {{ $t('workflow.workflow') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="!item.template_id && permissionPrecise.copy(item.id)"
+                              v-if="!item.template_id && permissionFlagsMap[item.id]?.copy"
                               @click.stop="copyTool(item)"
                             >
                               <AppIcon iconName="app-copy" class="color-secondary"></AppIcon>
@@ -320,7 +321,8 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               v-if="
-                                item.init_field_list?.length > 0 && permissionPrecise.edit(item.id)
+                                item.init_field_list?.length > 0 &&
+                                permissionFlagsMap[item.id]?.edit
                               "
                               @click.stop="configInitParams(item)"
                             >
@@ -329,7 +331,7 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="openAuthorization(item)"
-                              v-if="apiType === 'workspace' && permissionPrecise.auth(item.id)"
+                              v-if="apiType === 'workspace' && permissionFlagsMap[item.id]?.auth"
                             >
                               <AppIcon
                                 iconName="app-resource-authorization"
@@ -343,7 +345,7 @@
                               v-if="
                                 ['workspace', 'systemManage'].includes(apiType) &&
                                 (item.tool_type === 'CUSTOM' || item.tool_type === 'WORKFLOW') &&
-                                permissionPrecise.trigger_read(item.id)
+                                permissionFlagsMap[item.id]?.trigger_read
                               "
                             >
                               <AppIcon iconName="app-trigger" class="color-secondary"></AppIcon>
@@ -352,7 +354,7 @@
                             <el-dropdown-item
                               text
                               @click.stop="openResourceMappingDrawer(item)"
-                              v-if="permissionPrecise.relate_map(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.relate_map"
                             >
                               <AppIcon
                                 iconName="app-resource-mapping"
@@ -365,7 +367,7 @@
                               @click.stop="openToolRecordDrawer(item)"
                               v-if="
                                 (item.tool_type === 'CUSTOM' || item.tool_type === 'WORKFLOW') &&
-                                permissionPrecise.record(item.id)
+                                permissionFlagsMap[item.id]?.record
                               "
                             >
                               <AppIcon
@@ -376,27 +378,27 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="openMoveToDialog(item)"
-                              v-if="permissionPrecise.copy(item.id) && apiType === 'workspace'"
+                              v-if="apiType === 'workspace' && permissionFlagsMap[item.id]?.copy"
                             >
                               <AppIcon iconName="app-migrate" class="color-secondary"></AppIcon>
                               {{ $t('common.moveTo') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="isSystemShare && permissionPrecise.auth_to_workspace()"
+                              v-if="isSystemShare && permissionFlagsMap[item.id]?.auth_to_workspace"
                               @click.stop="openAuthorizedWorkspaceDialog(item)"
                             >
                               <AppIcon iconName="app-lock" class="color-secondary"></AppIcon>
                               {{ $t('views.shared.authorized_workspace') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="!item.template_id && permissionPrecise.export(item.id)"
+                              v-if="!item.template_id && permissionFlagsMap[item.id]?.export"
                               @click.stop="exportTool(item)"
                             >
                               <AppIcon iconName="app-export" class="color-secondary"></AppIcon>
                               {{ $t('common.export') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="permissionPrecise.delete(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.remove"
                               divided
                               @click.stop="deleteTool(item)"
                             >
@@ -560,18 +562,39 @@ const permissionPrecise = computed(() => {
   return permissionMap['tool'][apiType.value]
 })
 
-const MoreFieldPermission = (id: any) => {
-  return (
-    permissionPrecise.value.edit(id) ||
-    permissionPrecise.value.export(id) ||
-    permissionPrecise.value.delete(id) ||
-    permissionPrecise.value.auth(id) ||
-    permissionPrecise.value.relate_map(id) ||
-    permissionPrecise.value.trigger_read(id) ||
-    permissionPrecise.value.record(id) ||
-    isSystemShare.value
-  )
-}
+const permissionFlagsMap = computed(() => {
+  const map: Record<string, Record<string, boolean>> = {}
+  const perm = permissionPrecise.value
+  const isSysShare = isSystemShare.value
+  tool.toolList.forEach((item: any) => {
+    const edit = perm.edit(item.id)
+    const flags = {
+      edit,
+      switch: perm.switch(item.id),
+      copy: perm.copy(item.id),
+      auth: perm.auth(item.id),
+      auth_to_workspace: isSysShare && perm.auth_to_workspace(),
+      relate_map: perm.relate_map(item.id),
+      trigger_read: perm.trigger_read(item.id),
+      record: perm.record(item.id),
+      export: perm.export(item.id),
+      remove: perm.delete(item.id),
+    }
+    map[item.id] = {
+      ...flags,
+      more:
+        edit ||
+        flags.relate_map ||
+        flags.trigger_read ||
+        flags.record ||
+        flags.export ||
+        flags.remove ||
+        flags.auth ||
+        isSysShare,
+    }
+  })
+  return map
+})
 
 const resourceTriggerDrawerRef = ref<InstanceType<typeof ResourceTriggerDrawer>>()
 const openTriggerDrawer = (data: any) => {
@@ -626,6 +649,7 @@ const DataSourceToolDrawertitle = ref('')
 const isBatch = ref(false)
 const multipleSelection = ref<any[]>([])
 const checkAll = ref(false)
+const selectedSet = computed(() => new Set(multipleSelection.value))
 const isIndeterminate = computed(() => {
   return multipleSelection.value.length > 0 && multipleSelection.value.length < tool.toolList.length
 })
@@ -649,16 +673,6 @@ const handleCheckAllChange = (val: CheckboxValueType) => {
 const handleCheckedChatChange = (value: CheckboxValueType[]) => {
   const checkedCount = value.length
   checkAll.value = checkedCount === tool.toolList.length
-}
-
-const checkboxChange = (data?: any) => {
-  const index = multipleSelection.value.indexOf(data?.id)
-  if (index === -1) {
-    multipleSelection.value.push(data?.id)
-  } else {
-    multipleSelection.value.splice(index, 1)
-  }
-  checkAll.value = multipleSelection.value.length === tool.toolList.length
 }
 
 function deleteMulTool() {

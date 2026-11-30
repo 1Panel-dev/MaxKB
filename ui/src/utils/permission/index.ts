@@ -19,9 +19,6 @@ const hasPermissionChild = (
   permission: Role | string | Permission | ComplexPermission | Edition | PF,
 ) => {
   const { user } = useStore()
-  const permissions = user.getPermissions()
-  const role: Array<string> = user.getRole()
-  const edition = user.getEdition()
   if (!permission) {
     return true
   }
@@ -29,25 +26,26 @@ const hasPermissionChild = (
     permission = (permission as PF)()
   }
   if (permission instanceof Role) {
-    return role.includes(permission.role)
+    return user.hasRoleKey(permission.role)
   }
   if (permission instanceof Permission) {
-    return permissions.includes(permission.permission)
+    return user.hasPermissionKey(permission.permission)
   }
   if (permission instanceof Edition) {
-    return permission.edition === edition
+    return permission.edition === user.getEdition()
   }
   if (permission instanceof ComplexPermission) {
     const permissionOk = permission.permissionList.some((p) =>
-      permissions.includes(isFunction(p) ? (p as CPF)().toString() : p.toString()),
+      user.hasPermissionKey(isFunction(p) ? (p as CPF)().toString() : p.toString()),
     )
     const roleList = permission.roleList
     const roleOk = roleList.some((r) =>
-      role.includes(isFunction(r) ? (r as CRF)().toString() : r.toString()),
+      user.hasRoleKey(isFunction(r) ? (r as CRF)().toString() : r.toString()),
     )
     const editionList = permission.editionList
+    const edition = user.getEdition()
     const editionOK =
-      permission.editionList.length > 0
+      editionList.length > 0
         ? editionList.some((e) => edition.toString() == e.toString())
         : true
 
@@ -56,7 +54,7 @@ const hasPermissionChild = (
       : (permissionOk || roleOk) && editionOK
   }
   if (typeof permission === 'string') {
-    return permissions.includes(permission)
+    return user.hasPermissionKey(permission)
   }
 
   return false

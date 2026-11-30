@@ -190,7 +190,7 @@
       >
         <el-checkbox-group v-model="multipleSelection" @change="handleCheckedChatChange">
           <el-row v-if="knowledge.knowledgeList.length > 0" :gutter="15" class="w-full">
-            <template v-for="(item, index) in knowledge.knowledgeList" :key="index">
+            <template v-for="item in knowledge.knowledgeList" :key="item.id">
               <el-col :xs="24" :sm="12" :md="12" :lg="8" :xl="6" class="mb-16">
                 <CardBox
                   :title="item.name"
@@ -199,7 +199,7 @@
                   @click="toDocument(item)"
                   :disabled="isBatch"
                   :class="{
-                    'border-active': multipleSelection.includes(item.id),
+                    'border-active': selectedSet.has(item.id),
                   }"
                 >
                   <template #icon>
@@ -219,7 +219,7 @@
                     </el-text>
                   </template>
                   <template #tag>
-                    <el-checkbox :value="item.id" v-if="isBatch" @change="checkboxChange(item)" />
+                    <el-checkbox :value="item.id" v-if="isBatch" @click.stop />
                     <div v-else>
                       <el-tag
                         v-if="isShared || isSystemShare"
@@ -247,14 +247,14 @@
                   <template #mouseEnter>
                     <div @click.stop v-if="!isShared">
                       <el-dropdown trigger="click">
-                        <el-button text @click.stop v-if="MoreFilledPermission(item)">
+                        <el-button text @click.stop v-if="permissionFlagsMap[item.id]?.more">
                           <AppIcon iconName="app-more" class="color-secondary"></AppIcon>
                         </el-button>
                         <template #dropdown>
                           <el-dropdown-menu>
                             <el-dropdown-item
                               @click.stop="syncKnowledge(item)"
-                              v-if="item.type === 1 && permissionPrecise.sync(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.sync"
                             >
                               <AppIcon iconName="app-sync" class="color-secondary"></AppIcon>
 
@@ -262,7 +262,7 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="reEmbeddingKnowledge(item)"
-                              v-if="permissionPrecise.vector(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.vector"
                             >
                               <AppIcon
                                 iconName="app-vectorization"
@@ -273,7 +273,7 @@
 
                             <el-dropdown-item
                               @click.stop="openGenerateDialog(item)"
-                              v-if="permissionPrecise.generate(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.generate"
                             >
                               <AppIcon
                                 iconName="app-generate-question"
@@ -283,7 +283,7 @@
                               {{ $t('views.document.generateQuestion.title') }}
                             </el-dropdown-item>
                             <el-dropdown-item
-                              v-if="isSystemShare && permissionPrecise.auth_to_workspace()"
+                              v-if="isSystemShare && permissionFlagsMap[item.id]?.auth_to_workspace"
                               @click.stop="openAuthorizedWorkspaceDialog(item)"
                             >
                               <AppIcon iconName="app-lock" class="color-secondary"></AppIcon>
@@ -291,7 +291,7 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="openAuthorization(item)"
-                              v-if="apiType === 'workspace' && permissionPrecise.auth(item.id)"
+                              v-if="apiType === 'workspace' && permissionFlagsMap[item.id]?.auth"
                             >
                               <AppIcon
                                 iconName="app-resource-authorization"
@@ -302,7 +302,7 @@
                             <el-dropdown-item
                               text
                               @click.stop="openResourceMappingDrawer(item)"
-                              v-if="permissionPrecise.relate_map(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.relate_map"
                             >
                               <AppIcon
                                 iconName="app-resource-mapping"
@@ -312,7 +312,7 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="openMoveToDialog(item)"
-                              v-if="permissionPrecise.edit(item.id) && apiType === 'workspace'"
+                              v-if="permissionFlagsMap[item.id]?.moveTo"
                             >
                               <AppIcon iconName="app-migrate" class="color-secondary"></AppIcon>
                               {{ $t('common.moveTo') }}
@@ -324,7 +324,7 @@
                                   path: `/knowledge/${item.id}/${folder.currentFolder.id || 'shared'}/${item.type}/setting`,
                                 })
                               "
-                              v-if="permissionPrecise.edit(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.edit"
                             >
                               <AppIcon iconName="app-setting" class="color-secondary"></AppIcon>
                               {{ $t('common.setting') }}
@@ -332,14 +332,14 @@
                             <el-dropdown-item
                               divided
                               @click.stop="exportKnowledge(item)"
-                              v-if="permissionPrecise.export(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.export"
                             >
                               <AppIcon iconName="app-export" class="color-secondary"></AppIcon>
                               {{ $t('views.document.setting.exportDocument') }} Excel
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="exportZipKnowledge(item)"
-                              v-if="permissionPrecise.export(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.export"
                             >
                               <AppIcon iconName="app-export" class="color-secondary"></AppIcon>
                               {{ $t('views.document.setting.exportDocument') }}
@@ -347,7 +347,7 @@
                             </el-dropdown-item>
                             <el-dropdown-item
                               @click.stop="exportKnowledgeBundle(item)"
-                              v-if="permissionPrecise.export(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.export"
                             >
                               <AppIcon iconName="app-export" class="color-secondary"></AppIcon>
                               {{ $t('views.document.setting.exportKnowledge') }}
@@ -357,7 +357,7 @@
                               divided
                               type="danger"
                               @click.stop="deleteKnowledge(item)"
-                              v-if="permissionPrecise.delete(item.id)"
+                              v-if="permissionFlagsMap[item.id]?.remove"
                             >
                               <AppIcon iconName="app-delete" class="color-secondary"></AppIcon>
                               {{ $t('common.delete') }}
@@ -497,19 +497,41 @@ const isSystemShare = computed(() => {
   return apiType.value === 'systemShare'
 })
 
-const MoreFilledPermission = (item: any) => {
-  return (
-    (item.type === 1 && permissionPrecise.value.sync(item.id)) ||
-    permissionPrecise.value.vector(item.id) ||
-    permissionPrecise.value.generate(item.id) ||
-    (permissionPrecise.value.edit(item.id) && apiType.value) === 'workspace' ||
-    permissionPrecise.value.export(item.id) ||
-    permissionPrecise.value.auth(item.id) ||
-    permissionPrecise.value.delete(item.id) ||
-    permissionPrecise.value.relate_map(item.id) ||
-    isSystemShare.value
-  )
-}
+const permissionFlagsMap = computed(() => {
+  const map: Record<string, Record<string, boolean>> = {}
+  const perm = permissionPrecise.value
+  const isWorkspace = apiType.value === 'workspace'
+  const isSysShare = isSystemShare.value
+  knowledge.knowledgeList.forEach((item: any) => {
+    const edit = perm.edit(item.id)
+    const flags = {
+      sync: item.type === 1 && perm.sync(item.id),
+      vector: perm.vector(item.id),
+      generate: perm.generate(item.id),
+      auth: perm.auth(item.id),
+      auth_to_workspace: isSysShare && perm.auth_to_workspace(),
+      relate_map: perm.relate_map(item.id),
+      edit,
+      moveTo: edit && isWorkspace,
+      export: perm.export(item.id),
+      remove: perm.delete(item.id),
+    }
+    map[item.id] = {
+      ...flags,
+      more:
+        flags.sync ||
+        flags.vector ||
+        flags.generate ||
+        flags.moveTo ||
+        flags.export ||
+        flags.auth ||
+        flags.remove ||
+        flags.relate_map ||
+        isSysShare,
+    }
+  })
+  return map
+})
 
 const loading = ref(false)
 
@@ -531,6 +553,7 @@ const paginationConfig = reactive({
 const isBatch = ref(false)
 const multipleSelection = ref<any[]>([])
 const checkAll = ref(false)
+const selectedSet = computed(() => new Set(multipleSelection.value))
 const isIndeterminate = computed(() => {
   return (
     multipleSelection.value.length > 0 &&
@@ -557,16 +580,6 @@ const handleCheckAllChange = (val: CheckboxValueType) => {
 const handleCheckedChatChange = (value: CheckboxValueType[]) => {
   const checkedCount = value.length
   checkAll.value = checkedCount === knowledge.knowledgeList.length
-}
-
-const checkboxChange = (data?: any) => {
-  const index = multipleSelection.value.indexOf(data?.id)
-  if (index === -1) {
-    multipleSelection.value.push(data?.id)
-  } else {
-    multipleSelection.value.splice(index, 1)
-  }
-  checkAll.value = multipleSelection.value.length === knowledge.knowledgeList.length
 }
 
 function deleteMulKnowledge() {

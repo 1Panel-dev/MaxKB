@@ -20,6 +20,16 @@ export interface userStateTypes {
   rsaKey: string
 }
 
+interface PermissionIndex {
+  userInfo: User | null
+  edition: string
+  list: string[]
+  set: Set<string>
+  roles: Set<string>
+}
+
+let permissionIndex: PermissionIndex | null = null
+
 const useUserStore = defineStore('user', {
   state: (): userStateTypes => ({
     userInfo: null,
@@ -43,17 +53,34 @@ const useUserStore = defineStore('user', {
       return this.workspace_id
     },
 
-    getPermissions() {
-      if (this.userInfo) {
-        if (this.isEE()) {
-          return [...this.userInfo?.permissions, 'X-PACK-EE']
-        } else if (this.isPE()) {
-          return [...this.userInfo?.permissions, 'X-PACK-PE']
-        }
-        return this.userInfo?.permissions
-      } else {
-        return []
+    getPermissionIndex(): PermissionIndex {
+      const edition = this.getEdition()
+      if (
+        permissionIndex &&
+        permissionIndex.userInfo === this.userInfo &&
+        permissionIndex.edition === edition
+      ) {
+        return permissionIndex
       }
+      const base: string[] = this.userInfo?.permissions ?? []
+      const list = edition === 'X-PACK-CE' ? base : [...base, edition]
+      permissionIndex = {
+        userInfo: this.userInfo,
+        edition,
+        list,
+        set: new Set(list),
+        roles: new Set(this.userInfo?.role ?? []),
+      }
+      return permissionIndex
+    },
+    getPermissions() {
+      return this.getPermissionIndex().list
+    },
+    hasPermissionKey(permission: string) {
+      return this.getPermissionIndex().set.has(permission)
+    },
+    hasRoleKey(role: string) {
+      return this.getPermissionIndex().roles.has(role)
     },
     getEdition() {
       if (this.userInfo) {

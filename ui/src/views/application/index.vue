@@ -186,7 +186,7 @@
         >
           <el-checkbox-group v-model="multipleSelection" @change="handleCheckedChatChange">
             <el-row v-if="applicationList.length > 0" :gutter="15" class="w-full">
-              <template v-for="(item, index) in applicationList" :key="index">
+              <template v-for="item in applicationList" :key="item.id">
                 <el-col :xs="24" :sm="12" :md="12" :lg="8" :xl="6" class="mb-16">
                   <CardBox
                     :title="item.name"
@@ -196,7 +196,7 @@
                     @mousedown.stop="goApp($event, item)"
                     :disabled="isBatch"
                     :class="{
-                      'border-active': multipleSelection.includes(item.id),
+                      'border-active': selectedSet.has(item.id),
                     }"
                   >
                     <template #icon>
@@ -218,7 +218,12 @@
                       </el-text>
                     </template>
                     <template #tag>
-                      <el-checkbox :value="item.id" v-if="isBatch" @change="checkboxChange(item)" />
+                      <el-checkbox
+                        :value="item.id"
+                        v-if="isBatch"
+                        @mousedown.stop
+                        @click.stop
+                      />
                       <div v-else>
                         <el-tag size="small" v-if="isWorkFlow(item.type)" class="warning-tag">
                           {{ $t('views.application.senior') }}
@@ -269,7 +274,7 @@
                             <el-dropdown-menu>
                               <el-dropdown-item
                                 @mousedown.stop="settingApplication($event, item)"
-                                v-if="permissionPrecise.edit(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.edit"
                                 @click.stop
                               >
                                 <AppIcon iconName="app-setting" class="color-secondary"></AppIcon>
@@ -278,7 +283,7 @@
 
                               <el-dropdown-item
                                 @click.stop="openAuthorization(item)"
-                                v-if="permissionPrecise.auth(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.auth"
                               >
                                 <AppIcon
                                   iconName="app-resource-authorization"
@@ -288,7 +293,7 @@
                               </el-dropdown-item>
                               <el-dropdown-item
                                 @click.stop="openResourceMappingDrawer(item)"
-                                v-if="permissionPrecise.relate_map(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.relate_map"
                               >
                                 <AppIcon
                                   iconName="app-resource-mapping"
@@ -300,7 +305,8 @@
                                 @click.stop="openTriggerDrawer(item)"
                                 :disabled="!item.is_publish"
                                 v-if="
-                                  apiType === 'workspace' && permissionPrecise.trigger_read(item.id)
+                                  apiType === 'workspace' &&
+                                  permissionFlagsMap[item.id]?.trigger_read
                                 "
                               >
                                 <AppIcon iconName="app-trigger" class="color-secondary"></AppIcon>
@@ -308,14 +314,14 @@
                               </el-dropdown-item>
                               <el-dropdown-item
                                 @click.stop="openMoveToDialog(item)"
-                                v-if="permissionPrecise.edit(item.id) && apiType === 'workspace'"
+                                v-if="apiType === 'workspace' && permissionFlagsMap[item.id]?.moveTo"
                               >
                                 <AppIcon iconName="app-migrate" class="color-secondary"></AppIcon>
                                 {{ $t('common.moveTo') }}
                               </el-dropdown-item>
                               <el-dropdown-item
                                 @click="copyApplication(item)"
-                                v-if="permissionPrecise.copy(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.copy"
                               >
                                 <AppIcon iconName="app-copy" class="color-secondary"></AppIcon>
                                 {{ $t('common.copy') }}
@@ -323,7 +329,7 @@
                               <el-dropdown-item
                                 divided
                                 @click.stop="exportApplication(item)"
-                                v-if="permissionPrecise.export(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.export"
                               >
                                 <AppIcon iconName="app-export" class="color-secondary"></AppIcon>
                                 {{ $t('common.export') }}
@@ -331,7 +337,7 @@
                               <el-dropdown-item
                                 divided
                                 @click.stop="deleteApplication(item)"
-                                v-if="permissionPrecise.delete(item.id)"
+                                v-if="permissionFlagsMap[item.id]?.remove"
                               >
                                 <AppIcon iconName="app-delete" class="color-secondary"></AppIcon>
                                 {{ $t('common.delete') }}
@@ -479,11 +485,32 @@ const BatchClearStrategyDialogRef = ref<InstanceType<typeof BatchClearStrategyDi
 const isBatch = ref(false)
 const multipleSelection = ref<any[]>([])
 const checkAll = ref(false)
+const selectedSet = computed(() => new Set(multipleSelection.value))
 const isIndeterminate = computed(() => {
   return (
     multipleSelection.value.length > 0 &&
     multipleSelection.value.length < applicationList.value.length
   )
+})
+
+const permissionFlagsMap = computed(() => {
+  const map: Record<string, Record<string, boolean>> = {}
+  const perm = permissionPrecise.value
+  const isWorkspace = apiType.value === 'workspace'
+  applicationList.value.forEach((item: any) => {
+    const edit = perm.edit(item.id)
+    map[item.id] = {
+      edit,
+      auth: perm.auth(item.id),
+      relate_map: perm.relate_map(item.id),
+      trigger_read: perm.trigger_read(item.id),
+      moveTo: edit && isWorkspace,
+      copy: perm.copy(item.id),
+      export: perm.export(item.id),
+      remove: perm.delete(item.id),
+    }
+  })
+  return map
 })
 
 function batchSelectedHandle(bool: boolean) {
@@ -505,16 +532,6 @@ const handleCheckAllChange = (val: CheckboxValueType) => {
 const handleCheckedChatChange = (value: CheckboxValueType[]) => {
   const checkedCount = value.length
   checkAll.value = checkedCount === applicationList.value.length
-}
-
-const checkboxChange = (data?: any) => {
-  const index = multipleSelection.value.indexOf(data?.id)
-  if (index === -1) {
-    multipleSelection.value.push(data?.id)
-  } else {
-    multipleSelection.value.splice(index, 1)
-  }
-  checkAll.value = multipleSelection.value.length === applicationList.value.length
 }
 
 function deleteMulApplication() {
