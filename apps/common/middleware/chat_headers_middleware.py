@@ -14,7 +14,7 @@ from django.utils.deprecation import MiddlewareMixin
 
 from common.cache_data.application_access_token_cache import get_application_access_token
 from maxkb.const import CONFIG
-from portal.models import get_portal_setting
+from portal.models import get_portal_settings
 from portal.serializers.portal import PortalSerializer
 
 # 路由白名单与前端 ui/src/router/chat/routes.ts 保持一致（路径不含 chat 前缀）
@@ -76,7 +76,8 @@ class ChatHeadersMiddleware(MiddlewareMixin):
         route_path = request.path[len(chat_path) :]
         if is_portal_page(route_path):
             if PortalSerializer._is_license_valid():
-                replace_head(response, chat_path, icon=get_portal_setting("logo"))
+                portal = get_portal_settings("logo", "name")
+                replace_head(response, chat_path, icon=portal["logo"], title=portal["name"])
             return response
         access_token = get_chat_page_access_token(route_path)
         if access_token is None:
