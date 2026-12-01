@@ -51,7 +51,7 @@ const forgotPasswordRules = computed<FormRules<ForgotPasswordForm>>(() => ({
   ],
   password: [
     { required: true, message: t('auth.changePassword.newPassword.requiredMessage'), trigger: 'blur' },
-    { min: 6, max: 30, message: t('auth.changePassword.newPassword.lengthMessage'), trigger: 'blur' },
+    { min: 6, max: 20, message: t('common.validation.lengthRange', { min: 6, max: 20 }), trigger: 'blur' },
   ],
   verificationCode: [{ whitespace: true, required: true, message: t('auth.fields.verificationCode.requiredMessage'), trigger: 'blur' }],
 }))
@@ -156,7 +156,7 @@ onMounted(() => {
         <el-input
           v-model="forgotPasswordForm.password"
           autocomplete="new-password"
-          maxlength="30"
+          maxlength="20"
           :placeholder="t('auth.changePassword.newPassword.placeholder')"
           show-password
           type="password"
@@ -167,7 +167,7 @@ onMounted(() => {
         <el-input
           v-model="forgotPasswordForm.confirmPassword"
           autocomplete="new-password"
-          maxlength="30"
+          maxlength="20"
           :placeholder="t('auth.changePassword.confirmPassword.placeholder')"
           show-password
           type="password"
