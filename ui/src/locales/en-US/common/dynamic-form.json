@@ -172,7 +172,7 @@
     "addRoot": "Add root option",
     "addChild": "Add child option",
     "delete": {
-      "title": "Delete: {name}?"
+      "title": "Delete option: {name}?"
     }
   },
   "visibility": {

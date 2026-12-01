@@ -172,7 +172,7 @@
     "addRoot": "添加一級選項",
     "addChild": "添加子選項",
     "delete": {
-      "title": "是否刪除：{name}？"
+      "title": "是否刪除選項：{name}？"
     }
   },
   "visibility": {

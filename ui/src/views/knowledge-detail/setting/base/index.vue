@@ -119,7 +119,7 @@ function handleSave() {
 
       const embeddingModelChanged = originalEmbeddingModelId.value !== payload.embedding_model_id
       const confirmation = embeddingModelChanged
-        ? MsgConfirm(t('common.dialogs.notice'), `${t('knowledge.baseSettings.embeddingModel.changeConfirm')}?`, {
+        ? MsgConfirm(t('common.dialogs.notice'), t('knowledge.baseSettings.embeddingModel.changeConfirm'), {
             confirmButtonText: t('knowledge.actions.generateEmbeddings'),
             confirmButtonType: 'primary',
           })

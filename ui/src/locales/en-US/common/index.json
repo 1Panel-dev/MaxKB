@@ -170,7 +170,7 @@
   "dialogs": {
     "notice": "Notice",
     "deleteWarning": "This action cannot be undone.",
-    "unsavedChanges": "Leave without saving your changes"
+    "unsavedChanges": "Leave without saving your changes?"
   },
   "messages": {
     "saveSuccess": "Saved successfully",

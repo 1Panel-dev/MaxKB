@@ -170,7 +170,7 @@
   "dialogs": {
     "notice": "提示",
     "deleteWarning": "刪除後無法恢復，請謹慎操作。",
-    "unsavedChanges": "當前的更改尚未保存，確定退出嗎"
+    "unsavedChanges": "當前的更改尚未保存，確定退出嗎？"
   },
   "messages": {
     "saveSuccess": "保存成功",

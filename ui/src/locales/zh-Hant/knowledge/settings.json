@@ -16,7 +16,7 @@
       "description": "建議根據服務器配置調整，否則可能會造成服務宕機"
     },
     "embeddingModel": {
-      "changeConfirm": "修改知識庫向量模型後，需要對知識庫向量化，是否繼續保存"
+      "changeConfirm": "修改知識庫向量模型後，需要對知識庫向量化，是否繼續保存？"
     }
   },
   "documentStrategy": {
