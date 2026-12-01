@@ -1,7 +1,10 @@
 # coding=utf-8
 import importlib
+import os
 import threading
 from typing import Iterator
+
+from django.utils.translation import gettext_lazy as _
 
 # 供应商注册表：模型供应商不再用 Enum 硬编码实例，而是注册为"模块路径 + 类名"的
 # 惰性工厂。__getitem__ 首次访问某供应商时才 importlib 加载对应模块并缓存实例，
@@ -12,11 +15,15 @@ from typing import Iterator
 class _ProviderRegistry:
     def __init__(self):
         self._factories: dict[str, tuple[str, str]] = {}
+        self._provider_info: dict[str, tuple[str, str]] = {}
         self._instances: dict[str, object] = {}
         self._lock = threading.Lock()
 
-    def register(self, name: str, provider_dir: str, class_name: str) -> "_ProviderRegistry":
+    def register(
+        self, name: str, provider_dir: str, class_name: str, display_name: str, icon_name: str
+    ) -> "_ProviderRegistry":
         self._factories[name] = (f"models_provider.impl.{provider_dir}.{provider_dir}", class_name)
+        self._provider_info[name] = (display_name, icon_name)
         return self
 
     def __getitem__(self, name: str):
@@ -40,6 +47,20 @@ class _ProviderRegistry:
     def __len__(self) -> int:
         return len(self._factories)
 
+    def get_provider_info_list(self) -> list[dict]:
+        """返回供应商展示信息，不加载供应商实现及其重型依赖。"""
+        from common.utils.common import get_file_content
+        from maxkb.conf import PROJECT_DIR
+
+        provider_info_list = []
+        for name, (display_name, icon_name) in self._provider_info.items():
+            provider_dir = self._factories[name][0].rsplit(".", 1)[-1]
+            icon = get_file_content(
+                os.path.join(PROJECT_DIR, "apps", "models_provider", "impl", provider_dir, "icon", icon_name)
+            )
+            provider_info_list.append({"provider": name, "name": display_name, "icon": icon})
+        return provider_info_list
+
     @property
     def __members__(self) -> dict:
         return self._factories
@@ -47,25 +68,85 @@ class _ProviderRegistry:
 
 ModelProvideConstants = (
     _ProviderRegistry()
-    .register("model_azure_provider", "azure_model_provider", "AzureModelProvider")
-    .register("model_qianfan_provider", "qianfan_model_provider", "QianfanModelProvider")
-    .register("model_ollama_provider", "ollama_model_provider", "OllamaModelProvider")
-    .register("model_openai_provider", "openai_model_provider", "OpenAIModelProvider")
-    .register("model_docker_ai_provider", "docker_ai_model_provider", "DockerModelProvider")
-    .register("model_kimi_provider", "kimi_model_provider", "KimiModelProvider")
-    .register("model_zhipu_provider", "zhipu_model_provider", "ZhiPuModelProvider")
-    .register("model_xf_provider", "xf_model_provider", "XunFeiModelProvider")
-    .register("model_deepseek_provider", "deepseek_model_provider", "DeepSeekModelProvider")
-    .register("model_gemini_provider", "gemini_model_provider", "GeminiModelProvider")
-    .register("model_volcanic_engine_provider", "volcanic_engine_model_provider", "VolcanicEngineModelProvider")
-    .register("model_tencent_provider", "tencent_model_provider", "TencentModelProvider")
-    .register("model_aws_bedrock_provider", "aws_bedrock_model_provider", "BedrockModelProvider")
-    .register("model_local_provider", "local_model_provider", "LocalModelProvider")
-    .register("model_xinference_provider", "xinference_model_provider", "XinferenceModelProvider")
-    .register("model_vllm_provider", "vllm_model_provider", "VllmModelProvider")
-    .register("aliyun_bai_lian_model_provider", "aliyun_bai_lian_model_provider", "AliyunBaiLianModelProvider")
-    .register("model_anthropic_provider", "anthropic_model_provider", "AnthropicModelProvider")
-    .register("model_siliconCloud_provider", "siliconCloud_model_provider", "SiliconCloudModelProvider")
-    .register("model_regolo_provider", "regolo_model_provider", "RegoloModelProvider")
-    .register("model_minimax_provider", "minimax_model_provider", "MiniMaxModelProvider")
+    .register("model_azure_provider", "azure_model_provider", "AzureModelProvider", "Azure OpenAI", "azure_icon_svg")
+    .register(
+        "model_qianfan_provider",
+        "qianfan_model_provider",
+        "QianfanModelProvider",
+        _("Thousand sails large model"),
+        "qianfan_icon_svg",
+    )
+    .register("model_ollama_provider", "ollama_model_provider", "OllamaModelProvider", "Ollama", "ollama_icon_svg")
+    .register("model_openai_provider", "openai_model_provider", "OpenAIModelProvider", "OpenAI", "openai_icon_svg")
+    .register(
+        "model_docker_ai_provider",
+        "docker_ai_model_provider",
+        "DockerModelProvider",
+        "Docker AI",
+        "docker_ai_icon_svg",
+    )
+    .register("model_kimi_provider", "kimi_model_provider", "KimiModelProvider", "Kimi", "kimi_icon_svg")
+    .register("model_zhipu_provider", "zhipu_model_provider", "ZhiPuModelProvider", _("zhipu AI"), "zhipuai_icon_svg")
+    .register("model_xf_provider", "xf_model_provider", "XunFeiModelProvider", _("iFlytek Spark"), "xf_icon_svg")
+    .register(
+        "model_deepseek_provider",
+        "deepseek_model_provider",
+        "DeepSeekModelProvider",
+        "DeepSeek",
+        "deepseek_icon_svg",
+    )
+    .register("model_gemini_provider", "gemini_model_provider", "GeminiModelProvider", "Gemini", "gemini_icon_svg")
+    .register(
+        "model_volcanic_engine_provider",
+        "volcanic_engine_model_provider",
+        "VolcanicEngineModelProvider",
+        _("volcano engine"),
+        "volcanic_engine_icon_svg",
+    )
+    .register(
+        "model_tencent_provider",
+        "tencent_model_provider",
+        "TencentModelProvider",
+        _("Tencent Cloud"),
+        "tencent_icon_svg",
+    )
+    .register(
+        "model_aws_bedrock_provider",
+        "aws_bedrock_model_provider",
+        "BedrockModelProvider",
+        "Amazon Bedrock",
+        "bedrock_icon_svg",
+    )
+    .register("model_local_provider", "local_model_provider", "LocalModelProvider", _("local model"), "local_icon_svg")
+    .register(
+        "model_xinference_provider",
+        "xinference_model_provider",
+        "XinferenceModelProvider",
+        "Xorbits Inference",
+        "xinference_icon_svg",
+    )
+    .register("model_vllm_provider", "vllm_model_provider", "VllmModelProvider", "vLLM", "vllm_icon_svg")
+    .register(
+        "aliyun_bai_lian_model_provider",
+        "aliyun_bai_lian_model_provider",
+        "AliyunBaiLianModelProvider",
+        _("Alibaba Cloud Bailian"),
+        "aliyun_bai_lian_icon_svg",
+    )
+    .register(
+        "model_anthropic_provider",
+        "anthropic_model_provider",
+        "AnthropicModelProvider",
+        "Anthropic",
+        "anthropic_icon_svg",
+    )
+    .register(
+        "model_siliconCloud_provider",
+        "siliconCloud_model_provider",
+        "SiliconCloudModelProvider",
+        "SILICONFLOW",
+        "siliconCloud_icon_svg",
+    )
+    .register("model_regolo_provider", "regolo_model_provider", "RegoloModelProvider", "Regolo", "regolo_icon_svg")
+    .register("model_minimax_provider", "minimax_model_provider", "MiniMaxModelProvider", "MiniMax", "minimax_icon_svg")
 )

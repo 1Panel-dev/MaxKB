@@ -90,9 +90,7 @@ class Provide(APIView):
                 ):
                     providers.append(ModelProvideConstants[key].get_model_provide_info().to_dict())
             return result.success(providers)
-        return result.success(
-            [ModelProvideConstants[key].get_model_provide_info().to_dict() for key in ModelProvideConstants.__members__]
-        )
+        return result.success(ModelProvideConstants.get_provider_info_list())
 
     class ModelTypeList(APIView):
         authentication_classes = [TokenAuth]
