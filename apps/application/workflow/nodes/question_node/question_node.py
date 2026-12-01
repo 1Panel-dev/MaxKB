@@ -12,7 +12,7 @@ from functools import reduce
 
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from rest_framework import serializers
 
 from application.workflow.common import AsyncRunner, WorkflowType
@@ -36,6 +36,7 @@ class QuestionNodeSerializer(serializers.Serializer):
     system = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Role Setting"))
     prompt = serializers.CharField(required=True, label=_("Prompt word"))
     dialogue_number = serializers.IntegerField(required=True, label=_("Number of multi-round conversations"))
+    dialogue_type = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Context Type"))
     is_result = serializers.BooleanField(required=False, label=_("Whether to return content"))
     model_params_setting = serializers.DictField(required=False, label=_("Model parameter settings"))
 
@@ -56,13 +57,38 @@ def _get_default_model_params_setting(model_id):
     return model_params_setting
 
 
-def _get_history_message(history_chat_record, dialogue_number):
+def _get_node_message(chat_record, runtime_node_id):
+    """本节点在该轮对话中的问答:节点详情里的 question(生成的提示词)与 answer(优化后的问题)"""
+    node_details = chat_record.get_node_details_runtime_node_id(runtime_node_id)
+    if node_details is None:
+        return []
+    message_list = []
+    question = node_details.get("question")
+    if question:
+        message_list.append(HumanMessage(content=question))
+    answer = node_details.get("answer")
+    if answer:
+        message_list.append(AIMessage(content=answer))
+    return message_list
+
+
+def _get_workflow_message(chat_record):
+    return [*chat_record.get_human_message(), *chat_record.get_ai_message()]
+
+
+def _get_message(chat_record, dialogue_type, runtime_node_id):
+    if dialogue_type == "WORKFLOW":
+        return _get_workflow_message(chat_record)
+    return _get_node_message(chat_record, runtime_node_id)
+
+
+def _get_history_message(history_chat_record, dialogue_number, dialogue_type, runtime_node_id):
     start_index = len(history_chat_record) - dialogue_number
     history_message = reduce(
         lambda x, y: [*x, *y],
         [
-            [*history_chat_record[index].get_human_message(), *history_chat_record[index].get_ai_message()]
-            for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
+            _get_message(history_chat_record[index], dialogue_type, runtime_node_id)
+            for index in range(max(start_index, 0), len(history_chat_record))
         ],
         [],
     )
@@ -102,6 +128,8 @@ class QuestionNode(INode):
         system = node_params.get("system", "")
         prompt = node_params.get("prompt", "")
         dialogue_number = node_params.get("dialogue_number", 0)
+        # 新建节点由前端显式写入(默认 NODE);缺省只出现在旧数据中,沿用原先的工作流历史以保持行为不变
+        dialogue_type = node_params.get("dialogue_type") or "WORKFLOW"
 
         workflow_type = self.get_workflow_type()
         if workflow_type in (WorkflowType.KNOWLEDGE, WorkflowType.TOOL):
@@ -134,7 +162,7 @@ class QuestionNode(INode):
 
         chat_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
-        history_message = _get_history_message(history_chat_record, dialogue_number)
+        history_message = _get_history_message(history_chat_record, dialogue_number, dialogue_type, self.get_node_id())
         self.data["history_message"] = [
             {"content": message.content, "role": message.type} for message in (history_message or [])
         ]

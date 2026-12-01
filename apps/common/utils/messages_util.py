@@ -27,6 +27,8 @@ def to_ai_message_list(messages):
     """
     将 messages 中的 TEXT / HTML / TOOL 内容块转换为 LangChain 消息列表。
     REASONING/FORM/FAILURE 不进历史；按顺序保留交错。
+    相邻的 TEXT / HTML（多个节点各自输出的文本）合并为一条 AIMessage，用空行分隔，
+    避免同一轮回复出现连续的 assistant 消息；TOOL 会打断合并。
     注意：type 用字面量，避免对 application.workflow.ContentType 产生反向依赖。
     """
     ai_message_list = []
@@ -35,8 +37,19 @@ def to_ai_message_list(messages):
             continue
         m_type = m.get("type")
         if m_type in ("TEXT", "HTML"):
-            if m.get("content"):
-                ai_message_list.append(AIMessage(content=m.get("content")))
+            content = m.get("content")
+            if not content:
+                continue
+            prev = ai_message_list[-1] if ai_message_list else None
+            if (
+                isinstance(prev, AIMessage)
+                and not prev.tool_calls
+                and isinstance(prev.content, str)
+                and isinstance(content, str)
+            ):
+                prev.content = f"{prev.content}\n\n{content}"
+            else:
+                ai_message_list.append(AIMessage(content=content))
         elif m_type == "TOOL":
             # 工具调用按 OpenAI/LangChain 协议拆成两条消息：
             # 1. AIMessage 携带 tool_calls（名称 + 入参）
