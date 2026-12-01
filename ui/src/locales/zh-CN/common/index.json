@@ -170,7 +170,7 @@
   "dialogs": {
     "notice": "提示",
     "deleteWarning": "删除后无法恢复，请谨慎操作。",
-    "unsavedChanges": "当前的更改尚未保存，确定退出吗"
+    "unsavedChanges": "当前的更改尚未保存，确定退出吗？"
   },
   "messages": {
     "saveSuccess": "保存成功",

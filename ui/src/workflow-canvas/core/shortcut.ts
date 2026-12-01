@@ -303,10 +303,10 @@ export function initDefaultShortcut(lf: LogicFlow, graph: GraphModel) {
       return
     }
     MsgConfirm(
-      t('common.dialogs.notice'),
       elements.nodes.length === 1
         ? t('workflow.node.delete.title', { name: String(elements.nodes[0]?.properties?.stepName || '-') })
         : t('workflow.node.delete.batchTitle', { count: elements.nodes.length }, elements.nodes.length),
+      undefined,
       { confirmButtonText: t('common.actions.comfirm'), confirmButtonClass: 'danger' },
     ).then(() => {
       if (!keyboardOptions?.enabled) return true

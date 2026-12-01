@@ -132,7 +132,7 @@
     "batchTitle": "是否删除选中的{count}个工具？"
   },
   "disable": {
-    "title": "是否禁用工具",
+    "title": "是否禁用工具：{name}？",
     "description": "禁用后，引用了该工具的资源执行会报错，请谨慎操作。"
   },
   "messages": {

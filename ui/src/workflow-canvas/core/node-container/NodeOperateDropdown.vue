@@ -99,7 +99,7 @@ function copyNode() {
 }
 
 function deleteNode() {
-  MsgConfirm(t('common.dialogs.notice'), t('workflow.node.delete.title', { name: nodeProperties.value.stepName || '-' }), {
+  MsgConfirm(t('workflow.node.delete.title', { name: nodeProperties.value.stepName || '-' }), undefined, {
     confirmButtonText: t('common.actions.comfirm'),
     confirmButtonClass: 'danger',
   }).then(() => {

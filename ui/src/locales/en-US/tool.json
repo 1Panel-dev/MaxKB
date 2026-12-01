@@ -132,7 +132,7 @@
     "batchTitle": "Delete the {count} selected tool? | Delete the {count} selected tools?"
   },
   "disable": {
-    "title": "Disable tool",
+    "title": "Disable tool: {name}?",
     "description": "Resources that use this tool will fail when they run."
   },
   "messages": {
