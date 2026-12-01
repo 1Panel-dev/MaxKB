@@ -3,12 +3,14 @@ from unittest.mock import Mock, patch
 
 from django.core import signing
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
+from application.models import Application, ApplicationAccessToken, ApplicationFolder
 from chat.views.v3.chat import BaseAuthView, FILE_AUTH_COOKIE, Logout
 from common.auth.constants.operate_constants import Operate
 from common.exception.app_exception import AppApiException
+from system_manage.models import ChatUser, ResourceChatUserAuthorize, ResourceType, UserGroup
 
 
 class BaseAuthViewTest(SimpleTestCase):
@@ -47,13 +49,14 @@ class BaseAuthViewTest(SimpleTestCase):
 
             token = self.view.create_token_and_cache(self.user, access_token, Operate.OIDC)
 
-        validate_authorization.assert_called_once_with(access_token, self.user)
+        validate_authorization.assert_called_once_with(access_token, self.user, Operate.OIDC)
         self.assertEqual(
             signing.loads(token, key="test-signing-key"),
             {
                 "id": self.user.id,
                 "type": "CHAT_USER",
                 "login_type": "OIDC",
+                "source": "OIDC",
                 "kwargs": {"application_id": "application-id"},
             },
         )
@@ -111,6 +114,47 @@ class BaseAuthViewTest(SimpleTestCase):
             status=500,
             operation_object={"name": "chat-user"},
             workspace_id="default",
+        )
+
+
+class ChatUserAccessTokenSourceTest(TestCase):
+    def setUp(self):
+        self.folder = ApplicationFolder.objects.create(id="default", name="Default")
+        self.application = Application.objects.create(name="OIDC application", folder=self.folder)
+        ApplicationAccessToken.objects.create(
+            application=self.application,
+            access_token="application-access-token",
+            authentication=True,
+            authentication_value={"type": "login", "login_value": ["OIDC"]},
+        )
+        self.user = ChatUser.objects.create(
+            username="existing-oidc-user",
+            nick_name="Existing OIDC User",
+            password="encrypted-password",
+            source="LOCAL",
+        )
+        group = UserGroup.objects.create(name="OIDC users")
+        ResourceChatUserAuthorize.objects.create(
+            user_group=group,
+            user=self.user,
+            resource_id=self.application.id,
+            resource_type=ResourceType.APPLICATION.value,
+            is_auth=True,
+        )
+        self.view = BaseAuthView()
+        self.view.request = Mock()
+
+    def test_login_uses_current_operate_when_chat_user_source_is_stale(self):
+        with (
+            patch("chat.views.v3.chat.cache.set"),
+            patch("chat.views.v3.chat.record_log"),
+            patch("common.auth.common.get_key", return_value="test-signing-key"),
+        ):
+            token = self.view.create_token_and_cache(self.user, "application-access-token", Operate.OIDC)
+
+        self.assertEqual(
+            signing.loads(token, key="test-signing-key")["login_type"],
+            Operate.OIDC.value,
         )
 
 

@@ -13,6 +13,7 @@ def ensure_application_chat_user_authorized(
     application_id,
     chat_user_id,
     *,
+    login_type=None,
     chat_user_type=ChatUserType.CHAT_USER.value,
     debug=False,
 ):
@@ -21,11 +22,13 @@ def ensure_application_chat_user_authorized(
     if not ApplicationAccessToken.objects.filter(application_id=application_id, authentication=True).exists():
         return
 
-    chat_user = ChatUser.objects.filter(id=chat_user_id).only("source").first()
-    if chat_user is None:
-        raise AppApiException(1005, _("The user does not have permission to access the application"))
+    if login_type is None:
+        chat_user = ChatUser.objects.filter(id=chat_user_id).only("source").first()
+        if chat_user is None:
+            raise AppApiException(1005, _("The user does not have permission to access the application"))
+        login_type = chat_user.source
 
-    login_type = str(chat_user.source or "").upper()
+    login_type = str(login_type or "").upper()
     auth = get_auth(login_type, chat_user_id, application_id)
     if not ChatPermissionConstants.get_aggregate_permissions().hasPermission(
         SimpleNamespace(auth=auth),
