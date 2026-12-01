@@ -2,6 +2,7 @@ import type { ToolResult } from './tools/result'
 import type {
   AgentHandle,
   AgentMessage,
+  AgentModel,
   AgentPayload,
   AgentResult,
   AgentTool,
@@ -44,7 +45,7 @@ function toExecutor(value: unknown): Executor {
  * 某工具返回 AgentSuccessResult / AgentErrorResult 结束、被停止或超过轮次。工具返回 ErrorResult 或抛错时把错误回喂模型自愈。
  */
 export function createAgent(agent: RunnableAgent): AgentHandle {
-  const { tools, modelId, modelParams, resourceScope, call, position, maxIterations } = agent
+  const { tools, getModel, resourceScope, call, position, maxIterations } = agent
   const controller = new AbortController()
   const stopCallbacks: Array<() => void> = []
   const messages: AgentMessage[] = agent.messages
@@ -65,7 +66,7 @@ export function createAgent(agent: RunnableAgent): AgentHandle {
   }
 
   async function run(requirement: string): Promise<AgentResult> {
-    if (!modelId) return finish({ status: 'error', data: t('workflow.aiGeneration.errors.modelRequired') })
+    if (!getModel().modelId) return finish({ status: 'error', data: t('workflow.aiGeneration.errors.modelRequired') })
     logDebug({ kind: 'run', pos: position, requirement: clipForLog(requirement, 800) })
     messages.push({ role: 'user', content: requirement })
 
@@ -75,7 +76,8 @@ export function createAgent(agent: RunnableAgent): AgentHandle {
         if (iteration > maxIterations)
           return finish({ status: 'error', data: t('workflow.aiGeneration.errors.iterationLimit', { max: maxIterations }) })
 
-        const response = await runTurn(resourceScope, modelId, modelParams, messages, tools, emit, controller.signal)
+        // 每轮读取当前选中的模型：会话中切换模型后，下一轮补全即生效
+        const response = await runTurn(resourceScope, getModel(), messages, tools, emit, controller.signal)
         const toolCalls = response.toolCalls ?? []
         const assistantMessage: AgentMessage = { role: 'assistant', content: response.content || '' }
         // thinking 模型要求思考内容按原字段名回传，否则下一轮请求会被拒绝
@@ -126,8 +128,7 @@ export function createAgent(agent: RunnableAgent): AgentHandle {
 /** 跑一轮补全：把流式条目翻成事件下发，并返回本轮完整结果。 */
 function runTurn(
   resourceScope: string,
-  modelId: string,
-  modelParams: Record<string, unknown> | undefined,
+  model: AgentModel,
   messages: AgentMessage[],
   tools: AgentTool[],
   emit: (payload: AgentPayload) => void,
@@ -158,7 +159,7 @@ function runTurn(
         else reject(new Error(t('workflow.aiGeneration.errors.incompleteTurn')))
       },
     }
-    chatCompletion(resourceScope, modelId, { messages, tools: toToolSchemas(tools), model_params_setting: modelParams }, sink, signal)
+    chatCompletion(resourceScope, model.modelId, { messages, tools: toToolSchemas(tools), model_params_setting: model.modelParams }, sink, signal)
   })
 }
 

@@ -98,14 +98,19 @@ export interface AgentTool {
   resultLimit?: number
 }
 
+/** 补全使用的模型及参数 */
+export interface AgentModel {
+  modelId: string
+  /** 补全请求的 model_params_setting */
+  modelParams?: Record<string, unknown>
+}
+
 /** 构造期绑定：装配 agent 与建工具时使用的上下文。 */
 export interface AgentBindings {
   /** 主画布 LogicFlow 实例；循环体画布经 lf_id 从主画布展开 */
   rootLf: LogicFlow
-  /** 模型 id（委派的子 agent 复用同一模型） */
-  modelId: string
-  /** 生成及委派补全共用的模型参数 */
-  modelParams?: Record<string, unknown>
+  /** 读取当前选中的模型及参数；每轮补全前读取，委派的子 agent 共用 */
+  getModel: () => AgentModel
   /** 对外事件出口 */
   call: Call<AgentEvent>
   /** 主画布模式 */
@@ -137,9 +142,8 @@ export interface RunnableAgent {
   prompt: string
   messages: AgentMessage[]
   tools: AgentTool[]
-  modelId: string
-  /** 生成及委派补全共用的模型参数 */
-  modelParams?: Record<string, unknown>
+  /** 读取当前选中的模型及参数，每轮补全前读取 */
+  getModel: () => AgentModel
   /** 画布资源范围，补全请求经 useWorkflowStore(resourceScope) 发起 */
   resourceScope: string
   call: Call<AgentEvent>

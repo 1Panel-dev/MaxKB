@@ -580,7 +580,8 @@ AI 生成的 validate 工具复用同一入口（`collectWorkflowValidationError
 当前用于应用、知识库、工具三类工作流及其循环体，根据用户需求规划、创建节点、连线与配置字段。
 页面通过 WorkflowCanvas.getLogicFlow() 提供画布，生成结果只改图，不自动保存。
 模型选择支持参数设置，不提供添加模型入口；优先沿用默认 LLM 的参数，切换模型加载对应默认参数。
-首轮生成时固定模型及参数，父 agent 和委派的子 agent 共用，并通过 `model_params_setting` 传入补全请求；新建会话后可重新配置。
+模型及参数经 `AgentBindings.getModel` 在每轮补全前读取，父 agent 和委派的子 agent 共用，并通过 `model_params_setting` 传入补全请求；
+会话中切换模型保留上下文，下一轮补全即生效；生成运行中模型选择禁用。
 面板从 `resourceWorkspaceId` 注入读取资源所属空间，以 `AgentBindings.getResourceWorkspaceId` 传给节点 agent，
 资源查询经 `useWorkflowStore(resourceScope, getResourceWorkspaceId)` 与节点回显、选择弹窗保持同一查询范围。
 
