@@ -2,16 +2,16 @@
 import asyncio
 import contextlib
 import uuid_utils.compat as uuid
-from functools import reduce
 
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from rest_framework import serializers
 
 from application.workflow.common import AsyncRunner, WorkflowType
 from application.workflow.content_type import ContentType
 from application.workflow.file_access import get_authorized_file
+from application.workflow.history_message import get_history_message, media_detail_url
 from application.workflow.i_node import INode
 from application.workflow.message.struct.content import Content, NodeInfo, Position
 from application.workflow.message.struct.reasoning_content import ReasoningContent
@@ -83,7 +83,8 @@ class VideoUnderstandNode(INode):
         system = node_params.get("system", "")
         prompt = node_params.get("prompt", "")
         dialogue_number = node_params.get("dialogue_number", 0)
-        dialogue_type = node_params.get("dialogue_type", "WORKFLOW")
+        # 缺省只出现在旧数据中,沿用工作流历史
+        dialogue_type = node_params.get("dialogue_type") or "WORKFLOW"
         video_list_ref = node_params.get("video_list")
         model_params_setting = node_params.get("model_params_setting")
         model_setting = node_params.get("model_setting")
@@ -130,7 +131,14 @@ class VideoUnderstandNode(INode):
 
         chat_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
-        history_message_for_details = self._get_history_message_for_details(history_chat_record, dialogue_number)
+        runtime_node_id = self.get_node_id()
+        history_message_for_details = get_history_message(
+            history_chat_record,
+            dialogue_number,
+            dialogue_type,
+            runtime_node_id,
+            **self._history_media(media_detail_url),
+        )
         self.data["history_message"] = [
             {"content": message.content, "role": message.type} for message in (history_message_for_details or [])
         ]
@@ -141,8 +149,14 @@ class VideoUnderstandNode(INode):
         system = self.workflow_manage.generate_prompt(system)
         self.data["system"] = system
 
-        history_message = self._get_history_message(history_chat_record, dialogue_number, chat_model)
-        message_list = self._generate_message_list(chat_model, system, prompt, history_message, video)
+        history_message = get_history_message(
+            history_chat_record,
+            dialogue_number,
+            dialogue_type,
+            runtime_node_id,
+            **self._history_media(lambda v: self._video_to_model_url(v, chat_model)),
+        )
+        message_list = self._generate_message_list(chat_model, system, question, history_message, video)
         self.data["message_list"] = [{"content": m.content, "role": m.type} for m in message_list]
 
         self._generate_context_video(video)
@@ -285,99 +299,21 @@ class VideoUnderstandNode(INode):
         elif video is not None and len(video) > 0:
             self.data["video_list"] = video
 
-    def _get_history_message_for_details(self, history_chat_record, dialogue_number):
-        start_index = len(history_chat_record) - dialogue_number
-        history_message = reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message_for_details(history_chat_record[index]),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
-            ],
-            [],
-        )
-        return history_message
+    @staticmethod
+    def _history_media(to_media_url):
+        return {"media_key": "video_list", "media_type": "video_url", "to_media_url": to_media_url}
 
-    def _generate_history_ai_message(self, chat_record):
-        for val in chat_record.details.values():
-            if self.node.id == val["node_id"] and "video_list" in val:
-                if val["dialogue_type"] == "WORKFLOW":
-                    return chat_record.get_ai_message()
-                return [AIMessage(content=val["answer"])]
-        return chat_record.get_ai_message()
-
-    def _generate_history_human_message_for_details(self, chat_record):
-        for data in chat_record.details.values():
-            if self.node.id == data["node_id"] and "video_list" in data:
-                video_list = data["video_list"] or []
-                if len(video_list) == 0 or data["dialogue_type"] == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                file_id_list = []
-                url_list = []
-                for video in video_list:
-                    if "file_id" in video:
-                        file_id_list.append(video.get("file_id"))
-                    elif "url" in video:
-                        url_list.append(video.get("url"))
-                return HumanMessage(
-                    content=[
-                        {"type": "text", "text": data["question"]},
-                        *[
-                            {"type": "video_url", "video_url": {"url": f"./oss/file/{file_id}"}}
-                            for file_id in file_id_list
-                        ],
-                        *[{"type": "video_url", "video_url": {"url": url}} for url in url_list],
-                    ]
-                )
-        return HumanMessage(content=chat_record.problem_text)
-
-    def _get_history_message(self, history_chat_record, dialogue_number, video_model):
-        start_index = len(history_chat_record) - dialogue_number
-        history_message = reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message(history_chat_record[index], video_model),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
-            ],
-            [],
-        )
-        return history_message
-
-    def _generate_history_human_message(self, chat_record, video_model):
-        for data in chat_record.details.values():
-            if self.node.id == data["node_id"] and "video_list" in data:
-                video_list = data["video_list"] or []
-                if len(video_list) == 0 or data["dialogue_type"] == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                file_id_list = []
-                url_list = []
-                for video in video_list:
-                    if "file_id" in video:
-                        file_id_list.append(video.get("file_id"))
-                    elif "url" in video:
-                        url_list.append(video.get("url"))
-                video_base64_list = [self._file_id_to_base64(file_id, video_model) for file_id in file_id_list]
-                return HumanMessage(
-                    content=[
-                        {"type": "text", "text": data["question"]},
-                        *[
-                            {"type": "video_url", "video_url": {"url": base64_video}}
-                            for base64_video in video_base64_list
-                        ],
-                        *[{"type": "video_url", "video_url": {"url": url}} for url in url_list],
-                    ]
-                )
-        return HumanMessage(content=chat_record.problem_text)
-
-    def _file_id_to_base64(self, file_id: str, video_model):
-        file = get_authorized_file(file_id, self.get_workflow_parameters())
-        file_bytes = file.get_bytes()
-        return video_model.upload_file_and_get_url(file_bytes, file.file_name)
+    def _video_to_model_url(self, video, video_model):
+        """发给模型用:file_id 经鉴权后上传到模型侧换取 url,http 地址原样保留"""
+        if not isinstance(video, dict):
+            return None
+        if video.get("file_id"):
+            file = get_authorized_file(video.get("file_id"), self.get_workflow_parameters())
+            return video_model.upload_file_and_get_url(file.get_bytes(), file.file_name)
+        url = video.get("url")
+        if isinstance(url, str) and url.startswith("http"):
+            return url
+        return None
 
     def _process_videos(self, video, video_model):
         videos = []
@@ -394,8 +330,7 @@ class VideoUnderstandNode(INode):
                     videos.append({"type": "video_url", "video_url": {"url": v["url"]}})
         return videos
 
-    def _generate_message_list(self, video_model, system: str, prompt: str, history_message, video):
-        prompt_text = self.workflow_manage.generate_prompt(prompt)
+    def _generate_message_list(self, video_model, system: str, prompt_text: str, history_message, video):
         videos = self._process_videos(video, video_model)
 
         if videos:
