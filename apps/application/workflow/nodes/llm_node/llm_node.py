@@ -192,12 +192,12 @@ class LLMNode(INode):
         if model_id_type == "reference" and model_id_reference:
             reference_data = self.workflow_manage.get_reference_field(model_id_reference[0], model_id_reference[1:])
             if reference_data and isinstance(reference_data, dict):
-                model_id = reference_data.get("model_id", model_id)
+                model_id = reference_data.get("model_id")
                 model_params_setting = reference_data.get("model_params_setting")
         if model_id_type == "default":
             default_model_setting = (workflow_params.get("default_model_setting") or {}).get("LLM") or {}
             if isinstance(default_model_setting, dict):
-                model_id = default_model_setting.get("model_id", model_id)
+                model_id = default_model_setting.get("model_id")
                 model_params_setting = default_model_setting.get("model_params_setting")
         if not model_id:
             raise Exception(_("Model is not allowed to be empty"))
