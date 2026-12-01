@@ -49,3 +49,13 @@ def get_portal_setting(field):
     """
     value = Portal.objects.values_list(field, flat=True).first()
     return Portal._meta.get_field(field).default if value is None else value
+
+
+def get_portal_settings(*fields):
+    """
+    一次查询读取多个门户配置；门户未初始化或字段为空时取字段默认值
+    """
+    row = Portal.objects.values_list(*fields).first() or (None,) * len(fields)
+    return {
+        field: Portal._meta.get_field(field).default if value is None else value for field, value in zip(fields, row)
+    }
