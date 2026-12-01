@@ -13,7 +13,7 @@ from common.utils.rsa_util import decrypt
 from system_manage.models import (
     ChatUser,
 )
-from system_manage.services.chat_user_authorization import ensure_application_chat_user_authorized
+from system_manage.services.chat_user_authorization import ensure_application_chat_user_resource_authorized
 from users.serializers.login import LoginRequest
 
 system_version, system_get_key = Cache_Version.SYSTEM.value
@@ -21,7 +21,7 @@ system_version, system_get_key = Cache_Version.SYSTEM.value
 
 class ChatUserAccessTokenSerializer(serializers.Serializer):
     @staticmethod
-    def create_token_and_cache(access_token, user, login_type=None):
+    def create_token_and_cache(access_token, user):
         application_access_token = ApplicationAccessToken.objects.filter(access_token=access_token).first()
 
         if not application_access_token:
@@ -31,7 +31,7 @@ class ChatUserAccessTokenSerializer(serializers.Serializer):
         # 如果不需要认证就直接
         if not application_access_token.authentication:
             return
-        ensure_application_chat_user_authorized(application_id, user.id, login_type=login_type)
+        ensure_application_chat_user_resource_authorized(application_id, user.id)
 
     @staticmethod
     def get_auth_setting(access_token):
