@@ -107,7 +107,7 @@ defineExpose({ open })
       <MkFormList v-model="memberForm.members" :add-text="t('system.member.add')" :default-item="{ role_ids: [], user_ids: [] }">
         <template #default="{ index, item: memberSetting }">
           <el-form-item
-            class="flex-1 small"
+            class="min-w-0 flex-1 small"
             :label="index === 0 ? t('system.member.label') : ''"
             :prop="`members.${index}.user_ids`"
             :rules="{ required: true, type: 'array', min: 1, message: t('system.member.requiredMessage'), trigger: 'change' }"
@@ -137,7 +137,7 @@ defineExpose({ open })
           </el-form-item>
 
           <el-form-item
-            class="flex-1 small"
+            class="min-w-0 flex-1 small"
             :label="index === 0 ? t('user.role.label') : ''"
             :prop="`members.${index}.role_ids`"
             :rules="{ required: true, type: 'array', min: 1, message: t('user.role.requiredMessage'), trigger: 'change' }"
