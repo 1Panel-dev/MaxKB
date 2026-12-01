@@ -139,7 +139,7 @@ function resourceIdOf(): string | undefined {
   return typeof route.params[key] === 'string' ? (route.params[key] as string) : undefined
 }
 
-/** 首轮装配父 agent，后续续聊复用同一实例以保留上下文 */
+/** 首轮装配父 agent，后续续聊复用同一实例以保留上下文；模型每轮补全前读取，切换后下一轮即生效 */
 async function run(text: string) {
   const lf = props.getLogicFlow()
   if (!lf) return
@@ -148,8 +148,7 @@ async function run(text: string) {
     agent = createAgent(
       useAgent(props.workflowMode, {
         rootLf: lf,
-        modelId: modelId.value,
-        modelParams: cloneDeep(modelParams.value),
+        getModel: () => ({ modelId: modelId.value, modelParams: cloneDeep(modelParams.value) }),
         call: { onNext: onEvent },
         workflowMode: props.workflowMode,
         resourceScope,
