@@ -258,7 +258,7 @@ Admin 跨标签页同步 MaxKB-locale 的变化。请求头复用原请求层的
 
 登录及认证配置中的密码归 `auth.fields.password`；登录密码占位使用 `auth.fields.password.placeholder`，LDAP 密码占位使用 `auth.ldap.password.placeholder`。
 修改及找回密码统一归 `auth.changePassword`：`title` 用于页面、弹窗、入口和提交按钮，英文为 `Change password`；`forgotPassword` 是“忘记密码”入口，英文为 `Forgot password`。
-新密码与确认密码字段集中在 `auth.changePassword.newPassword`、`auth.changePassword.confirmPassword`，标签、占位及必填提示分别维护；确认密码不一致提示也复用同组。新密码占位不写死长度，找回密码的 6–30 位长度提示只用于对应规则，其他场景按原范围复用 `common.validation.lengthRange`。
+新密码与确认密码字段集中在 `auth.changePassword.newPassword`、`auth.changePassword.confirmPassword`，标签、占位及必填提示分别维护；确认密码不一致提示也复用同组。修改、找回及重设密码统一校验 6–20 位，长度提示复用 `common.validation.lengthRange`。
 返回登录、获取／重新发送验证码及找回密码结果提示归同组的 `actions`、`messages`；默认密码、修改用户密码标题及管理操作成功提示继续归 `user.password`。
 登录 SDK 的前端加载失败提示归 `auth.login.sdkLoadFailed`，脚本地址通过 `{source}` 原样传入。
 
