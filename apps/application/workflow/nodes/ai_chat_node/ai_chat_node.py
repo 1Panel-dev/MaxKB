@@ -186,7 +186,6 @@ def _get_node_message(chat_record, runtime_node_id):
     if node_details is None:
         return []
     return [*to_human_message_list(node_details.get("question")), *to_ai_message_list(node_details.get("messages"))]
-    return [HumanMessage(node_details.get("question")), AIMessage(node_details.get("messages"))]
 
 
 def _get_workflow_message(chat_record):

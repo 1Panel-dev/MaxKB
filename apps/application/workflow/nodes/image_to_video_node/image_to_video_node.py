@@ -2,17 +2,17 @@
 import asyncio
 import base64
 import uuid_utils.compat as uuid
-from functools import reduce
 from typing import List
 
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _, gettext
-from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 from rest_framework import serializers
 
 from application.workflow.common import AsyncRunner, WorkflowType
 from application.workflow.content_type import ContentType
 from application.workflow.file_access import get_authorized_file, save_generated_file
+from application.workflow.history_message import get_history_message
 from application.workflow.i_node import INode
 from application.workflow.media_download import MAX_GENERATED_VIDEO_BYTES, download_http_bytes
 from application.workflow.message.struct.content import Content, NodeInfo, Position
@@ -85,7 +85,7 @@ class ImageToVideoNode(INode):
         prompt = node_params.get("prompt", "")
         negative_prompt = node_params.get("negative_prompt", "")
         dialogue_number = node_params.get("dialogue_number", 0)
-        dialogue_type = node_params.get("dialogue_type", "NODE")
+        dialogue_type = node_params.get("dialogue_type") or "NODE"
         model_params_setting = node_params.get("model_params_setting")
         first_frame_url_ref = node_params.get("first_frame_url")
         last_frame_url_ref = node_params.get("last_frame_url")
@@ -127,7 +127,7 @@ class ImageToVideoNode(INode):
 
         ttv_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
-        history_message = self._get_history_message(history_chat_record, dialogue_number)
+        history_message = get_history_message(history_chat_record, dialogue_number, dialogue_type, self.get_node_id())
         self.data["history_message"] = [
             {"content": message.content, "role": message.type} for message in (history_message or [])
         ]
@@ -193,45 +193,6 @@ class ImageToVideoNode(INode):
 
     def _upload_file(self, file, workflow_type, workflow_params):
         return save_generated_file(file, workflow_params)
-
-    def _generate_history_ai_message(self, chat_record):
-        for val in chat_record.details.values():
-            if self.node.id == val["node_id"] and "image_list" in val:
-                if val["dialogue_type"] == "WORKFLOW":
-                    return chat_record.get_ai_message()
-                image_list = val["image_list"]
-                return [
-                    AIMessage(
-                        content=[
-                            *[{"type": "image_url", "image_url": {"url": f"{file_url}"}} for file_url in image_list]
-                        ]
-                    )
-                ]
-        return chat_record.get_ai_message()
-
-    def _get_history_message(self, history_chat_record, dialogue_number):
-        start_index = len(history_chat_record) - dialogue_number
-        history_message = reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message(history_chat_record[index]),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
-            ],
-            [],
-        )
-        return history_message
-
-    def _generate_history_human_message(self, chat_record):
-        for data in chat_record.details.values():
-            if self.node.id == data["node_id"] and "image_list" in data:
-                image_list = data["image_list"]
-                if len(image_list) == 0 or data["dialogue_type"] == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                return HumanMessage(content=data["question"])
-        return HumanMessage(content=chat_record.problem_text)
 
     @staticmethod
     def reset_message_list(message_list: List[BaseMessage], answer_text):

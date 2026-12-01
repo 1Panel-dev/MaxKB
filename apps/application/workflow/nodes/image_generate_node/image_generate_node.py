@@ -9,17 +9,16 @@
 
 import asyncio
 import base64
-from functools import reduce
 
 import uuid_utils.compat as uuid
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from langchain_core.messages import HumanMessage, AIMessage
 from rest_framework import serializers
 
 from application.workflow.common import AsyncRunner, WorkflowType
 from application.workflow.content_type import ContentType
 from application.workflow.file_access import save_generated_file
+from application.workflow.history_message import get_history_message
 from application.workflow.i_node import INode
 from application.workflow.media_download import MAX_GENERATED_IMAGE_BYTES, download_http_bytes
 from application.workflow.message.struct.content import Content, NodeInfo, Position
@@ -87,7 +86,7 @@ class ImageGenerateNode(INode):
         prompt = node_params.get("prompt", "")
         negative_prompt = node_params.get("negative_prompt", "")
         dialogue_number = node_params.get("dialogue_number", 0)
-        dialogue_type = node_params.get("dialogue_type", "NODE")
+        dialogue_type = node_params.get("dialogue_type") or "NODE"
         model_params_setting = node_params.get("model_params_setting")
 
         workflow_type = self.get_workflow_type()
@@ -117,7 +116,7 @@ class ImageGenerateNode(INode):
         workspace_id = workflow_params.get("workspace_id")
         tti_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
-        history_message = self._get_history_message(history_chat_record, dialogue_number)
+        history_message = get_history_message(history_chat_record, dialogue_number, dialogue_type, self.get_node_id())
         self.data["history_message"] = [{"content": m.content, "role": m.type} for m in (history_message or [])]
 
         question = self.workflow_manage.generate_prompt(prompt)
@@ -155,42 +154,6 @@ class ImageGenerateNode(INode):
 
     async def _await_generate(self, tti_model, question, negative_prompt):
         return await asyncio.to_thread(tti_model.generate_image, question, negative_prompt)
-
-    def _get_history_message(self, history_chat_record, dialogue_number):
-        start_index = len(history_chat_record) - dialogue_number
-        return reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message(history_chat_record[index]),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(max(start_index, 0), len(history_chat_record))
-            ],
-            [],
-        )
-
-    def _generate_history_human_message(self, chat_record):
-        for data in chat_record.details.values():
-            if self.node.id == data.get("node_id") and "image_list" in data:
-                image_list = data["image_list"]
-                if len(image_list) == 0 or data.get("dialogue_type") == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                return HumanMessage(content=data.get("question", chat_record.problem_text))
-        return HumanMessage(content=chat_record.problem_text)
-
-    def _generate_history_ai_message(self, chat_record):
-        for val in chat_record.details.values():
-            if self.node.id == val.get("node_id") and "image_list" in val:
-                if val.get("dialogue_type") == "WORKFLOW":
-                    return chat_record.get_ai_message()
-                image_list = val["image_list"]
-                return [
-                    AIMessage(
-                        content=[{"type": "image_url", "image_url": {"url": f"{file_url}"}} for file_url in image_list]
-                    )
-                ]
-        return chat_record.get_ai_message()
 
     def _upload_file(self, file, workflow_params, workflow_type):
         return save_generated_file(file, workflow_params)

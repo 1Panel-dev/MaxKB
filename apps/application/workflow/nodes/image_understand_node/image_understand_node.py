@@ -3,16 +3,16 @@ import asyncio
 import base64
 import contextlib
 import uuid_utils.compat as uuid
-from functools import reduce
 
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from rest_framework import serializers
 
 from application.workflow.common import AsyncRunner, WorkflowType
 from application.workflow.content_type import ContentType
 from application.workflow.file_access import get_authorized_file
+from application.workflow.history_message import get_history_message, media_detail_url
 from application.workflow.i_node import INode
 from application.workflow.message.struct.content import Content, NodeInfo, Position
 from application.workflow.message.struct.reasoning_content import ReasoningContent
@@ -85,7 +85,8 @@ class ImageUnderstandNode(INode):
         system = node_params.get("system", "")
         prompt = node_params.get("prompt", "")
         dialogue_number = node_params.get("dialogue_number", 0)
-        dialogue_type = node_params.get("dialogue_type", "WORKFLOW")
+        # 新建节点由前端显式写入(默认 NODE);缺省只出现在旧数据中,沿用工作流历史
+        dialogue_type = node_params.get("dialogue_type") or "WORKFLOW"
         image_list_ref = node_params.get("image_list")
         model_params_setting = node_params.get("model_params_setting")
         model_setting = node_params.get("model_setting")
@@ -132,7 +133,14 @@ class ImageUnderstandNode(INode):
 
         chat_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
-        history_message_for_details = self._get_history_message_for_details(history_chat_record, dialogue_number)
+        runtime_node_id = self.get_node_id()
+        history_message_for_details = get_history_message(
+            history_chat_record,
+            dialogue_number,
+            dialogue_type,
+            runtime_node_id,
+            **self._history_media(media_detail_url),
+        )
         self.data["history_message"] = [
             {"content": message.content, "role": message.type} for message in (history_message_for_details or [])
         ]
@@ -143,8 +151,14 @@ class ImageUnderstandNode(INode):
         system = self.workflow_manage.generate_prompt(system)
         self.data["system"] = system
 
-        history_message = self._get_history_message(history_chat_record, dialogue_number)
-        message_list = self._generate_message_list(chat_model, system, prompt, history_message, image)
+        history_message = get_history_message(
+            history_chat_record,
+            dialogue_number,
+            dialogue_type,
+            runtime_node_id,
+            **self._history_media(self._image_to_model_url),
+        )
+        message_list = self._generate_message_list(system, question, history_message, image)
 
         self.data["message_list"] = [{"content": m.content, "role": m.type} for m in message_list]
 
@@ -287,103 +301,23 @@ class ImageUnderstandNode(INode):
         elif image is not None and len(image) > 0:
             self.data["image_list"] = image
 
-    def _get_history_message_for_details(self, history_chat_record, dialogue_number):
-        start_index = len(history_chat_record) - dialogue_number
-        history_message = reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message_for_details(history_chat_record[index]),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
-            ],
-            [],
-        )
-        return history_message
+    @staticmethod
+    def _history_media(to_media_url):
+        return {"media_key": "image_list", "media_type": "image_url", "to_media_url": to_media_url}
 
-    def _generate_history_ai_message(self, chat_record):
-        for val in chat_record.details.values():
-            if self.node.id == val["node_id"] and "image_list" in val:
-                if val["dialogue_type"] == "WORKFLOW":
-                    return chat_record.get_ai_message()
-                return [AIMessage(content=val["answer"])]
-        return chat_record.get_ai_message()
-
-    def _generate_history_human_message_for_details(self, chat_record):
-        for data in chat_record.details.values():
-            if self.node.id == data["node_id"] and "image_list" in data:
-                image_list = data["image_list"] or []
-                if len(image_list) == 0 or data["dialogue_type"] == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                file_id_list = []
-                url_list = []
-                for image in image_list:
-                    if "file_id" in image:
-                        file_id_list.append(image.get("file_id"))
-                    elif "url" in image:
-                        url_list.append(image.get("url"))
-                return HumanMessage(
-                    content=[
-                        {"type": "text", "text": data["question"]},
-                        *[
-                            {"type": "image_url", "image_url": {"url": f"./oss/file/{file_id}"}}
-                            for file_id in file_id_list
-                        ],
-                        *[{"type": "image_url", "image_url": {"url": url}} for url in url_list],
-                    ]
-                )
-        return HumanMessage(content=chat_record.problem_text)
-
-    def _get_history_message(self, history_chat_record, dialogue_number):
-        start_index = len(history_chat_record) - dialogue_number
-        history_message = reduce(
-            lambda x, y: [*x, *y],
-            [
-                [
-                    self._generate_history_human_message(history_chat_record[index]),
-                    *self._generate_history_ai_message(history_chat_record[index]),
-                ]
-                for index in range(start_index if start_index > 0 else 0, len(history_chat_record))
-            ],
-            [],
-        )
-        return history_message
-
-    def _generate_history_human_message(self, chat_record):
-        for data in chat_record.details.values():
-            if self.node.id == data["node_id"] and "image_list" in data:
-                image_list = data["image_list"] or []
-                if len(image_list) == 0 or data["dialogue_type"] == "WORKFLOW":
-                    return HumanMessage(content=chat_record.problem_text)
-                file_id_list = []
-                url_list = []
-                for image in image_list:
-                    if "file_id" in image:
-                        file_id_list.append(image.get("file_id"))
-                    elif "url" in image:
-                        url_list.append(image.get("url"))
-                image_base64_list = [self._file_id_to_base64(file_id) for file_id in file_id_list]
-                return HumanMessage(
-                    content=[
-                        {"type": "text", "text": data["question"]},
-                        *[
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": f"data:image/{base64_image[1]};base64,{base64_image[0]}"},
-                            }
-                            for base64_image in image_base64_list
-                        ],
-                        *[{"type": "image_url", "image_url": {"url": url}} for url in url_list],
-                    ]
-                )
-        return HumanMessage(content=chat_record.problem_text)
-
-    def _file_id_to_base64(self, file_id: str):
-        file = get_authorized_file(file_id, self.get_workflow_parameters())
-        file_bytes = file.get_bytes()
-        base64_image = base64.b64encode(file_bytes).decode("utf-8")
-        return [base64_image, guess_image_format(file_bytes, file.file_name)]
+    def _image_to_model_url(self, image):
+        """发给模型用:file_id 经鉴权后转为 base64,http 地址原样保留"""
+        if not isinstance(image, dict):
+            return None
+        if image.get("file_id"):
+            file = get_authorized_file(image.get("file_id"), self.get_workflow_parameters())
+            file_bytes = file.get_bytes()
+            base64_image = base64.b64encode(file_bytes).decode("utf-8")
+            return f"data:image/{guess_image_format(file_bytes, file.file_name)};base64,{base64_image}"
+        url = image.get("url")
+        if isinstance(url, str) and url.startswith("http"):
+            return url
+        return None
 
     def _process_images(self, image):
         images = []
@@ -404,8 +338,7 @@ class ImageUnderstandNode(INode):
                     images.append({"type": "image_url", "image_url": {"url": img["url"]}})
         return images
 
-    def _generate_message_list(self, image_model, system: str, prompt: str, history_message, image):
-        prompt_text = self.workflow_manage.generate_prompt(prompt)
+    def _generate_message_list(self, system: str, prompt_text: str, history_message, image):
         images = self._process_images(image)
 
         if images:
