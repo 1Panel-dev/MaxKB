@@ -10,7 +10,15 @@ from application.models import Application, ApplicationAccessToken, ApplicationF
 from chat.views.v3.chat import BaseAuthView, FILE_AUTH_COOKIE, Logout
 from common.auth.constants.operate_constants import Operate
 from common.exception.app_exception import AppApiException
-from system_manage.models import ChatUser, ResourceChatUserAuthorize, ResourceType, UserGroup
+from system_manage.models import (
+    ChatUser,
+    ResourceChatUserAuthorize,
+    ResourceChatUserGroupAuthorize,
+    ResourceType,
+    UserGroup,
+    UserGroupRelation,
+)
+from system_manage.serializers.chat_user_serializer import ChatUserAccessTokenSerializer
 
 
 class BaseAuthViewTest(SimpleTestCase):
@@ -49,7 +57,7 @@ class BaseAuthViewTest(SimpleTestCase):
 
             token = self.view.create_token_and_cache(self.user, access_token, Operate.OIDC)
 
-        validate_authorization.assert_called_once_with(access_token, self.user, Operate.OIDC)
+        validate_authorization.assert_called_once_with(access_token, self.user)
         self.assertEqual(
             signing.loads(token, key="test-signing-key"),
             {
@@ -133,9 +141,9 @@ class ChatUserAccessTokenSourceTest(TestCase):
             password="encrypted-password",
             source="LOCAL",
         )
-        group = UserGroup.objects.create(name="OIDC users")
+        self.group = UserGroup.objects.create(name="OIDC users")
         ResourceChatUserAuthorize.objects.create(
-            user_group=group,
+            user_group=self.group,
             user=self.user,
             resource_id=self.application.id,
             resource_type=ResourceType.APPLICATION.value,
@@ -156,6 +164,34 @@ class ChatUserAccessTokenSourceTest(TestCase):
             signing.loads(token, key="test-signing-key")["login_type"],
             Operate.OIDC.value,
         )
+
+    def test_direct_resource_authorization_allows_login_when_login_value_does_not_match(self):
+        ApplicationAccessToken.objects.filter(application=self.application).update(
+            authentication_value={"type": "login", "login_value": ["LOCAL"]}
+        )
+
+        ChatUserAccessTokenSerializer.create_token_and_cache("application-access-token", self.user)
+
+    def test_user_group_resource_authorization_allows_login_when_login_value_does_not_match(self):
+        ResourceChatUserAuthorize.objects.filter(user=self.user, resource_id=self.application.id).delete()
+        UserGroupRelation.objects.create(user=self.user, group=self.group)
+        ResourceChatUserGroupAuthorize.objects.create(
+            user_group=self.group,
+            resource_id=self.application.id,
+            resource_type=ResourceType.APPLICATION.value,
+            is_auth=True,
+        )
+        ApplicationAccessToken.objects.filter(application=self.application).update(
+            authentication_value={"type": "login", "login_value": ["LOCAL"]}
+        )
+
+        ChatUserAccessTokenSerializer.create_token_and_cache("application-access-token", self.user)
+
+    def test_login_without_resource_authorization_is_rejected(self):
+        ResourceChatUserAuthorize.objects.filter(user=self.user, resource_id=self.application.id).delete()
+
+        with self.assertRaises(AppApiException):
+            ChatUserAccessTokenSerializer.create_token_and_cache("application-access-token", self.user)
 
 
 class ChatLogoutTest(SimpleTestCase):
