@@ -21,7 +21,7 @@ system_version, system_get_key = Cache_Version.SYSTEM.value
 
 class ChatUserAccessTokenSerializer(serializers.Serializer):
     @staticmethod
-    def create_token_and_cache(access_token, user):
+    def create_token_and_cache(access_token, user, login_type=None):
         application_access_token = ApplicationAccessToken.objects.filter(access_token=access_token).first()
 
         if not application_access_token:
@@ -31,7 +31,7 @@ class ChatUserAccessTokenSerializer(serializers.Serializer):
         # 如果不需要认证就直接
         if not application_access_token.authentication:
             return
-        ensure_application_chat_user_authorized(application_id, user.id)
+        ensure_application_chat_user_authorized(application_id, user.id, login_type=login_type)
 
     @staticmethod
     def get_auth_setting(access_token):

@@ -520,7 +520,7 @@ class BaseAuthView(APIView):
         status = 500
         try:
             if access_token:
-                ChatUserAccessTokenSerializer.create_token_and_cache(access_token, user)
+                ChatUserAccessTokenSerializer.create_token_and_cache(access_token, user, operate)
                 application_access_token = (
                     ApplicationAccessToken.objects.filter(access_token=access_token, is_active=True)
                     .select_related("application")
