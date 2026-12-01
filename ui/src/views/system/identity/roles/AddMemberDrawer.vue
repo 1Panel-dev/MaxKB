@@ -109,7 +109,7 @@ defineExpose({ open })
       <MkFormList v-model="memberForm.members" :add-text="t('system.member.add')" :default-item="{ user_ids: [], workspace_ids: [] }">
         <template #default="{ index, item: memberSetting }">
           <el-form-item
-            class="flex-1 small"
+            class="min-w-0 flex-1 small"
             :label="index === 0 ? t('system.member.label') : ''"
             :prop="`members.${index}.user_ids`"
             :rules="{ required: true, type: 'array', min: 1, message: t('system.member.requiredMessage'), trigger: 'change' }"
@@ -140,7 +140,7 @@ defineExpose({ open })
 
           <el-form-item
             v-if="showWorkspace"
-            class="flex-1 small"
+            class="min-w-0 flex-1 small"
             :label="index === 0 ? t('workspace.title') : ''"
             :prop="`members.${index}.workspace_ids`"
             :rules="{ required: true, type: 'array', min: 1, message: t('user.workspace.requiredMessage'), trigger: 'change' }"
