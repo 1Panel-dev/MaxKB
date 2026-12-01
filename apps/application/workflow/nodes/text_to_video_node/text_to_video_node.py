@@ -98,13 +98,13 @@ class TextToVideoNode(INode):
                 model_id_reference[1:],
             )
             if reference_data and isinstance(reference_data, dict):
-                model_id = reference_data.get("model_id", model_id)
+                model_id = reference_data.get("model_id")
                 model_params_setting = reference_data.get("model_params_setting")
 
         if model_id_type == "default":
             default_model_setting = workflow_params.get("default_model_setting").get("TTV") or {}
             if default_model_setting and isinstance(default_model_setting, dict):
-                model_id = default_model_setting.get("model_id", model_id)
+                model_id = default_model_setting.get("model_id")
                 model_params_setting = default_model_setting.get("model_params_setting")
 
         if not model_id:
