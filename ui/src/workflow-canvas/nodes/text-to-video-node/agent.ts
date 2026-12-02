@@ -29,7 +29,7 @@ const config: JsonObjectSchema = {
     negative_prompt: { type: 'string', description: '反向提示词：不希望出现的内容，可省略' },
     dialogue_number: { type: 'number', description: '携带的历史对话轮数，默认 0' },
     dialogue_type: { type: 'string', enum: ['NODE', 'WORKFLOW'], description: '历史来源：NODE 本节点问答（默认），WORKFLOW 工作流问答' },
-    is_result: { type: 'boolean', description: '是否把结果输出给用户，默认 true' },
+    is_result: { type: 'boolean', description: '是否把回答输出给用户：最终回答为 true，中间加工为 false' },
   },
   required: ['model', 'prompt'],
 }
@@ -48,7 +48,7 @@ function useAgent(context: NodeAgentContext) {
       'text-to-video-node（文生视频）配置要点：',
       '- model：工作流已配置默认文生视频模型时传 "default"，否则先 get_models 选真实模型 id。',
       '- prompt 写清要生成的视频的主体、风格与细节，按已绑定入参 materials 的写法引用素材；negative_prompt 可省略。',
-      '- is_result：结果直接给用户时为 true。',
+      '- is_result：是否把结果输出给用户；作为流程最终回答时为 true，作为中间加工步骤时为 false。',
     ].join('\n'),
     tools: [
       {
