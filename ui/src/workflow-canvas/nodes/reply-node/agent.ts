@@ -8,7 +8,20 @@ import { ErrorResult } from '@/workflow-canvas/ai-generate/tools/result'
 const params: JsonObjectSchema = {
   type: 'object',
   properties: {
-    value: { type: 'any', description: '直接输出的上游变量（reply_type=referencing 时必传）' },
+    value: {
+      type: 'array',
+      'x-single': true,
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '调用 id（缺省内个生成）' },
+          name: { type: 'string', description: '函数名' },
+          arguments: { type: 'string', description: '参数，JSON 字符串' },
+          content: { type: 'string', description: '工具结果' },
+        },
+      },
+      description: '要输出的工具调用列表（reply_type=referencing 且 content_type=TOOL 时必传）：[{ id, name, arguments, content }]，content 为工具结果',
+    },
     materials: { type: 'array', items: {}, description: '回复文本里要内嵌的上游变量（reply_type=content 时可选）' },
   },
 }
@@ -17,7 +30,11 @@ const config: JsonObjectSchema = {
   type: 'object',
   properties: {
     reply_type: { type: 'string', enum: ['content', 'referencing'], description: 'content 输出文本，referencing 直接输出入参 value' },
-    content_type: { type: 'string', enum: ['TEXT', 'HTML', 'TOOL'], description: '回复内容格式（reply_type=content 时）：TEXT 文本，HTML 富文本，TOOL 工具调用结果 JSON' },
+    content_type: {
+      type: 'string',
+      enum: ['TEXT', 'HTML', 'TOOL'],
+      description: '回复内容格式：TEXT 文本，HTML 富文本，TOOL 工具调用列表（把入参 value 当 [{ id, name, arguments, content }] 输出成工具卡片）',
+    },
     content: { type: 'string', description: 'reply_type=content 时的回复文本，可内嵌入参 materials 的 {{节点名称.字段}}' },
     is_result: { type: 'boolean', description: '是否输出给用户，默认 true' },
   },
@@ -27,7 +44,7 @@ const config: JsonObjectSchema = {
 const returns: JsonObjectSchema = {
   type: 'object',
   properties: {
-    answer: { type: 'string', description: '输出的内容' },
+    answer: { type: 'any', description: '输出的内容：文本（TEXT/HTML）或工具调用列表（TOOL）' },
   },
   additionalProperties: false,
 }
@@ -35,11 +52,7 @@ const returns: JsonObjectSchema = {
 function useAgent(context: NodeAgentContext) {
   return useNodeAgent(context, {
     prompt: [
-      'reply-node（指定回复）配置要点：',
-      '- reply_type="content"：输出 content 文本，可内嵌已绑定入参 materials 的 {{节点名称.字段}}。',
-      '- reply_type="referencing"：直接输出已绑定入参 value。',
-      '- content_type（reply_type=content 时）：TEXT 纯文本 / HTML 富文本 / TOOL 工具结果 JSON，默认 TEXT。',
-      '- 默认 is_result=true（输出给用户）。',
+      'reply-node（指定回复）：不调用模型，把固定文本（content）或上游变量（referencing）直接输出给用户；内容类型可选文本 / 富文本 / 工具卡片（TOOL，引用工具调用列表 [{ id, name, arguments, content }] 输出工具卡片）。',
     ].join('\n'),
     tools: [
       {
@@ -70,7 +83,7 @@ function useAgent(context: NodeAgentContext) {
               content: referencing ? '' : String(args.content),
               fields: referencing && value ? [...value] : [],
               is_result: typeof args.is_result === 'boolean' ? args.is_result : (nodeData.is_result ?? true),
-              ...(referencing ? { content_type: 'TEXT' } : { content_type }),
+              content_type,
             },
           })
           return finishWithValidate(context)

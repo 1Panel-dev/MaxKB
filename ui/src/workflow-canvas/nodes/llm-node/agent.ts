@@ -27,8 +27,12 @@ const params: JsonObjectSchema = {
   type: 'object',
   properties: {
     materials: {
-      type: 'any',
-      description: '传给模型作上下文的单个变量（上下文）：可为字符串、数组或对象，如用户问题、检索结果、上游输出；绑定后写到 context_variable',
+      type: 'array',
+      'x-single': true,
+      items: {},
+      description:
+        '上下文消息：一个上游引用 [节点ID, 字段]，该字段的值是消息项数组（写入 context_variable），不是引用列表、不是普通字符串或检索结果。' +
+        '应由上游「自定义工具」(tool-custom-node) 用 Python 构造消息项数组并作为 result 输出，本节点 materials 引用该 result',
       'x-bind': 'context_variable',
     },
     model_reference: {
@@ -53,9 +57,19 @@ const config: JsonObjectSchema = {
     },
     model: MODEL_FIELD_SCHEMA,
     model_params_setting: { type: 'object', description: '模型参数（temperature 等），按所选模型的可用参数设置，不传则保持默认' },
-    system: { type: 'string', description: '系统提示词（角色设定），写清身份、目标、回答规范与限制' },
-    prompt: { type: 'string', description: '用户提示词，以 {{节点名称.字段}} 引用入参 materials' },
-    enable_context: { type: 'boolean', description: '是否携带入参 materials 作为上下文（写到 context_variable）；绑定 materials 时默认开启，未绑定则不能开启' },
+    system: {
+      type: 'string',
+      description: '系统提示词（角色设定），写清身份、目标、回答规范与限制；开启上下文时不用填写（会清空）',
+    },
+    prompt: {
+      type: 'string',
+      description: '用户提示词，以 {{节点名称.字段}} 引用入参；开启上下文时不用填写（会清空），上下文由 materials 提供完整消息列表',
+    },
+    enable_context: {
+      type: 'boolean',
+      description:
+        '是否携带入参 materials 作为上下文（写到 context_variable）；绑定 materials 时默认开启，未绑定则不能开启。开启后 system / prompt 都不需要填写（会清空），模型直接基于 materials 的消息项数组回复',
+    },
     tools_location: { type: 'string', enum: ['customize', 'reference'], description: '工具声明来源：customize 用下方 tools 声明函数，reference 引用入参 tools_reference 的上游工具定义' },
     tools: {
       type: 'array',
@@ -86,7 +100,21 @@ const returns: JsonObjectSchema = {
     reasoning_content: { type: 'string', description: '思考内容' },
     refusal: { type: 'string', description: '拒答内容（拒答时返回）' },
     is_refusal: { type: 'boolean', description: '是否拒答' },
-    tool_calls: { type: 'array', description: '模型决定调用的工具名与参数列表' },
+    tool_calls: {
+      type: 'array',
+      description: '模型决定调用的工具列表（工具调用不在本节点执行）',
+      items: {
+        type: 'object',
+        properties: {
+          index: { type: 'number', description: '调用序号' },
+          id: { type: 'string', description: '调用 id' },
+          original_id: { type: 'string', description: '原始 id' },
+          type: { type: 'string', description: '固定为 function' },
+          name: { type: 'string', description: '工具名' },
+          arguments: { type: 'string', description: '工具参数（JSON 字符串）' },
+        },
+      },
+    },
     finish_reason: { type: 'string', description: '结束原因' },
   },
   additionalProperties: false,
@@ -112,8 +140,7 @@ function useAgent(context: NodeAgentContext) {
     : START_NODE_REFERENCES.question
   return useNodeAgent(context, {
     prompt: [
-      'llm-node（大语言模型）：单次调用大模型生成回答。model 选模型（默认用工作流默认模型，没有默认或要指定时 get_models 选 id，引用上游变量用 reference）。',
-      '要引用上游变量时用 get_field_options 查看可引用变量，在 prompt 里按它们给出的 {{节点名称.字段}} 写法引用；绑定的入参 materials 作为节点上下文自动写入 context_variable。需要模型能调用工具时在 tools 里声明函数。is_result：最终回答为 true，中间加工为 false。',
+      'llm-node（大语言模型）：单次调用大模型生成回答。',
     ].join('\n'),
     tools: [
       {
@@ -141,9 +168,6 @@ function useAgent(context: NodeAgentContext) {
             defaultMissing = !getDefaultModelConfig(context.lf, LLM_MODEL.type)?.model_id
           }
 
-          const promptError = validatePromptVariables(context.lf, context.nodeId, args.prompt, 'prompt')
-          if (promptError) return new ErrorResult(promptError)
-
           const nodeData = readNodeData<Record<string, unknown>>(node)
           const toolsFields: Record<string, unknown> = {}
           const toolsRefs = argReferences(context, 'tools_reference')
@@ -163,8 +187,17 @@ function useAgent(context: NodeAgentContext) {
           // 上下文：context_variable 是单个 [节点ID, 字段] 引用，来自入参 materials；与 enable_context 一起原子写入
           const enableContext = typeof args.enable_context === 'boolean' ? args.enable_context : materialRefs.length ? true : Boolean(nodeData.enable_context)
           const contextVariable = materialRefs.length ? [...materialRefs[0]!] : Array.isArray(nodeData.context_variable) ? [...nodeData.context_variable] : []
+          // materials 由父节点连线绑定，本节点配置 agent 无法修改；父节点没绑就不要再反复尝试开启上下文
           if (enableContext && !contextVariable.length) {
-            return new ErrorResult('开启「上下文」需要先绑定入参 materials（上游上下文变量），请让父节点传入该入参，或保持上下文关闭')
+            return new ErrorResult(
+              'materials 未绑定，无法开启「上下文」（materials 由父节点连线决定，本节点无法自行绑定）。不要再尝试开启上下文：改传 enable_context=false 用提示词模式，或结束本轮并说明需要父节点先把 materials 绑定到上游自定义工具的 result',
+            )
+          }
+
+          // 开启上下文时不需要系统 / 用户提示词，统一清空，避免被后端追加进消息污染上下文
+          if (!enableContext) {
+            const promptError = validatePromptVariables(context.lf, context.nodeId, args.prompt, 'prompt')
+            if (promptError) return new ErrorResult(promptError)
           }
 
           writeNodeProperties(node, {
@@ -172,8 +205,12 @@ function useAgent(context: NodeAgentContext) {
               ...nodeData,
               ...modelFields,
               ...toolsFields,
-              system: typeof args.system === 'string' && args.system ? args.system : (nodeData.system ?? ''),
-              prompt: typeof args.prompt === 'string' && args.prompt ? args.prompt : defaultPrompt,
+              system: enableContext
+                ? ''
+                : typeof args.system === 'string' && args.system
+                  ? args.system
+                  : (nodeData.system ?? ''),
+              prompt: enableContext ? '' : typeof args.prompt === 'string' && args.prompt ? args.prompt : defaultPrompt,
               enable_context: enableContext,
               context_variable: contextVariable,
               is_result: typeof args.is_result === 'boolean' ? args.is_result : (nodeData.is_result ?? true),
@@ -197,7 +234,10 @@ function useAgent(context: NodeAgentContext) {
 export default {
   description:
     '单次调用大模型生成回答，可声明工具（Function Calling）由模型决定调用，工具调用经 tool_calls 返回、不在本节点执行；' +
-    '面向用户的最终回答 is_result=true，中间加工步骤为 false；基于知识库时提示词引用检索结果与用户问题',
+    '面向用户的最终回答 is_result=true，中间加工步骤为 false；基于知识库时提示词引用检索结果与用户问题；' +
+    '如需求要让模型真正调用工具并给用户看到结果，需在此基础上另接「自定义工具」(tool-custom-node)：把本节点的 tool_calls 作为入参，' +
+    '解析 id/name/arguments、执行工具逻辑、返回 [{ id, name, arguments, content }]（content 为工具结果）；' +
+    '再用「指定回复」(reply) 节点：回复来源=引用、内容类型=工具(TOOL)，直接引用该自定义工具的 result 输出工具卡片，不要用文本描述计算结果',
   params,
   config,
   returns,
