@@ -13,6 +13,7 @@ import { initDefaultShortcut } from '@/workflow-canvas/core/shortcut'
 import { disconnectAll, disconnectByFlow, getTeleport } from '@/workflow-canvas/core/teleport'
 import { validateWorkflow } from '@/workflow-canvas/core/validate'
 import Dagre from '@/workflow-canvas/plugins/dagre'
+import { clearWorkflowStoreCache } from '@/workflow-canvas/store'
 import { WorkflowMode, WorkflowNodeType } from '@/workflow-canvas/types'
 import NodeAdd from './component/NodeAdd.vue'
 import NodeControl from './component/NodeControl.vue'
@@ -196,6 +197,8 @@ onMounted(() => renderGraphData())
 onBeforeUnmount(() => {
   destroyLogicFlow()
   disconnectAll()
+  // 退出画布时释放资源查询缓存
+  clearWorkflowStoreCache()
 })
 
 function getLogicFlow() {

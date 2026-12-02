@@ -88,6 +88,12 @@ const NODE_SKILL_TYPES: ToolType[] = [TOOL_TYPE.SKILL]
 const cacheMap = new Map<string, Map<string, unknown>>()
 const pendingMap = new Map<string, Map<string, Promise<unknown>>>()
 
+/** 退出画布时清空查询缓存与在途请求记录，保证缓存只在一张画布内复用。 */
+export function clearWorkflowStoreCache() {
+  cacheMap.forEach((cache) => cache.clear())
+  pendingMap.forEach((pending) => pending.clear())
+}
+
 export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?: () => string | null | undefined): WorkflowStore {
   const api: ApiModule | undefined = apiMap[resourceScope]
   if (!api) {
@@ -106,11 +112,19 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
     if (!force && cache.has(key)) return Promise.resolve(cache.get(key) as T)
     if (pending.has(key)) return pending.get(key) as Promise<T>
 
-    const promise = fetcher().then((data) => {
-      cache.set(key, data)
-      pending.delete(key)
-      return data
-    })
+    // 返回时 pending 中已不是本次请求，说明画布退出时已清空，结果不写回缓存；失败请求不保留，下次调用重新查询。
+    const promise: Promise<T> = fetcher().then(
+      (data) => {
+        if (pending.get(key) !== promise) return data
+        cache.set(key, data)
+        pending.delete(key)
+        return data
+      },
+      (error: unknown) => {
+        if (pending.get(key) === promise) pending.delete(key)
+        throw error
+      },
+    )
 
     pending.set(key, promise)
     return promise
