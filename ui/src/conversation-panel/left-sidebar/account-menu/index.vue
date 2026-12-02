@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/locales/config'
 import { LOGIN_METHOD, QUOTA_TYPE } from '@/api/enums'
 import ChatUserApi from '@/api/chat/chat-user'
+import { resolveChatLogoutLoginRoute } from '@/views/login/constants'
 import { useConversationListStore } from '../conversation-list/index'
 import ApiKeyDialog from './ApiKeyDialog.vue'
 import UserPwdDialog from './UserPwdDialog.vue'
@@ -57,7 +58,13 @@ const handleLogout = async () => {
       route.meta.portal ? { name: 'portal-application-list' } : { name: 'chat-home', params: { accessToken: route.params.accessToken } },
     )
     await auth.logout()
-    await router.replace({ path: router.currentRoute.value.fullPath, force: true })
+    await router.replace(
+      resolveChatLogoutLoginRoute(
+        auth.authProfile?.default_value,
+        Boolean(route.meta.portal),
+        typeof route.params.accessToken === 'string' ? route.params.accessToken : undefined,
+      ),
+    )
   } catch {
     // 接口错误由请求层提示
   }

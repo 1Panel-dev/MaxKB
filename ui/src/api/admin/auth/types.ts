@@ -23,6 +23,7 @@ export interface LoginRequest {
   password?: string
   captcha?: string
   encryptedData?: string
+  login_mode?: 'manual'
 }
 
 export interface LoginResponse {

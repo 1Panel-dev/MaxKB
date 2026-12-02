@@ -7,6 +7,7 @@ import type { AccountLoginForm, LoginService } from '../types'
 import type { LoginConfig, LoginMethod } from '@/api/types'
 import type { FormInstance, FormRules } from 'element-plus'
 import { LOGIN_METHOD } from '@/api/enums'
+import { buildAccountLoginRequest } from '../constants'
 import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 
 defineOptions({ name: 'AccountLogin' })
@@ -68,7 +69,7 @@ const handleLogin = async () => {
         }
 
         props.loginService
-          .login({ encryptedData, username: accountLoginForm.username })
+          .login(buildAccountLoginRequest(accountLoginForm.username, encryptedData, isManualLogin))
           .then(() => props.loginService.onLoginSuccess())
           .catch(() => {
             isSubmitting.value = false
