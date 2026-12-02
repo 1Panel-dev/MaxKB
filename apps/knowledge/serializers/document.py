@@ -115,7 +115,6 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from ops import celery_app
 from oss.serializers.file import FileSerializer
 from rest_framework import serializers
-from xlwt import Utils
 
 
 def _enqueue_sync_embedding(task, task_args, document_id, paragraph_ids=None):
@@ -1134,50 +1133,38 @@ class DocumentSerializers(serializers.Serializer):
         @staticmethod
         def merge_problem(paragraph_list: List[Dict], problem_mapping_list: List[Dict], document_list):
             result = {}
-            document_dict = {}
-
-            for paragraph in paragraph_list:
-                problem_list = [
-                    problem_mapping.get("content")
-                    for problem_mapping in problem_mapping_list
-                    if problem_mapping.get("paragraph_id") == paragraph.get("id")
-                ]
-                document_sheet = result.get(paragraph.get("document_id"))
-                document_name = DocumentSerializers.Operate.reset_document_name(paragraph.get("document_name"))
-                d = document_dict.get(document_name)
-                if d is None:
-                    document_dict[document_name] = {paragraph.get("document_id")}
-                else:
-                    d.add(paragraph.get("document_id"))
-
-                if document_sheet is None:
-                    result[paragraph.get("document_id")] = [
-                        [paragraph.get("title"), paragraph.get("content"), "\n".join(problem_list)]
-                    ]
-                else:
-                    document_sheet.append([paragraph.get("title"), paragraph.get("content"), "\n".join(problem_list)])
+            document_names = {}
+            used_names = set()
             for document in document_list:
-                if document.id not in result:
-                    document_name = DocumentSerializers.Operate.reset_document_name(document.name)
-                    result[document.id] = [[]]
-                    d = document_dict.get(document_name)
-                    if d is None:
-                        document_dict[document_name] = {document.id}
-                    else:
-                        d.add(document.id)
-            result_document_dict = {}
-            for d_name in document_dict:
-                for index, d_id in enumerate(document_dict.get(d_name)):
-                    result_document_dict[d_id] = d_name if index == 0 else d_name + str(index)
-            return result, result_document_dict
+                base = DocumentSerializers.Operate.reset_document_name(document.name)
+                name = base
+                index = 0
+                while name.casefold() in used_names:
+                    index += 1
+                    suffix = str(index)
+                    name = base[: 31 - len(suffix)] + suffix
+                used_names.add(name.casefold())
+                document_names[document.id] = name
+                result[document.id] = []
+
+            questions = defaultdict(list)
+            for mapping in problem_mapping_list:
+                questions[mapping["paragraph_id"]].append(mapping["content"])
+            for paragraph in paragraph_list:
+                result[paragraph["document_id"]].append(
+                    [paragraph.get("title"), paragraph.get("content"), "\n".join(questions[paragraph["id"]])]
+                )
+            # 完整知识库导出使用空行保存没有分段的文档元数据。
+            for rows in result.values():
+                if not rows:
+                    rows.append([])
+            return result, document_names
 
         @staticmethod
         def reset_document_name(document_name):
-            if document_name is not None:
-                document_name = document_name.strip()[0:29]
-            if document_name is None or not Utils.valid_sheet_name(document_name):
-                return "Sheet"
-            return document_name.strip()
+            basename = (document_name or "").replace("\\", "/").rsplit("/", 1)[-1]
+            name = re.sub(r"[\[\]:*?]", "_", ILLEGAL_CHARACTERS_RE.sub("", basename))
+            return name.strip().strip("'")[:31].rstrip("'") or "Sheet"
 
     class Create(serializers.Serializer):
         workspace_id = serializers.CharField(required=False, label=_("workspace id"), allow_null=True)
@@ -1974,6 +1961,11 @@ class DocumentSerializers(serializers.Serializer):
             if new_relations:
                 QuerySet(DocumentTag).bulk_create(new_relations)
 
+        @staticmethod
+        def get_export_documents(document_ids):
+            documents = {str(doc.id): doc for doc in QuerySet(Document).filter(id__in=document_ids)}
+            return [documents[key] for key in dict.fromkeys(map(str, document_ids)) if key in documents]
+
         def batch_export(self, instance: Dict, with_valid=True):
             if with_valid:
                 BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
@@ -1981,7 +1973,7 @@ class DocumentSerializers(serializers.Serializer):
                 document_ids = self.validate_document_ids(instance)
             else:
                 document_ids = instance.get("id_list")
-            document_list = QuerySet(Document).filter(id__in=document_ids)
+            document_list = self.get_export_documents(document_ids)
             paragraph_list = native_search(
                 QuerySet(Paragraph).filter(document_id__in=document_ids),
                 get_file_content(
@@ -2009,7 +2001,7 @@ class DocumentSerializers(serializers.Serializer):
             knowledge = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id")).first()
             if not with_valid:
                 document_ids = instance.get("id_list")
-            document_list = QuerySet(Document).filter(id__in=document_ids)
+            document_list = self.get_export_documents(document_ids)
             paragraph_list = native_search(
                 QuerySet(Paragraph).filter(document_id__in=document_ids),
                 get_file_content(
