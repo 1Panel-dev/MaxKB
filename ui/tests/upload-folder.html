@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Mixed folder upload regression</title>
+<div id="app"></div><output>Running</output>
+<script type="module">
+  import { createApp, h, nextTick, ref } from 'vue'
+  import ElementPlus from 'element-plus'
+  import { createI18n } from 'vue-i18n'
+  import MkDragUpload from '../src/components/mk-drag-upload/index.vue'
+
+  async function test() {
+    const files = ref([])
+    const uploads = []
+    const app = createApp(() => h(MkDragUpload, {
+      multiple: true, accept: '.txt,.md,.csv', limit: 3, modelValue: files.value,
+      'onUpdate:modelValue': (next) => { files.value = next },
+    }))
+    app.use(ElementPlus)
+    app.use(createI18n({ legacy: false, locale: 'en', missingWarn: false, fallbackWarn: false }))
+    app.provide('upload', (file) => {
+      uploads.push(file.name)
+      return { request: Promise.resolve('/file/' + file.name), abort() {} }
+    })
+    app.mount('#app')
+    const transfer = new DataTransfer()
+    for (const name of ['notes.txt', 'example.json', 'price.CSV', 'intro.md']) {
+      transfer.items.add(new File(['sample'], name, { type: 'text/plain' }))
+    }
+    const input = document.querySelector('input[webkitdirectory]')
+    input.files = transfer.files
+    input.dispatchEvent(new Event('change'))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await nextTick()
+    const completed = files.value.filter((file) => file.status === 'success').map((file) => file.name)
+    const expected = ['notes.txt', 'price.CSV', 'intro.md'].sort().join()
+    if (completed.sort().join() !== expected || uploads.sort().join() !== expected) throw Error('Uploaded: ' + completed)
+    if (!document.querySelector('.el-message')?.textContent.includes('example.json')) throw Error('Missing rejected filename')
+    app.unmount()
+  }
+  test().then(() => document.querySelector('output').textContent = 'PASS')
+    .catch((error) => document.querySelector('output').textContent = 'FAIL ' + error.message)
+</script>

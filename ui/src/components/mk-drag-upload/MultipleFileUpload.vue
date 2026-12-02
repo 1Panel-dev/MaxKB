@@ -71,6 +71,25 @@ async function handleFileChange(file: UploadFile, files: UploadFiles) {
   if (selectedFile?.status === 'ready' && validateFile(selectedFile)) handleUpload(selectedFile)
 }
 
+const acceptedTypes = computed(() =>
+  props.accept
+    .toLowerCase()
+    .split(',')
+    .map((type) => type.trim())
+    .filter(Boolean),
+)
+
+function acceptsFile(file: File) {
+  const filename = file.name.toLowerCase()
+  const mimeType = file.type.toLowerCase()
+  const accepted = acceptedTypes.value.some((type) =>
+    type.startsWith('.') ? filename.endsWith(type) : type.endsWith('/*') ? mimeType.startsWith(type.slice(0, -1)) : mimeType === type,
+  )
+  if (!acceptedTypes.value.length || accepted) return true
+  if (file.name !== '.DS_Store') MsgWarning(`${t('upload.unsupportedFormatMessage')}: ${file.name}`)
+  return false
+}
+
 /* 多文件校验：大小超限保留失败卡片，其他无效文件及重复选择移除。 */
 function validateFile(file: DragUploadFile) {
   if (!file.raw || props.disabled) {
@@ -97,18 +116,7 @@ function validateFile(file: DragUploadFile) {
     file.errMsg = t('upload.sizeLimitMessage')
     return false
   }
-  const acceptedTypes = props.accept
-    .toLowerCase()
-    .split(',')
-    .map((type) => type.trim())
-    .filter(Boolean)
-  const filename = file.name.toLowerCase()
-  const mimeType = file.raw.type.toLowerCase()
-  const accepted = acceptedTypes.some((type) =>
-    type.startsWith('.') ? filename.endsWith(type) : type.endsWith('/*') ? mimeType.startsWith(type.slice(0, -1)) : mimeType === type,
-  )
-  if (acceptedTypes.length && !accepted) {
-    if (file.name !== '.DS_Store') MsgWarning(t('upload.unsupportedFormatMessage'))
+  if (!acceptsFile(file.raw)) {
     handleRemove(file)
     return false
   }
@@ -237,10 +245,12 @@ function handleOpenFolder() {
 
 async function handleFolderChange(event: Event) {
   const input = event.target as HTMLInputElement
-  const files = Array.from(input.files ?? [])
+  const selected = Array.from(input.files ?? [])
   input.value = ''
   if (props.disabled) return
 
+  // 在进入 ElUpload 的异步 change 队列前过滤，避免移除无效文件覆盖下一项。
+  const files = selected.filter(acceptsFile)
   for (const [index, file] of files.entries()) {
     if (props.disabled) break
     if (props.limit !== undefined && fileList.value.length >= props.limit) {
