@@ -11,7 +11,7 @@
     "scope": {
       "label": "Resource scope",
       "current": "Current resource only",
-      "includeChildren": "Include all subfolders"
+      "includeChildren": "Include all sub-resources"
     }
   },
   "permission": {

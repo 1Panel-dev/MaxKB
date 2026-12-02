@@ -11,7 +11,7 @@
     "scope": {
       "label": "生效资源",
       "current": "仅当前资源",
-      "includeChildren": "包含所有子文件夹"
+      "includeChildren": "包含所有子资源"
     }
   },
   "permission": {
