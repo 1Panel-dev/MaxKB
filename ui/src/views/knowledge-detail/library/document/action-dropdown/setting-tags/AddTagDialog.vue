@@ -147,10 +147,9 @@ defineExpose({ open })
               @change="handleTagKeyChange(index)"
             >
               <el-option v-for="group in tagGroups" :key="group.key" :label="group.key" :value="group.key" />
-              <template #footer>
+              <template v-if="knowledgeTagCreatePermission()" #footer>
                 <!-- 创建新标签 -->
                 <el-button
-                  v-if="knowledgeTagCreatePermission()"
                   type="primary"
                   link
                   :disabled="queryLoading"
@@ -170,10 +169,9 @@ defineExpose({ open })
           >
             <el-select v-model="tag.tagId" :loading="queryLoading" filterable clearable :placeholder="t('knowledge.tags.value.selectPlaceholder')">
               <el-option v-for="value in getTagValues(tag.key)" :key="value.id" :label="value.value" :value="value.id" />
-              <template #footer>
+              <template v-if="knowledgeTagCreatePermission()" #footer>
                 <!-- 已选标签时新增值，未选标签时创建标签 -->
                 <el-button
-                  v-if="knowledgeTagCreatePermission()"
                   type="primary"
                   link
                   :disabled="queryLoading"
