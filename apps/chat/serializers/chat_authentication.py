@@ -69,6 +69,7 @@ class ChatAuthProfileSerializer(serializers.Serializer):
         if chat_platform is not None:
             types = QuerySet(chat_platform).filter(is_active=True, is_valid=True).values_list("auth_type", flat=True)
             login_value = list(set(login_value) & set(types))
+        configured_login_value = list(login_value)
         if application_access_token.authentication:
             if "LOCAL" not in login_value:
                 login_value.insert(0, "LOCAL")
@@ -84,6 +85,8 @@ class ChatAuthProfileSerializer(serializers.Serializer):
             "max_attempts": application_access_token.authentication_value.get("max_attempts", 1),
             "enable_auth": application_access_token.authentication,
             "login_value": login_value,
+            "configured_login_value": configured_login_value,
+            "default_value": application_access_token.authentication_value.get("default_value"),
             "rsa_key": get_key_pair_by_sql().get("key"),
             "custom_theme": application_setting.custom_theme
             if application_setting

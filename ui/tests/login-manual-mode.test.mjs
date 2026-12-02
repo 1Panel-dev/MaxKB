@@ -23,6 +23,7 @@ const loadLoginConstants = () =>
         CAS: 'CAS',
         DINGTALK: 'dingtalk',
         LARK: 'lark',
+        LDAP: 'LDAP',
         LOCAL: 'LOCAL',
         OAUTH2: 'OAuth2',
         OIDC: 'OIDC',
@@ -54,6 +55,38 @@ test('普通扫码页不显示无账号方式的登录切换入口', () => {
   const { shouldShowLoginModeSwitch } = loadLoginConstants()
 
   assert.equal(shouldShowLoginModeSwitch(false, true, undefined), false)
+})
+
+test('对话手动登录未勾选账号密码时不补回 LOCAL', () => {
+  const { resolveAccountLoginMethods } = loadLoginConstants()
+
+  assert.deepEqual(resolveAccountLoginMethods(['OIDC'], true, false), ['OIDC'])
+})
+
+test('系统手动登录仍补回 LOCAL', () => {
+  const { resolveAccountLoginMethods } = loadLoginConstants()
+
+  assert.deepEqual(resolveAccountLoginMethods(['OIDC'], true, true), ['LOCAL', 'OIDC'])
+})
+
+test('对话手动登录勾选账号密码时保留 LOCAL', () => {
+  const { resolveAccountLoginMethods } = loadLoginConstants()
+
+  assert.deepEqual(resolveAccountLoginMethods(['LOCAL', 'OIDC'], true, false), ['LOCAL', 'OIDC'])
+})
+
+test('对话手动登录未勾选账号密码时不默认选择 LOCAL 表单', () => {
+  const { resolveInitialAccountLoginMethod } = loadLoginConstants()
+
+  assert.equal(resolveInitialAccountLoginMethod(['OIDC'], 'OIDC', true, false), 'OIDC')
+})
+
+test('对话手动登录仅对 LOCAL 和 LDAP 展示账号密码表单', () => {
+  const { shouldShowAccountLoginForm } = loadLoginConstants()
+
+  assert.equal(shouldShowAccountLoginForm('OIDC'), false)
+  assert.equal(shouldShowAccountLoginForm('LDAP'), true)
+  assert.equal(shouldShowAccountLoginForm('LOCAL'), true)
 })
 
 test('手动账号登录请求携带 manual 登录标记', () => {

@@ -8,6 +8,8 @@ export interface AuthProfile<Meta = Record<string, never>> {
   max_attempts: number
   enable_auth: boolean
   login_value: LoginMethod[]
+  /** 单应用实际勾选的登录方式，不包含后端为账号登录补充的 LOCAL。 */
+  configured_login_value?: LoginMethod[]
   default_value?: LoginMethod
   rsa_key: string
   logo: string

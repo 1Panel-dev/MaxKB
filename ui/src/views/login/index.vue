@@ -56,6 +56,6 @@ onBeforeMount(async () => {
 
 <template>
   <LoginLayout v-if="!isLoading">
-    <LoginModePanel :login-config="loginConfig" :login-service="loginService" />
+    <LoginModePanel :allow-manual-local-fallback="true" :login-config="loginConfig" :login-service="loginService" />
   </LoginLayout>
 </template>

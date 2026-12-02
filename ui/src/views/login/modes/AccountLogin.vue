@@ -7,34 +7,41 @@ import type { AccountLoginForm, LoginService } from '../types'
 import type { LoginConfig, LoginMethod } from '@/api/types'
 import type { FormInstance, FormRules } from 'element-plus'
 import { LOGIN_METHOD } from '@/api/enums'
-import { buildAccountLoginRequest } from '../constants'
+import { buildAccountLoginRequest, resolveAccountLoginMethods, resolveInitialAccountLoginMethod, shouldShowAccountLoginForm } from '../constants'
 import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 
 defineOptions({ name: 'AccountLogin' })
 
-const props = withDefaults(defineProps<{ loginConfig?: LoginConfig; loginService: LoginService; preview?: boolean }>(), { preview: false })
+const props = withDefaults(
+  defineProps<{
+    allowManualLocalFallback?: boolean
+    loginConfig?: LoginConfig
+    loginService: LoginService
+    preview?: boolean
+  }>(),
+  { allowManualLocalFallback: true, preview: false },
+)
 
 const route = useRoute()
 const isManualLogin = route.query.login_mode === 'manual'
 const { t } = useI18n({ useScope: 'global' })
 const isSubmitting = ref(false)
 const identifyCode = ref('')
-const loginMethod = ref<LoginMethod>(isManualLogin ? LOGIN_METHOD.LOCAL : (props.loginConfig?.default_value ?? LOGIN_METHOD.LOCAL))
+const loginMethod = ref<LoginMethod>(
+  resolveInitialAccountLoginMethod(
+    props.loginConfig?.login_methods ?? [],
+    props.loginConfig?.default_value,
+    isManualLogin,
+    props.allowManualLocalFallback,
+  ),
+)
 
-const accountLoginMethods = computed(() => {
-  let loginMethods = [...(props.loginConfig?.login_methods ?? [])]
-  if (isManualLogin && !loginMethods.includes(LOGIN_METHOD.LOCAL)) {
-    loginMethods.unshift(LOGIN_METHOD.LOCAL)
-  }
-  if (loginMethods.includes(LOGIN_METHOD.LOCAL)) {
-    loginMethods = [LOGIN_METHOD.LOCAL, ...loginMethods.filter((method) => method !== LOGIN_METHOD.LOCAL)]
-  } else if (loginMethods.includes(LOGIN_METHOD.LDAP)) {
-    loginMethods = [LOGIN_METHOD.LDAP, ...loginMethods.filter((method) => method !== LOGIN_METHOD.LDAP)]
-  }
-  if (loginMethods.length === 1 && loginMethods[0] === LOGIN_METHOD.LOCAL) return []
+const accountLoginMethods = computed(() =>
+  resolveAccountLoginMethods(props.loginConfig?.login_methods ?? [], isManualLogin, props.allowManualLocalFallback),
+)
 
-  return loginMethods
-})
+const showAccountLoginForm = computed(() => props.preview || shouldShowAccountLoginForm(loginMethod.value))
+const hasAlternativeLoginMethods = computed(() => accountLoginMethods.value.some((method) => method !== loginMethod.value))
 
 const accountLoginFormRef = ref<FormInstance>()
 const accountLoginForm = reactive<AccountLoginForm>({ captcha: '', password: '', username: '' })
@@ -125,6 +132,7 @@ onMounted(() => {
       </h2>
 
       <el-form
+        v-if="showAccountLoginForm"
         ref="accountLoginFormRef"
         :model="accountLoginForm"
         :rules="accountLoginRules"
@@ -172,12 +180,23 @@ onMounted(() => {
           <el-button :loading="isSubmitting" native-type="submit" type="primary" class="w-full">{{ t('auth.login.label') }}</el-button>
         </el-form-item>
       </el-form>
+      <div v-else>
+        <!-- 使用免密认证登录 -->
+        <el-button type="primary" class="w-full" @click="selectLoginMethod(loginMethod)">{{ LOGIN_METHOD_LABELS[loginMethod] }}</el-button>
+      </div>
       <!-- 忘记密码 -->
-      <el-button v-if="loginService.forgotPassword" size="default" class="mt-3" link type="primary" @click="loginService.forgotPassword()">
+      <el-button
+        v-if="showAccountLoginForm && loginService.forgotPassword"
+        size="default"
+        class="mt-3"
+        link
+        type="primary"
+        @click="loginService.forgotPassword()"
+      >
         {{ t('auth.changePassword.forgotPassword') }}?
       </el-button>
     </div>
-    <div v-if="accountLoginMethods.length" class="third-login flex-col-center gap-4">
+    <div v-if="hasAlternativeLoginMethods" class="third-login flex-col-center gap-4">
       <el-divider>{{ t('auth.login.description') }}</el-divider>
       <div class="flex gap-4">
         <template v-for="method in accountLoginMethods" :key="method">

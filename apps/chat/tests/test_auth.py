@@ -212,6 +212,25 @@ class ChatUserAccessTokenSourceTest(TestCase):
 
         self.assertEqual(profile["default_value"], "OIDC")
 
+    def test_auth_profile_exposes_configured_login_methods_without_local_fallback(self):
+        ApplicationAccessToken.objects.filter(application=self.application).update(
+            authentication_value={
+                "type": "login",
+                "login_value": ["OIDC"],
+                "default_value": "OIDC",
+            }
+        )
+
+        with (
+            patch("chat.serializers.chat_authentication.DatabaseModelManage.get_model", return_value=None),
+            patch("chat.serializers.chat_authentication.get_key_pair_by_sql", return_value={"key": "rsa-key"}),
+        ):
+            access_token = ApplicationAccessToken.objects.get(application=self.application).access_token
+            profile = ChatAuthProfileSerializer(data={"access_token": access_token}).profile()
+
+        self.assertEqual(profile["login_value"], ["LOCAL", "OIDC"])
+        self.assertEqual(profile["configured_login_value"], ["OIDC"])
+
 
 class ChatLogoutTest(SimpleTestCase):
     def test_https_logout_clears_cross_site_file_auth_cookie(self):

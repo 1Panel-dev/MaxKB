@@ -1,4 +1,4 @@
-import type { QrCodeProvider } from '@/api/types'
+import type { LoginMethod, QrCodeProvider } from '@/api/types'
 import { LOGIN_METHOD } from '@/api/enums'
 
 export const qrCodeLoginMethods: QrCodeProvider[] = [LOGIN_METHOD.WECOM, LOGIN_METHOD.DINGTALK, LOGIN_METHOD.LARK]
@@ -12,6 +12,36 @@ export const resolveLoginMode = (defaultValue: string | undefined, loginMode?: u
 
 export const shouldShowLoginModeSwitch = (hasAccountLogin: boolean, hasQrCodeLogin: boolean, loginMode?: unknown) =>
   hasQrCodeLogin && (hasAccountLogin || loginMode === 'manual')
+
+export const resolveAccountLoginMethods = (
+  loginMethods: LoginMethod[],
+  isManualLogin: boolean,
+  allowManualLocalFallback: boolean,
+) => {
+  let methods = [...loginMethods]
+  if (isManualLogin && allowManualLocalFallback && !methods.includes(LOGIN_METHOD.LOCAL)) {
+    methods.unshift(LOGIN_METHOD.LOCAL)
+  }
+  if (methods.includes(LOGIN_METHOD.LOCAL)) {
+    methods = [LOGIN_METHOD.LOCAL, ...methods.filter((method) => method !== LOGIN_METHOD.LOCAL)]
+  } else if (methods.includes(LOGIN_METHOD.LDAP)) {
+    methods = [LOGIN_METHOD.LDAP, ...methods.filter((method) => method !== LOGIN_METHOD.LDAP)]
+  }
+  return methods
+}
+
+export const resolveInitialAccountLoginMethod = (
+  loginMethods: LoginMethod[],
+  defaultValue: LoginMethod | undefined,
+  isManualLogin: boolean,
+  allowManualLocalFallback: boolean,
+) => {
+  const methods = resolveAccountLoginMethods(loginMethods, isManualLogin, allowManualLocalFallback)
+  if (isManualLogin) return methods[0] ?? LOGIN_METHOD.LOCAL
+  return (defaultValue && methods.includes(defaultValue) ? defaultValue : undefined) ?? methods[0] ?? LOGIN_METHOD.LOCAL
+}
+
+export const shouldShowAccountLoginForm = (method?: LoginMethod) => method === LOGIN_METHOD.LOCAL || method === LOGIN_METHOD.LDAP
 
 export const buildAccountLoginRequest = (username: string, encryptedData: string, isManualLogin: boolean) => ({
   encryptedData,
