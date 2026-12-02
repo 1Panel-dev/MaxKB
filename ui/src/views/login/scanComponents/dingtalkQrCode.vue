@@ -3,6 +3,7 @@ import { nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LoginService } from '../types'
 import type { QrCodeConfig } from '@/api/types'
+import { createAuthCodeHandler } from './dingtalkAuthCode'
 import { MsgError } from '@/utils/message'
 import { loadLoginScript } from '@/utils/script-loader'
 
@@ -10,6 +11,10 @@ defineOptions({ name: 'DingTalkQrCode' })
 
 const { t } = useI18n({ useScope: 'global' })
 const props = defineProps<{ config: QrCodeConfig; loginService: LoginService }>()
+const handleAuthCode = createAuthCodeHandler(
+  (authCode) => props.loginService.loginWithDingTalk(authCode),
+  () => props.loginService.onLoginSuccess(),
+)
 
 const initialize = async () => {
   if (!props.config.app_key || !props.config.corp_id) return
@@ -28,8 +33,7 @@ const initialize = async () => {
       state: 'fit2cloud-ding-qr',
     },
     async ({ authCode }) => {
-      await props.loginService.loginWithDingTalk(authCode)
-      await props.loginService.onLoginSuccess()
+      await handleAuthCode(authCode)
     },
     MsgError,
   )
