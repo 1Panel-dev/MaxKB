@@ -13,11 +13,9 @@ export const resolveLoginMode = (defaultValue: string | undefined, loginMode?: u
 export const shouldShowLoginModeSwitch = (hasAccountLogin: boolean, hasQrCodeLogin: boolean, loginMode?: unknown) =>
   hasQrCodeLogin && (hasAccountLogin || loginMode === 'manual')
 
-export const resolveAccountLoginMethods = (
-  loginMethods: LoginMethod[],
-  isManualLogin: boolean,
-  allowManualLocalFallback: boolean,
-) => {
+export const hasLocalLoginMethod = (loginMethods: LoginMethod[] = []) => loginMethods.includes(LOGIN_METHOD.LOCAL)
+
+export const resolveAccountLoginMethods = (loginMethods: LoginMethod[], isManualLogin: boolean, allowManualLocalFallback: boolean) => {
   let methods = [...loginMethods]
   if (isManualLogin && allowManualLocalFallback && !methods.includes(LOGIN_METHOD.LOCAL)) {
     methods.unshift(LOGIN_METHOD.LOCAL)

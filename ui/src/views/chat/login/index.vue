@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeMount, ref } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { v7 as uuidv7 } from 'uuid'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationAuthProfileMeta, LoginConfig, LoginMethod, PortalAuthProfileMeta } from '@/api/types'
 import type { LoginService } from '@/views/login/types'
-import type { RouteLocationRaw } from 'vue-router'
 import { LOGIN_METHOD } from '@/api/enums'
 import ChatAuthApi from '@/api/chat/auth'
 import { CHAT_API_BASE_PATH } from '@/api/constants'
 import NoService from '@/views/chat/error/NoService.vue'
 import LoginModePanel from '@/views/login/components/LoginModePanel.vue'
+import { hasLocalLoginMethod } from '@/views/login/constants'
 import { getDingTalkClientAuthCode } from '@/views/login/dingtalk-client-login'
 import { getLarkClientAuthCode } from '@/views/login/lark-client-login'
 import { useStore } from '@/stores/chat'
@@ -35,11 +36,7 @@ const loginTitle = computed(() => {
 
 // 认证前置配置只有可用登录方式，默认登录方式优先取后端配置，再依次回退本地、LDAP、第一个可用方式
 const loginConfig = computed<LoginConfig>(() => {
-  const loginMethods = auth.authProfile?.configured_login_value?.length
-    ? auth.authProfile.configured_login_value
-    : auth.authProfile?.login_value?.length
-      ? auth.authProfile.login_value
-      : [LOGIN_METHOD.LOCAL]
+  const loginMethods = auth.authProfile?.login_value?.length ? auth.authProfile.login_value : [LOGIN_METHOD.LOCAL]
   const configuredDefault = auth.authProfile?.default_value
   const defaultLoginMethod =
     (configuredDefault && loginMethods.includes(configuredDefault) ? configuredDefault : undefined) ??
@@ -188,7 +185,11 @@ const goBack = () => {
         <span>{{ t('common.actions.back') }}</span>
       </el-button>
       <div v-if="!isClientLoggingIn" class="min-h-0 flex-1">
-        <LoginModePanel :allow-manual-local-fallback="false" :login-config="loginConfig" :login-service="loginService" />
+        <LoginModePanel
+          :allow-manual-local-fallback="hasLocalLoginMethod(loginConfig.login_methods)"
+          :login-config="loginConfig"
+          :login-service="loginService"
+        />
       </div>
     </el-card>
   </div>
