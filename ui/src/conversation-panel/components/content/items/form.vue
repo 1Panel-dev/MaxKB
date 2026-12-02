@@ -7,6 +7,7 @@ import type { ViewType } from '@/conversation-panel/view/index'
 import { MkDynamicsForm } from '@/components/mk-dynamics-form'
 import { useSendMessageOptional } from '@/conversation-panel/components/message-list/index'
 import { VIEW_TYPE, useViewType } from '@/conversation-panel/view/index'
+import MarkdownRenderer from '../../markdown-renderer/index.vue'
 defineOptions({ name: 'ConversationFormContent' })
 const { t } = useI18n({ useScope: 'global' })
 const viewType = useViewType()
@@ -64,9 +65,9 @@ const READONLY_VIEWS: readonly ViewType[] = [VIEW_TYPE.LOG, VIEW_TYPE.SHARE]
 
 <template>
   <div class="mk-gray-card-lg space-y-4 border">
-    <MdPreview class="!h-auto" editorId="conversation-text" :modelValue="leadingText || ''"></MdPreview>
+    <MarkdownRenderer :source="leadingText ?? ''" />
     <MkDynamicsForm ref="dynamicsFormRef" :view="is_submit || READONLY_VIEWS.includes(viewType)" :render-data="form_field_list" v-model="form_data" />
-    <MdPreview class="!h-auto" editorId="conversation-text" :modelValue="trailingText || ''"></MdPreview>
+    <MarkdownRenderer :source="trailingText" />
     <el-button :type="is_submit ? 'info' : 'primary'" :disabled="is_submit || READONLY_VIEWS.includes(viewType) || !sendMessage" @click="submit">
       {{ is_submit ? t('chat.message.formSubmitted') : t('common.actions.submit') }}
     </el-button>
