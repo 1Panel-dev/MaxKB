@@ -3420,6 +3420,10 @@ msgstr "该账号已被锁定 %s 分钟，请稍后再试"
 #: apps/chat/serializers/chat_user_serializer.py:143
 #: apps/common/constants/exception_code_constants.py:31
 #: apps/system_manage/serializers/chat_user_serializer.py:99
+#: apps/users/serializers/login.py:143
+msgid "Unsupported login method"
+msgstr "不支持当前方式登录"
+
 #: apps/users/serializers/login.py:164
 msgid "The username or password is incorrect"
 msgstr "用户名或密码不正确"

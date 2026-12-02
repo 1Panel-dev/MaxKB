@@ -4,8 +4,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/locales/config'
 import { LOGIN_METHOD } from '@/api/enums'
+import BaseInfoApi from '@/api/admin/auth/base-info'
 import CurrentUserApi from '@/api/admin/auth/current-user'
 import LoginApi from '@/api/admin/auth/login'
+import { resolveLogoutLoginRoute } from '@/views/login/constants'
 import AboutDialog from './AboutDialog.vue'
 import ApiKeyDialog from './ApiKeyDialog.vue'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
@@ -68,14 +70,10 @@ function handleOpenApiKey() {
 }
 
 function handleLogout() {
-  const loginMode = user.userInfo?.source
-  LoginApi.postLogout().then(() => {
+  LoginApi.postLogout().then(async () => {
     auth.clearToken()
-    router.push(
-      loginMode && ([LOGIN_METHOD.CAS, LOGIN_METHOD.OIDC, LOGIN_METHOD.OAUTH2, LOGIN_METHOD.SAML2] as string[]).includes(loginMode)
-        ? { name: 'login', query: { login_mode: 'manual' } }
-        : { name: 'login' },
-    )
+    const loginConfig = await BaseInfoApi.getLoginConfig()
+    router.push(resolveLogoutLoginRoute(loginConfig?.default_value))
   })
 }
 
@@ -113,10 +111,7 @@ function toUrl(url?: string) {
         <el-divider />
         <MkDropdownMenu>
           <!-- 修改密码 -->
-          <MkDropdownItem
-            @click="handleOpenChangePassword"
-            v-if="perm.system.other.changePassword() && user.userInfo?.source === LOGIN_METHOD.LOCAL"
-          >
+          <MkDropdownItem @click="handleOpenChangePassword" v-if="perm.system.other.changePassword() && user.userInfo?.source === LOGIN_METHOD.LOCAL">
             <template #icon><MkIcon name="icon-key_outlined" /></template>
             <span>{{ t('auth.changePassword.title') }}</span>
           </MkDropdownItem>

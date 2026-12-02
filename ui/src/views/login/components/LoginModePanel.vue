@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import type { LoginService } from '../types'
 import type { LoginConfig, QrCodeProvider } from '@/api/types'
 import { LOGIN_METHOD } from '@/api/enums'
-import { qrCodeLoginMethods } from '../constants'
+import { isQrCodeLoginMethod, resolveLoginMode, shouldShowLoginModeSwitch } from '../constants'
 import AccountLogin from '../modes/AccountLogin.vue'
 import QrCodeLogin from '../modes/QrCodeLogin.vue'
 
@@ -11,26 +12,31 @@ defineOptions({ name: 'LoginModePanel' })
 
 // 按登录配置拆分账号登录与扫码登录，默认登录方式决定初始模式；配置加载完成后再挂载
 const props = defineProps<{ loginConfig: LoginConfig; loginService: LoginService }>()
+const route = useRoute()
 
-const isQrCodeMethod = (method: string) => qrCodeLoginMethods.includes(method as QrCodeProvider)
+const loginMode = ref<'account' | 'qr-code'>(resolveLoginMode(props.loginConfig.default_value, route.query.login_mode))
 
-const loginMode = ref<'account' | 'qr-code'>(isQrCodeMethod(props.loginConfig.default_value) ? 'qr-code' : 'account')
-
-const qrCodeProviders = computed(() => (props.loginConfig.login_methods ?? []).filter((method): method is QrCodeProvider => isQrCodeMethod(method)))
-const accountLoginMethods = computed(() => (props.loginConfig.login_methods ?? []).filter((method) => !isQrCodeMethod(method)))
+const qrCodeProviders = computed(() =>
+  (props.loginConfig.login_methods ?? []).filter((method): method is QrCodeProvider => isQrCodeLoginMethod(method)),
+)
+const accountLoginMethods = computed(() => (props.loginConfig.login_methods ?? []).filter((method) => !isQrCodeLoginMethod(method)))
 const accountLoginConfig = computed<LoginConfig>(() => ({
   ...props.loginConfig,
-  default_value: isQrCodeMethod(props.loginConfig.default_value)
+  default_value: isQrCodeLoginMethod(props.loginConfig.default_value)
     ? (accountLoginMethods.value[0] ?? LOGIN_METHOD.LOCAL)
     : props.loginConfig.default_value,
   login_methods: accountLoginMethods.value,
 }))
 const qrCodeLoginConfig = computed<LoginConfig>(() => ({
   ...props.loginConfig,
-  default_value: isQrCodeMethod(props.loginConfig.default_value) ? props.loginConfig.default_value : (qrCodeProviders.value[0] ?? LOGIN_METHOD.WECOM),
+  default_value: isQrCodeLoginMethod(props.loginConfig.default_value)
+    ? props.loginConfig.default_value
+    : (qrCodeProviders.value[0] ?? LOGIN_METHOD.WECOM),
   login_methods: qrCodeProviders.value,
 }))
-const showLoginModeSwitch = computed(() => accountLoginMethods.value.length > 0 && qrCodeProviders.value.length > 0)
+const showLoginModeSwitch = computed(() =>
+  shouldShowLoginModeSwitch(accountLoginMethods.value.length > 0, qrCodeProviders.value.length > 0, route.query.login_mode),
+)
 </script>
 
 <template>

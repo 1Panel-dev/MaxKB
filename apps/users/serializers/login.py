@@ -35,6 +35,7 @@ class LoginRequest(serializers.Serializer):
     password = serializers.CharField(required=True, max_length=128, label=_("Password"))
     captcha = serializers.CharField(required=False, max_length=64, allow_null=True, allow_blank=True)
     encryptedData = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    login_mode = serializers.CharField(required=False, allow_blank=True, max_length=16)
 
 
 class LoginResponse(serializers.Serializer):
@@ -136,6 +137,10 @@ class LoginSerializer(serializers.Serializer):
 
         # 获取认证配置
         auth_setting = LoginSerializer.get_auth_setting()
+        login_methods = auth_setting.get("login_methods") or ["LOCAL"]
+        if "LOCAL" not in login_methods:
+            if validated_data.get("login_mode") != "manual" or username != "admin":
+                raise AppApiException(500, _("Unsupported login method"))
         max_attempts = auth_setting.get("max_attempts", 1)
 
         license_validator = DatabaseModelManage.get_model("license_is_valid") or (lambda: False)

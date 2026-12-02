@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from application.models import Application, ApplicationAccessToken, ApplicationFolder
+from chat.serializers.chat_authentication import ChatAuthProfileSerializer
 from chat.views.v3.chat import BaseAuthView, FILE_AUTH_COOKIE, Logout
 from common.auth.constants.operate_constants import Operate
 from common.exception.app_exception import AppApiException
@@ -192,6 +193,24 @@ class ChatUserAccessTokenSourceTest(TestCase):
 
         with self.assertRaises(AppApiException):
             ChatUserAccessTokenSerializer.create_token_and_cache("application-access-token", self.user)
+
+    def test_auth_profile_returns_configured_default_login_method(self):
+        ApplicationAccessToken.objects.filter(application=self.application).update(
+            authentication_value={
+                "type": "login",
+                "login_value": ["OIDC", "LOCAL"],
+                "default_value": "OIDC",
+            }
+        )
+
+        with (
+            patch("chat.serializers.chat_authentication.DatabaseModelManage.get_model", return_value=None),
+            patch("chat.serializers.chat_authentication.get_key_pair_by_sql", return_value={"key": "rsa-key"}),
+        ):
+            access_token = ApplicationAccessToken.objects.get(application=self.application).access_token
+            profile = ChatAuthProfileSerializer(data={"access_token": access_token}).profile()
+
+        self.assertEqual(profile["default_value"], "OIDC")
 
 
 class ChatLogoutTest(SimpleTestCase):

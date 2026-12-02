@@ -3432,6 +3432,10 @@ msgstr "This account has been locked for %s minutes, please try again later"
 #: apps/chat/serializers/chat_user_serializer.py:143
 #: apps/common/constants/exception_code_constants.py:31
 #: apps/system_manage/serializers/chat_user_serializer.py:99
+#: apps/users/serializers/login.py:143
+msgid "Unsupported login method"
+msgstr "Unsupported login method"
+
 #: apps/users/serializers/login.py:164
 msgid "The username or password is incorrect"
 msgstr "The username or password is incorrect"
