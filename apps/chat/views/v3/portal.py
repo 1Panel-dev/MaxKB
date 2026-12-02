@@ -25,6 +25,11 @@ from chat.serializers.portal import (
 )
 
 
+def get_login_type_args(request: Request):
+    """门户授权过滤参数：(登录方式, 是否校验登录方式)；对话用户 API Key 不校验登录方式"""
+    return request.user.kwargs.get("login_type"), request.user.kwargs.get("check_login_type", True)
+
+
 class PortalAuthProfile(APIView):
     @extend_schema(
         methods=["GET"],
@@ -54,7 +59,7 @@ class PortalApplicationView(APIView):
     def get(self, request: Request, current_page: int, page_size: int):
         return result.success(
             PortalApplicationSerializer.Query(data={**query_params_to_single_dict(request.query_params)}).page(
-                current_page, page_size, str(request.user.id)
+                current_page, page_size, str(request.user.id), *get_login_type_args(request)
             )
         )
 
@@ -75,7 +80,7 @@ class PortalHistoricalConversationView(APIView):
         return result.success(
             PortalHistoricalConversationSerializer.Query(
                 data={**query_params_to_single_dict(request.query_params)}
-            ).page(current_page, page_size, str(request.user.id))
+            ).page(current_page, page_size, str(request.user.id), *get_login_type_args(request))
         )
 
 
@@ -98,5 +103,5 @@ class PortalConversationQueryView(APIView):
                     **query_params_to_single_dict(request.query_params),
                     "application_id": application_id,
                 }
-            ).page(current_page, page_size, str(request.user.id))
+            ).page(current_page, page_size, str(request.user.id), *get_login_type_args(request))
         )

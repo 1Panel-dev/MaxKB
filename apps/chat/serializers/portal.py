@@ -14,6 +14,7 @@ from rest_framework import serializers
 
 from application.models import Application, Chat
 from application.models.application_access_token import ApplicationAccessToken
+from common.auth.handle.impl.chat_user_token import login_type_list
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.db.search import page_search
@@ -73,19 +74,33 @@ class PortalApplicationAuthMixin:
     """门户应用授权过滤公共逻辑"""
 
     @staticmethod
-    def get_authorized_application_ids(user_id):
+    def get_authorized_application_ids(user_id, login_type=None, check_login_type=True):
+        """
+        check_login_type=True（登录会话）：登录认证应用需要包含当前登录方式；
+        check_login_type=False（对话用户 API Key）：不校验登录方式，返回授权给该用户的全部应用。
+        """
         public_apps = ApplicationAccessToken.objects.filter(
             application_id=OuterRef("id"), authentication=False, is_active=True
         )
-        if not ChatUser.objects.filter(id=user_id).exists():
+        # 非登录用户、或登录方式无效时，仅返回匿名（公开）应用
+        invalid_login_type = check_login_type and (not login_type or login_type.upper() not in login_type_list)
+        if invalid_login_type or not ChatUser.objects.filter(id=user_id).exists():
             return (
                 Application.objects.filter(is_publish=True, is_portal=True)
                 .filter(Exists(public_apps))
                 .values_list("id", flat=True)
             )
+        # 登录认证应用：登录会话需要应用的登录方式包含当前登录方式（与 chat_user_token.get_auth 保持一致）
         authed_token_exists = ApplicationAccessToken.objects.filter(
-            application_id=OuterRef("id"), authentication=True, is_active=True
+            application_id=OuterRef("id"),
+            authentication=True,
+            is_active=True,
+            authentication_value__type="login",
         )
+        if check_login_type:
+            authed_token_exists = authed_token_exists.filter(
+                authentication_value__login_value__contains=[login_type.upper()]
+            )
         direct_auth = ResourceChatUserAuthorize.objects.filter(
             resource_id=OuterRef("id"), resource_type=ResourceType.APPLICATION.value, is_auth=True, user_id=user_id
         )
@@ -128,11 +143,13 @@ class PortalApplicationSerializer(serializers.Serializer):
                 queryset = queryset.filter(name__icontains=name)
             return queryset.order_by("-create_time")
 
-        def page(self, current_page, page_size, user_id, with_valid=True):
+        def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
             queryset = self.get_query_set()
-            queryset = queryset.filter(id__in=self.get_authorized_application_ids(user_id))
+            queryset = queryset.filter(
+                id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type)
+            )
             return page_search(
                 current_page,
                 page_size,
@@ -172,25 +189,25 @@ class PortalHistoricalConversationSerializer(serializers.Serializer):
             required=False, allow_blank=True, label=_("Application Name"), help_text=_("Application name")
         )
 
-        def get_query_set(self, user_id):
+        def get_query_set(self, user_id, login_type, check_login_type=True):
             # 主表是应用：返回用户有权限访问的已发布门户应用
             queryset = Application.objects.filter(
                 is_publish=True,
                 is_portal=True,
-                id__in=self.get_authorized_application_ids(user_id),
+                id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type),
             )
             name = self.data.get("name")
             if name:
                 queryset = queryset.filter(name__icontains=name)
             return queryset.order_by("-create_time")
 
-        def page(self, current_page, page_size, user_id, with_valid=True):
+        def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
             result = page_search(
                 current_page,
                 page_size,
-                self.get_query_set(user_id),
+                self.get_query_set(user_id, login_type, check_login_type),
                 post_records_handler=lambda app: {
                     "id": str(app.id),
                     "name": app.name,
@@ -215,16 +232,18 @@ class PortalConversationQuerySerializer(PortalApplicationAuthMixin, serializers.
         required=False, allow_blank=True, label=_("Abstract"), help_text=_("Conversation abstract keyword")
     )
 
-    def _authorize(self, user_id):
+    def _authorize(self, user_id, login_type, check_login_type=True):
         application_id = str(self.data.get("application_id"))
-        authorized_ids = {str(item) for item in self.get_authorized_application_ids(user_id)}
+        authorized_ids = {
+            str(item) for item in self.get_authorized_application_ids(user_id, login_type, check_login_type)
+        }
         if application_id not in authorized_ids:
             raise serializers.ValidationError(_("Application is not authorized"))
 
-    def page(self, current_page, page_size, user_id, with_valid=True):
+    def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):
         if with_valid:
             self.is_valid(raise_exception=True)
-        self._authorize(user_id)
+        self._authorize(user_id, login_type, check_login_type)
         application_id = self.data.get("application_id")
         queryset = Chat.objects.filter(application_id=application_id, chat_user_id=user_id, is_deleted=False).order_by(
             "-update_time", "id"

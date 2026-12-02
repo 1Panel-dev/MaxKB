@@ -40,12 +40,17 @@ login_type_list = [
 ]
 
 
-def get_auth(login_type, user_id, application_id):
+def get_auth(login_type, user_id, application_id, check_login_type=True):
+    """
+    计算对话用户的应用权限。
+    check_login_type=True（登录会话）：登录认证应用需要应用的登录方式包含当前登录方式，且用户/用户组被授权；
+    check_login_type=False（对话用户 API Key）：不校验登录方式，只要用户/用户组被授权即可访问。
+    """
     application_access_token_list = QuerySet(ApplicationAccessToken).filter(is_active=True)
     # 匿名应用所有人都可以访问；登录用户额外可以访问已授权的登录认证应用（匿名 OR 登录授权）
     access_condition = Q(authentication=False)
 
-    if login_type_list.__contains__(login_type.upper()):
+    if not check_login_type or login_type_list.__contains__(login_type.upper()):
         user_group_ids = (
             QuerySet(UserGroupRelation)
             .filter(
@@ -73,12 +78,14 @@ def get_auth(login_type, user_id, application_id):
             )
             .values_list("resource_id", flat=True)
         )
-        access_condition |= (
+        login_condition = (
             Q(authentication=True)
             & Q(authentication_value__type="login")
-            & Q(authentication_value__login_value__contains=login_type)
             & (Q(application_id__in=group_qs) | Q(application_id__in=user_qs))
         )
+        if check_login_type:
+            login_condition &= Q(authentication_value__login_value__contains=login_type)
+        access_condition |= login_condition
     application_access_token_list = application_access_token_list.filter(access_condition)
     if application_id:
         application_access_token_list = application_access_token_list.filter(application_id=application_id)
@@ -129,5 +136,7 @@ class ChatUserToken(AuthBaseHandle):
             # 避免返回一个空权限的 Principal 造成静默失败。
             if not auth.permissions.get(f"{Group.CHAT_USER}:r:{application_id}"):
                 raise AppUnauthorizedFailed(403, _("No permission to access"))
-            return Principal(user_id, _type, application_id=application_id, profile=chat_user, source=source), auth
-        return Principal(user_id, _type, profile=chat_user, source=source), auth
+            return Principal(
+                user_id, _type, application_id=application_id, profile=chat_user, source=source, login_type=login_type
+            ), auth
+        return Principal(user_id, _type, profile=chat_user, source=source, login_type=login_type), auth
