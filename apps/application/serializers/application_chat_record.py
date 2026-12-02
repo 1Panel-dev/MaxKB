@@ -343,7 +343,8 @@ class ApplicationChatRecordAddKnowledgeSerializer(serializers.Serializer):
     @staticmethod
     def post_embedding_paragraph(paragraph_ids, knowledge_id):
         model_id = get_embedding_model_id_by_knowledge_id(knowledge_id)
-        embedding_by_paragraph_list(paragraph_ids, model_id)
+        if model_id is not None:
+            embedding_by_paragraph_list(paragraph_ids, model_id)
 
     @post(post_function=post_embedding_paragraph)
     @transaction.atomic
@@ -481,8 +482,8 @@ class ApplicationChatRecordImproveSerializer(serializers.Serializer):
     @staticmethod
     def post_embedding_paragraph(chat_record, paragraph_id, knowledge_id):
         model_id = get_embedding_model_id_by_knowledge_id(knowledge_id)
-        # 发送向量化事件
-        embedding_by_paragraph(paragraph_id, model_id)
+        if model_id is not None:
+            embedding_by_paragraph(paragraph_id, model_id)
         return chat_record
 
     @post(post_function=post_embedding_paragraph)

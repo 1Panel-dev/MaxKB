@@ -168,7 +168,7 @@ def get_embedding_model_by_knowledge(knowledge):
 
 def get_embedding_model_id_by_knowledge_id(knowledge_id):
     knowledge = QuerySet(Knowledge).select_related('embedding_model').filter(id=knowledge_id).first()
-    return str(knowledge.embedding_model_id)
+    return str(knowledge.embedding_model_id) if knowledge.embedding_model_id is not None else None
 
 
 def get_embedding_model_id_by_knowledge_id_list(knowledge_id_list: List):
