@@ -37,7 +37,11 @@ export const useAuthStore = defineStore('auth', {
 
     /** 使用钉钉扫码授权码登录。 */
     asyncLoginWithDingTalk(code: string) {
-      return ExternalLoginApi.getDingTalkCallback(code).then((response) => this.setToken(response.token))
+      return ExternalLoginApi.getDingTalkCallback(code).then(({ token }) => {
+        if (!token) return false
+        this.setToken(token)
+        return true
+      })
     },
 
     /** 使用钉钉客户端授权码登录。 */

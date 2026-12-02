@@ -138,8 +138,9 @@ export const useChatAuthStore = defineStore('chat-auth', {
     /** 使用钉钉扫码授权码登录当前场景。 */
     loginWithDingTalk(code: string) {
       return ChatAuthApi.getDingTalkCallback(code, getAccessToken(this.scope)).then(({ token }) => {
+        if (!token) return false
         this.setToken(token, this.scope)
-        return token
+        return true
       })
     },
 
