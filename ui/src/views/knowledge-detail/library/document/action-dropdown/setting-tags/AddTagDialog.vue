@@ -6,6 +6,8 @@ import type { useKnowledgeDetailContext } from '@/views/knowledge-detail/context
 import type { FormInstance } from 'element-plus'
 import CreateTagDialog from '@/views/knowledge-detail/library/tags/components/CreateTagDialog.vue'
 import { MsgError, MsgSuccess } from '@/utils/message'
+import { isSystemResource, isSystemSharedResource, isWorkspaceSharedResource } from '@/utils/resource-context'
+import { perm } from '@/permission'
 
 defineOptions({ name: 'AddTagDialog' })
 const { t } = useI18n({ useScope: 'global' })
@@ -15,6 +17,16 @@ const props = defineProps<{
 }>()
 const loading = defineModel<boolean>('loading', { default: false })
 const emit = defineEmits<{ refresh: []; closed: [] }>()
+
+/**
+ * 知识库「标签管理-创建」权限判断
+ */
+function knowledgeTagCreatePermission(): boolean {
+  if (isSystemResource()) return Boolean(perm.knowledge.system.tagCreate())
+  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.tagCreate())
+  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
+  return Boolean(perm.knowledge.workspace.tagCreate(props.knowledgeId))
+}
 
 interface TagSelection {
   key: string
@@ -69,7 +81,7 @@ function handleRowsChange() {
 }
 
 function handleOpenCreateTag(index: number, field: 'key' | 'value') {
-  if (loading.value || createTagMounted.value) return
+  if (loading.value || createTagMounted.value || !knowledgeTagCreatePermission()) return
   const key = tagForm.tags[index]?.key
   createTagMounted.value = true
   return nextTick(() => createTagRef.value?.open(field === 'value' && key ? key : undefined))
@@ -137,7 +149,13 @@ defineExpose({ open })
               <el-option v-for="group in tagGroups" :key="group.key" :label="group.key" :value="group.key" />
               <template #footer>
                 <!-- 创建新标签 -->
-                <el-button type="primary" link :disabled="queryLoading" @click.stop="handleOpenCreateTag(index, 'key')">
+                <el-button
+                  v-if="knowledgeTagCreatePermission()"
+                  type="primary"
+                  link
+                  :disabled="queryLoading"
+                  @click.stop="handleOpenCreateTag(index, 'key')"
+                >
                   <MkIcon name="icon_add_outlined" />
                   <span>{{ t('knowledge.tags.actions.create') }}</span>
                 </el-button>
@@ -154,7 +172,13 @@ defineExpose({ open })
               <el-option v-for="value in getTagValues(tag.key)" :key="value.id" :label="value.value" :value="value.id" />
               <template #footer>
                 <!-- 已选标签时新增值，未选标签时创建标签 -->
-                <el-button type="primary" link :disabled="queryLoading" @click.stop="handleOpenCreateTag(index, 'value')">
+                <el-button
+                  v-if="knowledgeTagCreatePermission()"
+                  type="primary"
+                  link
+                  :disabled="queryLoading"
+                  @click.stop="handleOpenCreateTag(index, 'value')"
+                >
                   <MkIcon name="icon_add_outlined" />
                   <span>{{ t('knowledge.tags.actions.createValue') }}</span>
                 </el-button>
