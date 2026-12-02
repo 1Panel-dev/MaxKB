@@ -26,7 +26,7 @@ const config: JsonObjectSchema = {
   type: 'object',
   properties: {
     model: MODEL_FIELD_SCHEMA,
-    is_result: { type: 'boolean', description: '是否把结果输出给用户，默认 true' },
+    is_result: { type: 'boolean', description: '是否把回答输出给用户：最终回答为 true，中间加工为 false' },
   },
   required: ['model'],
 }
@@ -45,7 +45,7 @@ function useAgent(context: NodeAgentContext) {
       'text-to-speech-node（文本转语音）配置要点：',
       '- model：工作流已配置默认语音合成模型时传 "default"，否则先 get_models 选真实模型 id。',
       '- 要朗读的文本已由入参 text 绑定，无需配置。',
-      '- is_result：结果直接给用户时为 true，作为中间步骤时为 false。',
+      '- is_result：是否把结果输出给用户；作为流程最终回答时为 true，作为中间加工步骤时为 false。',
     ].join('\n'),
     tools: [
       {
