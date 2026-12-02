@@ -178,8 +178,8 @@ class ParagraphSerializers(serializers.Serializer):
                 knowledge_id=self.data.get("knowledge_id"),
             )
             problem_paragraph_mapping.save()
-            model_id = get_embedding_model_id_by_knowledge_id(self.data.get("knowledge_id"))
             if with_embedding:
+                model_id = get_embedding_model_id_by_knowledge_id(self.data.get("knowledge_id"))
                 embedding_by_problem_task(
                     {
                         "text": problem.content,

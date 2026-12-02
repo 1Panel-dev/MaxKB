@@ -53,7 +53,7 @@
             :placeholder="$t('views.application.form.aiModel.placeholder')"
             :options="modelOptions"
             showFooter
-            :model-type="'LLM'"
+            @submit-model="getModelFn"
             @change="modelChange"
           ></ModelSelect>
         </el-form-item>
@@ -105,6 +105,7 @@ import { groupBy } from 'lodash'
 import { MsgSuccess } from '@/utils/message'
 import { t } from '@/locales'
 import type { FormInstance } from 'element-plus'
+import type { Model } from '@/api/type/model'
 import { loadSharedApi } from '@/utils/dynamics-api/shared-api'
 import AIModeParamSettingDialog from '@/views/application/component/AIModeParamSettingDialog.vue'
 
@@ -241,19 +242,12 @@ const submitHandle = async (formEl: FormInstance) => {
 
 function getModelFn() {
   loading.value = true
-  const obj =
-    props.apiType === 'systemManage'
-      ? {
-          model_type: 'LLM',
-          workspace_id: currentKnowledge.value?.workspace_id,
-        }
-      : {
-          model_type: 'LLM',
-        }
+  const obj = props.apiType === 'systemManage' ? { workspace_id: currentKnowledge.value?.workspace_id } : {}
   loadSharedApi({ type: 'model', systemType: props.apiType })
     .getSelectModelList(obj)
     .then((res: any) => {
-      modelOptions.value = groupBy(res?.data, 'provider')
+      const models = res.data.filter((item: Model) => ['LLM', 'IMAGE'].includes(item.model_type))
+      modelOptions.value = groupBy(models, 'provider')
       loading.value = false
     })
     .catch(() => {

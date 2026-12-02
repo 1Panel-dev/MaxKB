@@ -7,10 +7,10 @@ import traceback
 from common.utils.fork import ChildLink, Fork
 from common.utils.logger import maxkb_logger
 from common.utils.split_model import get_split_model
+from django.db import transaction
 from django.db.models import QuerySet
-from django.utils.translation import gettext_lazy as _
 
-from knowledge.models import State
+from knowledge.models import Paragraph, ProblemParagraphMapping, State
 from knowledge.models.knowledge import Document, Knowledge, KnowledgeType
 
 
@@ -108,27 +108,25 @@ def get_sync_web_document_handler(knowledge_id, user_id):
     return handler
 
 
-def save_problem(knowledge_id, document_id, paragraph_id, problem):
+@transaction.atomic
+def save_generated_problems(paragraph, text):
     from knowledge.serializers.paragraph import ParagraphSerializers
 
-    # print(f"knowledge_id: {knowledge_id}")
-    # print(f"document_id: {document_id}")
-    # print(f"paragraph_id: {paragraph_id}")
-    # print(f"problem: {problem}")
-    problem = re.sub(r"^\d+\.\s*", "", problem)
-    match = re.search(r"<question>(.*?)<\/question>", problem, flags=re.DOTALL)
-    problem = match.group(1) if match else None
-    if problem is None or len(problem) == 0:
-        return
-    try:
-        workspace_id = QuerySet(Knowledge).filter(id=knowledge_id).first().workspace_id
-        ParagraphSerializers.Problem(
-            data={
-                "workspace_id": workspace_id,
-                "knowledge_id": knowledge_id,
-                "document_id": document_id,
-                "paragraph_id": paragraph_id,
-            }
-        ).save(instance={"content": problem}, with_valid=True)
-    except Exception as e:
-        maxkb_logger.error(_("Association problem failed {error}").format(error=str(e)))
+    matches = re.findall(r"<question>(.*?)</question>", text, flags=re.DOTALL)
+    questions = dict.fromkeys(match.strip() for match in matches if match.strip())
+    if not questions:
+        raise ValueError("Model response contains no non-empty <question> tags")
+
+    scope = {"knowledge_id": paragraph.knowledge_id, "document_id": paragraph.document_id}
+    # Serialize retries for the same paragraph before checking its existing links.
+    paragraph = Paragraph.objects.select_for_update().get(id=paragraph.id, **scope)
+    existing = set(ProblemParagraphMapping.objects.filter(
+        paragraph_id=paragraph.id, **scope, problem__content__in=questions,
+    ).values_list("problem__content", flat=True))
+    knowledge = paragraph.knowledge
+    serializer = ParagraphSerializers.Problem(data={
+        **scope, "paragraph_id": paragraph.id, "workspace_id": knowledge.workspace_id,
+    })
+    for question in questions:
+        if question not in existing:
+            serializer.save(instance={"content": question}, with_embedding=knowledge.embedding_model_id is not None)

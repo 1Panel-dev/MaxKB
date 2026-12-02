@@ -1,17 +1,20 @@
+import base64
 import traceback
+from imghdr import what
 
 from celery_once import QueueOnce
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.db.models.functions import Reverse, Substr
 from django.utils.translation import gettext_lazy as _
 from langchain_core.messages import HumanMessage
 
 from common.config.embedding_config import ModelManage
 from common.event.listener_manage import ListenerManagement
+from common.utils.common import is_valid_uuid, parse_image
 from common.utils.logger import maxkb_logger
 from common.utils.page_utils import page, page_desc
-from knowledge.models import Paragraph, Document, Status, TaskType, State
-from knowledge.task.handler import save_problem
+from knowledge.models import Paragraph, Document, File, FileSourceType, Status, TaskType, State
+from knowledge.task.handler import save_generated_problems
 from models_provider.models import Model
 from models_provider.tools import get_model
 from ops import celery_app
@@ -19,23 +22,51 @@ from ops import celery_app
 
 def get_llm_model(model_id, model_params_setting=None):
     model = QuerySet(Model).filter(id=model_id).first()
-    return ModelManage.get_model(model_id, lambda _id: get_model(model, **(model_params_setting or {})))
+    llm_model = ModelManage.get_model(model_id, lambda _id: get_model(model, **(model_params_setting or {})))
+    if model.model_type == 'IMAGE':
+        profile = {**(llm_model.profile or {}), 'image_inputs': True}
+        return llm_model.model_copy(update={'profile': profile})
+    return llm_model
+
+
+def get_question_message(paragraph, prompt, image_inputs):
+    text = prompt.replace('{data}', paragraph.content).replace('{title}', paragraph.title)
+    if not image_inputs or '{data}' not in prompt:
+        return HumanMessage(content=text)
+
+    ids = [link.removesuffix(')').rsplit('/', 1)[-1] for link in parse_image(paragraph.content)]
+    file_ids = dict.fromkeys(file_id for file_id in ids if is_valid_uuid(file_id))
+    files = File.objects.filter(
+        Q(source_type=FileSourceType.DOCUMENT, source_id=paragraph.document_id)
+        | Q(source_type=FileSourceType.KNOWLEDGE, source_id=paragraph.knowledge_id),
+        id__in=file_ids,
+    )
+    files_by_id = {str(file.id): file for file in files}
+    blocks = []
+    for file_id in file_ids:
+        file = files_by_id.get(file_id)
+        if file is None:
+            continue
+        data = file.get_bytes()
+        image_format = what(None, data)
+        if image_format:
+            encoded = base64.b64encode(data).decode('ascii')
+            url = f'data:image/{image_format};base64,{encoded}'
+            blocks.append({'type': 'image_url', 'image_url': {'url': url}})
+    return HumanMessage(content=[{'type': 'text', 'text': text}, *blocks] if blocks else text)
 
 
 def generate_problem_by_paragraph(paragraph, llm_model, prompt):
     try:
         ListenerManagement.update_status(QuerySet(Paragraph).filter(id=paragraph.id), TaskType.GENERATE_PROBLEM,
                                          State.STARTED)
-        res = llm_model.invoke(
-            [HumanMessage(content=prompt.replace('{data}', paragraph.content).replace('{title}', paragraph.title))])
-        if (res.content is None) or (len(res.content) == 0):
-            return
-        problems = res.content.split('\n')
-        for problem in problems:
-            save_problem(paragraph.knowledge_id, paragraph.document_id, paragraph.id, problem)
+        profile = getattr(llm_model, 'profile', None) or {}
+        res = llm_model.invoke([get_question_message(paragraph, prompt, profile.get('image_inputs', False))])
+        save_generated_problems(paragraph, res.text)
         ListenerManagement.update_status(QuerySet(Paragraph).filter(id=paragraph.id), TaskType.GENERATE_PROBLEM,
                                          State.SUCCESS)
-    except Exception as e:
+    except Exception:
+        maxkb_logger.exception('Failed to generate questions for paragraph %s', paragraph.id)
         ListenerManagement.update_status(QuerySet(Paragraph).filter(id=paragraph.id), TaskType.GENERATE_PROBLEM,
                                          State.FAILURE)
 
