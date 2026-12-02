@@ -231,7 +231,7 @@ onMounted(() => {
           <span class="min-w-0 truncate" :title="row.key">{{ row.key }}</span>
           <div v-if="!isWorkspaceSharedResource()" class="flex-align-center shrink-0" :class="{ 'group-hover-visible': hoveredTagKey !== row.key }">
             <!-- 添加标签值 -->
-            <MkTooltip v-if="knowledgeTagPermission('tagEdit')" :content="t('knowledge.tags.actions.addValue')" placement="top">
+            <MkTooltip v-if="knowledgeTagPermission('tagCreate')" :content="t('knowledge.tags.actions.addValue')" placement="top">
               <el-button type="primary" text @click="handleOpenAddTagValue(row)">
                 <MkIcon name="icon_add_outlined" />
               </el-button>
