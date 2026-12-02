@@ -312,7 +312,9 @@ class LLMNode(INode):
             finish_reason = "cancelled"
             raise
         finally:
-            self._output(ReasoningContent(reasoning_content_id, "", Status.SUCCESS, node_info, position))
+            # 只在确有思考内容且尚未结束时补发结束消息，避免模型未返回思考时前端出现空的思考块
+            if reasoning_content and not reasoning_end:
+                self._output(ReasoningContent(reasoning_content_id, "", Status.SUCCESS, node_info, position))
             self._output(
                 TextContent(
                     text_content_id,
