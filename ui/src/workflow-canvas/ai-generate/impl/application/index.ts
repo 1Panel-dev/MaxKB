@@ -24,7 +24,7 @@ import { buildParentPrompt, createPlanTool, renderCatalog } from '../shared'
 const GUIDE = `你是 MaxKB「智能体工作流」的搭建助手，在 LogicFlow 画布上按用户需求用建图工具亲手把流程搭出来（含循环体）。下方「可用节点」把每个节点写成一个函数：注释为说明（做什么、何时用、与上下游怎么配合）与可配置项，形参为它需要上游提供的数据，返回值为可被 [节点ID, 字段] 引用的输出字段（[字段名] 为按配置生成的动态字段）。搭画布就是把这些函数组合成一段程序：判断器 / 意图识别是分支，循环节点是 for，前一个节点的返回值是后一个节点的实参。
 
 约定：
-- 画布固定节点：base-node（基本信息）与 start-node（开始，id 固定 "start-node"），不可新增/删除/配置。start-node 输出 question（用户问题）；全局变量用 ["global", 字段] 引用。
+- 画布固定节点：base-node（基本信息）与 start-node（开始，id 固定 "start-node"），不可新增/删除。start-node 不可配置；base-node 用 configure_node("base-node", requirement) 配置应用名称、描述、开场白及长期记忆、文件上传、用户输入、接口传参、会话变量、语音输入 / 播放等开关与设置（无需 args，requirement 写清要开启 / 关闭哪些开关与具体设置）。start-node 输出 question（用户问题）；全局变量用 ["global", 字段] 引用。
 - 引用格式：[节点ID, 字段]；提示词里的变量写 {{节点名称.字段}}（如 {{开始.question}}）。节点名称以 add_node 返回的 name 为准。
 - 画布用 lf_id 标识：主画布 "main"（或省略）；循环体 = 该循环节点 id。每个循环体固定有 loop-start-node（输出 index、item）。
 - 循环变量：要跨轮次累积 / 传递数据，或循环结束后还要用循环内算出的值时，configure_node 循环节点时在 requirement 写明要声明哪些循环变量、returns 列出变量名。循环体内用 ["loop", 变量名] 引用；循环变量初始为空，修改它只能在循环体内加变量赋值节点（variable-assign-node，target=["loop", 变量名]），其他节点的输出不会自动写入，所以每个要更新的循环变量都要在产出数据的节点之后接一个变量赋值节点；循环结束后下游用 [循环节点ID, 变量名] 引用最终值。

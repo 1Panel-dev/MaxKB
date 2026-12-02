@@ -1,5 +1,6 @@
 import { WorkflowNodeModel, WorkflowNodeView } from '@/workflow-canvas/core/workflow-node'
 import { WorkflowNodeType } from '@/workflow-canvas/types.ts'
+import agent from './agent'
 import BaseNode from './index.vue'
 
 class BaseNodeView extends WorkflowNodeView {
@@ -15,4 +16,4 @@ class BaseNodeModel extends WorkflowNodeModel {
   }
 }
 
-export default { type: WorkflowNodeType.Base, model: BaseNodeModel, view: BaseNodeView }
+export default { type: WorkflowNodeType.Base, model: BaseNodeModel, view: BaseNodeView, agent }
