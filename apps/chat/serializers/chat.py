@@ -15,7 +15,7 @@ import time
 
 import uuid_utils
 import uuid_utils.compat as uuid
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.db.models.expressions import RawSQL
 from django.http import StreamingHttpResponse
 from django.utils import timezone
@@ -157,30 +157,36 @@ class ChatSerializers(serializers.Serializer):
             raise ChatException(500, _("Conversation record does not exist"))
 
     def is_valid_intraday_access_num(self):
-        if [
+        """
+        当日访问次数：校验与 +1 在同一条条件 UPDATE 里完成，由数据库保证原子性，
+        并发请求不会在计数落库前一起放行；未更新到任何行即视为超限。debug 不计数。
+        """
+        chat_user_type = self.data.get("chat_user_type")
+        if self.data.get("debug") or chat_user_type not in (
             ChatUserType.ANONYMOUS_USER.value,
             ChatUserType.CHAT_USER.value,
-        ].__contains__(self.data.get("chat_user_type")):
-            access_client = (
-                QuerySet(ApplicationChatUserStats)
-                .filter(chat_user_id=self.data.get("chat_user_id"), application_id=self.data.get("application_id"))
-                .first()
-            )
-            if access_client is None:
-                access_client = ApplicationChatUserStats(
-                    chat_user_id=self.data.get("chat_user_id"),
-                    chat_user_type=self.data.get("chat_user_type"),
-                    application_id=self.data.get("application_id"),
-                    access_num=0,
-                    intraday_access_num=0,
-                )
-                access_client.save()
-
-            application_access_token = (
-                QuerySet(ApplicationAccessToken).filter(application_id=self.data.get("application_id")).first()
-            )
-            if application_access_token.access_num <= access_client.intraday_access_num:
-                raise AppChatNumOutOfBoundsFailed(1002, _("The number of visits exceeds today's visits"))
+        ):
+            return
+        application_id = self.data.get("application_id")
+        chat_user_id = self.data.get("chat_user_id")
+        access_token = QuerySet(ApplicationAccessToken).filter(application_id=application_id).first()
+        if access_token is None:
+            return
+        stats = QuerySet(ApplicationChatUserStats).filter(chat_user_id=chat_user_id, application_id=application_id)
+        if not stats.exists():
+            ApplicationChatUserStats(
+                chat_user_id=chat_user_id,
+                chat_user_type=chat_user_type,
+                application_id=application_id,
+                access_num=0,
+                intraday_access_num=0,
+            ).save()
+        updated = stats.filter(intraday_access_num__lt=access_token.access_num).update(
+            access_num=F("access_num") + 1,
+            intraday_access_num=F("intraday_access_num") + 1,
+        )
+        if updated == 0:
+            raise AppChatNumOutOfBoundsFailed(1002, _("The number of visits exceeds today's visits"))
 
     # ---------- application ----------
     def get_application(self):
@@ -491,9 +497,12 @@ class ChatSerializers(serializers.Serializer):
         return self.get_application()
 
     def valid_limit(self):
-        """额度校验：当日访问次数 + token 配额。失败由 chat 落库并按对话格式返回。"""
-        self.is_valid_intraday_access_num()
+        """
+        额度校验：token 配额 + 当日访问次数。失败由 chat 落库并按对话格式返回。
+        访问次数校验会占用一次计数，放在最后，避免被其它校验拒绝的请求白白扣次数。
+        """
         ChatUserTokenQuota.check_available(self.data.get("chat_user_id"))
+        self.is_valid_intraday_access_num()
 
     def save_failure_record(self, instance: dict, chat_record_id, block: dict):
         """校验失败落库：惰性建 Chat 行，并写入一条以 FAILURE 块作为回答的 ChatRecord。"""
