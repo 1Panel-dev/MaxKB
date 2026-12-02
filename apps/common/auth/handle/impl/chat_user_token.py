@@ -19,7 +19,7 @@ from common.auth.constants.operate_constants import Operate
 from common.auth.handle.auth_base_handle import AuthBaseHandle
 from common.auth.struct.auth import Principal, Auth
 from common.constants.authentication_type import AuthenticationType
-from common.exception.app_exception import AppUnauthorizedFailed
+from common.exception.app_exception import AppAuthenticationFailed, AppUnauthorizedFailed
 from system_manage.models import (
     ResourceChatUserGroupAuthorize,
     ResourceType,
@@ -119,7 +119,11 @@ class ChatUserToken(AuthBaseHandle):
             ChatUserType.CHAT_USER if login_type_list.__contains__(login_type.upper()) else ChatUserType.ANONYMOUS_USER
         )
         auth = get_auth(login_type, user_id, application_id)
-        chat_user = QuerySet(ChatUser).filter(id=user_id).first()
+        chat_user = None
+        if _type == AuthenticationType.CHAT_USER.value:
+            chat_user = QuerySet(ChatUser).filter(id=user_id).first()
+            if not chat_user:
+                raise AppAuthenticationFailed(1002, _("Authentication information is incorrect! illegal user"))
         if application_id:
             # 指定了 application_id（v2 流程）时，直接校验该应用是否有权限，无权限直接抛错，
             # 避免返回一个空权限的 Principal 造成静默失败。
