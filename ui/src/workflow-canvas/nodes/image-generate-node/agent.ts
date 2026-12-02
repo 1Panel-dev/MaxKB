@@ -30,6 +30,10 @@ const config: JsonObjectSchema = {
     dialogue_number: { type: 'number', description: '携带的历史对话轮数，默认 0' },
     dialogue_type: { type: 'string', enum: ['NODE', 'WORKFLOW'], description: '历史来源：NODE 本节点问答（默认），WORKFLOW 工作流问答' },
     is_result: { type: 'boolean', description: '是否把结果输出给用户，默认 true' },
+    enable_exception: {
+      type: 'boolean',
+      description: '是否打开「异常捕获」：开启后节点多一个「异常输出」口，输出 exception_message，可接错误处理节点。默认关闭',
+    },
   },
   required: ['model', 'prompt'],
 }
@@ -55,7 +59,7 @@ function useAgent(context: NodeAgentContext) {
       {
         name: 'update',
         description:
-          '配置当前图片生成节点：模型、正向/反向提示词、是否输出给用户等。只传要设置的字段，其余保持不变。' +
+          '配置当前图片生成节点：模型、正向/反向提示词、是否输出给用户、是否开启异常捕获等。只传要设置的字段，其余保持不变。' +
           '写入后自动校验，通过即配置完成并交付本节点的输出字段；不通过返回 error 继续修。',
         parameters: config,
         apply: async (args) => {
@@ -78,6 +82,7 @@ function useAgent(context: NodeAgentContext) {
               dialogue_type: args.dialogue_type === 'NODE' || args.dialogue_type === 'WORKFLOW' ? args.dialogue_type : (nodeData.dialogue_type ?? 'NODE'),
               is_result: typeof args.is_result === 'boolean' ? args.is_result : (nodeData.is_result ?? true),
             },
+            enableException: typeof args.enable_exception === 'boolean' ? args.enable_exception : Boolean(node.properties.enableException),
           })
           return finishWithValidate(context)
         },
