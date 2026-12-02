@@ -39,7 +39,7 @@ class PortalHistoryVisibilityTests(TestCase):
 
     def test_grouped_history_returns_latest_five_when_history_setting_is_disabled(self):
         with patch("django.core.cache.cache.get", return_value=True):
-            result = PortalHistoricalConversationSerializer.Query(data={}).page(1, 20, self.user_id)
+            result = PortalHistoricalConversationSerializer.Query(data={}).page(1, 20, self.user_id, None)
 
         application = result["records"][0]
         self.assertFalse(application["show_history"])
@@ -52,7 +52,7 @@ class PortalHistoryVisibilityTests(TestCase):
     def test_application_history_remains_queryable_when_history_setting_is_disabled(self):
         with patch("django.core.cache.cache.get", return_value=True):
             result = PortalConversationQuerySerializer(data={"application_id": self.application.id}).page(
-                1, 5, self.user_id
+                1, 5, self.user_id, None
             )
 
         self.assertEqual(

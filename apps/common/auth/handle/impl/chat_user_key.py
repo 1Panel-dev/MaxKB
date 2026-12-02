@@ -32,8 +32,9 @@ class ChatUserKey(AuthBaseHandle):
         # 门户「智能体后端 API 访问」开关控制对话用户 API Key 的全部对话接口（含应用 MCP），知识库检索由独立开关控制
         if not get_portal_setting("enable_api"):
             raise AppAuthenticationFailed(500, _("API service is disabled"))
-        auth = get_auth(chat_user.source, chat_user.id, None)
-        return Principal(str(chat_user.id), ChatUserType.CHAT_USER, profile=chat_user), auth
+        # API Key 不区分登录方式：可以访问授权给该用户（含所属用户组）的全部应用
+        auth = get_auth(chat_user.source, chat_user.id, None, check_login_type=False)
+        return Principal(str(chat_user.id), ChatUserType.CHAT_USER, profile=chat_user, check_login_type=False), auth
 
     def support(self, request, token: str, get_token_details):
         return str(token).startswith("chat-")

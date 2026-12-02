@@ -270,7 +270,8 @@ def parse_file_token(mk_file_auth):
         chat_user = chat_user_api_key.user if chat_user_api_key else None
         if chat_user is None or not chat_user.is_active:
             _deny()
-        return ChatToken(str(chat_user.id), AuthenticationType.CHAT_USER, chat_user.source)
+        # API Key 不区分登录方式，按用户/用户组授权鉴权（与 ChatUserKey 保持一致）
+        return ChatToken(str(chat_user.id), AuthenticationType.CHAT_USER, chat_user.source, check_login_type=False)
     else:
         try:
             return parse_token(token=mk_file_auth)
@@ -350,7 +351,12 @@ def _auth_chat(file, token):
             if not token.application_id == file.source_id:
                 _deny()
         else:
-            user_auth = get_chat_auth(token.login_type, token.id, application_id)
+            user_auth = get_chat_auth(
+                token.login_type,
+                token.id,
+                application_id,
+                check_login_type=token.kwargs.get("check_login_type", True),
+            )
             if not any(
                 [
                     hasPermission(
