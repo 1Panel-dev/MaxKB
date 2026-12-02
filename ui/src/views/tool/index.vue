@@ -384,7 +384,7 @@ onMounted(() => {
                   />
                   <!-- 导出 -->
                   <ExportToolAction
-                    v-if="!tool.template_id && perm.tool.workspace.export(tool.id)"
+                    v-if="perm.tool.workspace.export(tool.id)"
                     v-model:loading="toolOperationLoading"
                     :label="t('common.actions.export')"
                     :api="ToolApi"
