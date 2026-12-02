@@ -11,7 +11,10 @@ import QrCodeLogin from '../modes/QrCodeLogin.vue'
 defineOptions({ name: 'LoginModePanel' })
 
 // 按登录配置拆分账号登录与扫码登录，默认登录方式决定初始模式；配置加载完成后再挂载
-const props = defineProps<{ loginConfig: LoginConfig; loginService: LoginService }>()
+const props = withDefaults(
+  defineProps<{ allowManualLocalFallback?: boolean; loginConfig: LoginConfig; loginService: LoginService }>(),
+  { allowManualLocalFallback: true },
+)
 const route = useRoute()
 
 const loginMode = ref<'account' | 'qr-code'>(resolveLoginMode(props.loginConfig.default_value, route.query.login_mode))
@@ -51,7 +54,12 @@ const showLoginModeSwitch = computed(() =>
     <MkIcon :name="loginMode === 'account' ? 'icon_qr_outlined' : 'icon_pc_outlined'" :size="48" />
   </el-button>
 
-  <AccountLogin v-if="loginMode === 'account'" :login-config="accountLoginConfig" :login-service="loginService" />
+  <AccountLogin
+    v-if="loginMode === 'account'"
+    :allow-manual-local-fallback="allowManualLocalFallback"
+    :login-config="accountLoginConfig"
+    :login-service="loginService"
+  />
   <QrCodeLogin v-else :login-config="qrCodeLoginConfig" :login-service="loginService" />
 </template>
 

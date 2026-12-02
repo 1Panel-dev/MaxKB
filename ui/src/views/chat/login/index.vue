@@ -35,7 +35,11 @@ const loginTitle = computed(() => {
 
 // 认证前置配置只有可用登录方式，默认登录方式优先取后端配置，再依次回退本地、LDAP、第一个可用方式
 const loginConfig = computed<LoginConfig>(() => {
-  const loginMethods = auth.authProfile?.login_value?.length ? auth.authProfile.login_value : [LOGIN_METHOD.LOCAL]
+  const loginMethods = auth.authProfile?.configured_login_value?.length
+    ? auth.authProfile.configured_login_value
+    : auth.authProfile?.login_value?.length
+      ? auth.authProfile.login_value
+      : [LOGIN_METHOD.LOCAL]
   const configuredDefault = auth.authProfile?.default_value
   const defaultLoginMethod =
     (configuredDefault && loginMethods.includes(configuredDefault) ? configuredDefault : undefined) ??
@@ -184,7 +188,7 @@ const goBack = () => {
         <span>{{ t('common.actions.back') }}</span>
       </el-button>
       <div v-if="!isClientLoggingIn" class="min-h-0 flex-1">
-        <LoginModePanel :login-config="loginConfig" :login-service="loginService" />
+        <LoginModePanel :allow-manual-local-fallback="false" :login-config="loginConfig" :login-service="loginService" />
       </div>
     </el-card>
   </div>
