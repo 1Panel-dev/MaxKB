@@ -2,6 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Dict, OptionItem, RoleItem, RoleMember } from '@/api/types'
+import type { TableColumnCtx } from 'element-plus'
 import { ROLE_TYPE } from '@/api/enums'
 import RoleApi from '@/api/admin/system/role'
 import AddMemberDrawer from '../AddMemberDrawer.vue'
@@ -35,6 +36,28 @@ function loadMembers(reset = false) {
 function handleSearch(query?: Dict<unknown>) {
   searchQuery.value = query
   loadMembers(true)
+}
+
+/** 同一用户的选择框、姓名和用户名按连续记录合并。 */
+function objectSpanMethod({
+  column,
+  row,
+  rowIndex,
+}: {
+  row: RoleMember
+  column: TableColumnCtx<RoleMember>
+  rowIndex: number
+  columnIndex: number
+}) {
+  const shouldMerge = column.type === 'selection' || column.property === 'nick_name' || column.property === 'username'
+  if (!shouldMerge) return
+
+  const userId = row.user_id
+  if (members.value[rowIndex - 1]?.user_id === userId) return [0, 0]
+
+  let rowspan = 1
+  while (members.value[rowIndex + rowspan]?.user_id === userId) rowspan += 1
+  return [rowspan, 1]
 }
 
 // 添加成员
@@ -112,6 +135,8 @@ watch(
       v-model:pagination-config="paginationConfig"
       v-loading="loading"
       :data="members"
+      selection-group-key="user_id"
+      :span-method="objectSpanMethod"
       @current-change="loadMembers()"
       @size-change="loadMembers()"
       :max-table-height="290"
