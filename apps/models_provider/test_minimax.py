@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import httpx
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, ToolMessage, message_chunk_to_message
 
 
 class MiniMaxProviderTest(unittest.TestCase):
@@ -69,7 +69,7 @@ class MiniMaxProviderTest(unittest.TestCase):
     def test_current_catalog_and_default(self):
         self.assertEqual(
             [model['name'] for model in self.provider.get_model_list('LLM')],
-            ['MiniMax-M3.1-Flash', 'MiniMax-M3'],
+            ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M4'],
         )
         manager = self.provider.get_model_info_manage()
         self.assertEqual(manager.default_model_dict['LLM'].name, 'MiniMax-M3.1-Flash')
@@ -88,6 +88,83 @@ class MiniMaxProviderTest(unittest.TestCase):
                         # Omission uses adaptive thinking and the API's default effort.
                         for key in ('thinking', 'reasoning_effort', 'service_tier'):
                             self.assertNotIn(key, body)
+
+    def test_m4_form_and_chat_requests(self):
+        name = 'MiniMax-M4'
+        form = self.provider.get_model_credential('LLM', name).get_model_params_setting_form(name)
+        fields = {field['field']: field for field in form.to_form_list()}
+        self.assertEqual(fields['max_tokens']['attrs']['max'], 262144)
+        self.assertEqual(form.get_default_form_data(), {'max_tokens': 8192, 'reasoning_effort': 'max'})
+        selector = fields['reasoning_effort']
+        levels = ['low', 'medium', 'high', 'xhigh', 'max']
+        self.assertEqual([o[selector['value_field']] for o in selector['option_list']], levels)
+        content = [
+            {'type': 'text', 'text': 'Describe the media.'},
+            {'type': 'image_url', 'image_url': {'url': 'https://example.com/image.png'}},
+            {'type': 'video_url', 'video_url': {'url': 'https://example.com/video.mp4'}},
+        ]
+        for level in levels:
+            with self.subTest(level=level):
+                url, body = self.capture(name, 'https://api.minimax.cn/v1',
+                                         {'max_tokens': 262144, 'reasoning_effort': level}, content=content)
+                self.assertEqual(url, 'https://api.minimax.cn/v1/chat/completions')
+                self.assertEqual(body['max_completion_tokens'], 262144)
+                self.assertEqual(body['reasoning_effort'], level)
+                self.assertEqual(body['messages'][0]['content'], content)
+        for base in (None, 'https://api.minimax.io/v1'):
+            url, body = self.capture(name, base, stream=True)
+            self.assertEqual(url, (base or 'https://api.minimaxi.com/v1') + '/chat/completions')
+            self.assertEqual(body['model'], name)
+            self.assertEqual(body['reasoning_effort'], 'max')
+            self.assertTrue(body['reasoning_split'])
+            self.assertNotIn('thinking', body)
+
+    def test_m4_tool_followup_preserves_reasoning(self):
+        tool = {'type': 'function', 'function': {'name': 'lookup', 'parameters': {'type': 'object'}}}
+        call = {'id': 'lookup-1', 'type': 'function', 'function': {'name': 'lookup', 'arguments': '{}'}}
+        reasoning = 'Look up the reference value.'
+        for streaming in (False, True):
+            with self.subTest(streaming=streaming):
+                captured = []
+
+                def respond(request):
+                    captured.append(json.loads(request.content))
+                    response = {'id': 'test', 'model': 'MiniMax-M4', 'created': 0, 'object': 'chat.completion'}
+                    if len(captured) == 1:
+                        message = {'role': 'assistant', 'content': None, 'reasoning_content': reasoning,
+                                   'tool_calls': [call]}
+                        if streaming:
+                            delta = {**message, 'tool_calls': [{'index': 0, **call}]}
+                            response.update(object='chat.completion.chunk', choices=[
+                                {'index': 0, 'delta': delta, 'finish_reason': 'tool_calls'}])
+                            return httpx.Response(200, headers={'content-type': 'text/event-stream'},
+                                                  text=f'data: {json.dumps(response)}\n\ndata: [DONE]\n\n')
+                        response['choices'] = [{'index': 0, 'message': message, 'finish_reason': 'tool_calls'}]
+                    else:
+                        response['choices'] = [{'index': 0, 'message': {'role': 'assistant', 'content': '43'},
+                                                'finish_reason': 'stop'}]
+                    return httpx.Response(200, json=response)
+
+                with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+                    model = self.provider.get_model('LLM', 'MiniMax-M4', {'api_key': 'test-key'},
+                                                    http_client=client, max_retries=0).bind_tools([tool])
+                    messages = [HumanMessage(content='Look up the reference value.')]
+                    if streaming:
+                        chunks = iter(model.stream(messages))
+                        combined = next(chunks)
+                        for chunk in chunks:
+                            combined += chunk
+                        reply = message_chunk_to_message(combined)
+                    else:
+                        reply = model.invoke(messages)
+                    self.assertEqual(reply.additional_kwargs['reasoning_content'], reasoning)
+                    answer = model.invoke([*messages, reply, ToolMessage(content='43', tool_call_id='lookup-1')])
+                    self.assertEqual(answer.content, '43')
+                self.assertEqual(captured[0]['tools'], [tool])
+                replay = captured[1]['messages'][1]
+                self.assertEqual(replay['tool_calls'], [call])
+                self.assertEqual(replay['reasoning_content'], reasoning)
+                self.assertEqual(captured[1]['messages'][2]['tool_call_id'], 'lookup-1')
 
     def test_saved_and_custom_names_survive_default_adapter_lookup(self):
         for name in ('MiniMax-M2.7', 'MiniMax-M2.7-highspeed', 'MiniMax-M2.5',

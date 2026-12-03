@@ -20,7 +20,7 @@ from models_provider.impl.minimax_model_provider.credential.ttv import (
     MiniMaxH3TextToVideoModelCredential,
     TextToVideoModelCredential,
 )
-from models_provider.impl.minimax_model_provider.model.llm import MiniMaxChatModel
+from models_provider.impl.minimax_model_provider.model.llm import MiniMaxChatModel, MiniMaxM4ChatModel
 from models_provider.impl.minimax_model_provider.model.tti import MiniMaxTextToImageModel
 from models_provider.impl.minimax_model_provider.model.tts import MiniMaxTextToSpeech
 from maxkb.conf import PROJECT_DIR
@@ -42,6 +42,14 @@ minimax_m3_1_flash = ModelInfo(
     ModelTypeConst.LLM,
     minimax_llm_model_credential,
     MiniMaxChatModel,
+)
+
+minimax_m4 = ModelInfo(
+    "MiniMax-M4",
+    _("Adaptive-thinking model with a 1,000,000-token context window"),
+    ModelTypeConst.LLM,
+    minimax_llm_model_credential,
+    MiniMaxM4ChatModel,
 )
 
 minimax_m3 = ModelInfo(
@@ -86,6 +94,7 @@ model_info_manage = (
     ModelInfoManage.builder()
     .append_model_info(minimax_m3_1_flash)
     .append_model_info(minimax_m3)
+    .append_model_info(minimax_m4)
     .append_default_model_info(minimax_m3_1_flash)
     .append_model_info(minimax_tts_hd)
     .append_model_info(minimax_tts_turbo)
