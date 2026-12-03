@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ParagraphQuestionDraft } from './types.ts'
-import type { ParagraphDetail, ParagraphItem, ParagraphUpdatePayload } from '@/api/types'
+import type { DocumentResourceType, ParagraphDetail, ParagraphItem, ParagraphUpdatePayload } from '@/api/types'
+import { DOCUMENT_RESOURCE_TYPE } from '@/api/enums'
 import { useDocumentDetailContext } from '@/views/document-detail/context'
 import ParagraphForm from './components/ParagraphForm.vue'
 import ParagraphPreview from './components/ParagraphPreview.vue'
@@ -23,6 +24,25 @@ function knowledgeDocPermission(method: KnowledgeDocPermissionMethod): boolean {
   return Boolean(perm.knowledge.workspace[method](props.knowledgeId))
 }
 
+type KnowledgeImagePermissionMethod = 'edit'
+
+function knowledgeImagePermission(method: KnowledgeImagePermissionMethod): boolean {
+  if (isSystemResource()) return Boolean(perm.knowledge.system.image[method]())
+  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.image[method]())
+  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
+  return Boolean(perm.knowledge.workspace.image[method](props.knowledgeId))
+}
+
+/**
+ * 知识库「问题」只读权限判断
+ */
+function hasProblemReadPermission(): boolean {
+  if (isSystemResource()) return Boolean(perm.knowledge.system.problemRead())
+  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.problemRead())
+  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
+  return Boolean(perm.knowledge.workspace.problemRead(props.knowledgeId))
+}
+
 defineOptions({ name: 'EditParagraphDialog' })
 const { t } = useI18n({ useScope: 'global' })
 const props = defineProps<{
@@ -30,6 +50,7 @@ const props = defineProps<{
   documentId: string
   sourceFileId?: string
   title?: string
+  resourceType?: DocumentResourceType
 }>()
 const { resourceApi } = useDocumentDetailContext()
 const emit = defineEmits<{ success: [paragraph: ParagraphItem]; closed: [] }>()
@@ -44,6 +65,8 @@ const targetParagraphId = ref('')
 const loading = ref(false)
 const detailFailed = ref(false)
 const relatedQuestions = ref<ParagraphQuestionDraft[]>([])
+const isImageDocument = computed(() => props.resourceType === DOCUMENT_RESOURCE_TYPE.IMAGE)
+const showQuestions = computed(() => hasProblemReadPermission())
 
 function loadParagraphDetail() {
   if (loading.value) return
@@ -129,7 +152,7 @@ defineExpose({ open, close })
         <el-card v-if="mode === 'detail'" shadow="never" class="mk-paragraph-card group relative min-w-0 flex-1" body-class="flex-column h-full">
           <!-- 编辑分段标题和内容 -->
           <el-button
-            v-if="!isWorkspaceSharedResource() && knowledgeDocPermission('docEdit')"
+            v-if="!isWorkspaceSharedResource() && (isImageDocument ? knowledgeImagePermission('edit') : knowledgeDocPermission('docEdit'))"
             circle
             class="group-hover-visible absolute! top-2 right-2 z-10 shadow-md"
             @click="handleEdit"
@@ -152,6 +175,7 @@ defineExpose({ open, close })
         <!-- 关联问题 -->
         <ParagraphQuestions
           v-model="relatedQuestions"
+          :show="showQuestions"
           :knowledge-id="targetKnowledgeId"
           :document-id="targetDocumentId"
           :paragraph-id="targetParagraphId"

@@ -527,5 +527,6 @@ onMounted(() => {
     :document-id="documentId"
     @success="handleReplaceParagraph"
     @closed="editDialogMounted = false"
+    :resource-type="documentDetail?.resource_type"
   />
 </template>

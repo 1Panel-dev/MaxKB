@@ -7,6 +7,8 @@ import { useDocumentDetailContext } from '@/views/document-detail/context'
 import ParagraphForm from './components/ParagraphForm.vue'
 import ParagraphQuestions from './components/ParagraphQuestions.vue'
 import { MsgSuccess } from '@/utils/message'
+import { isSystemResource, isSystemSharedResource, isWorkspaceSharedResource } from '@/utils/resource-context'
+import { perm } from '@/permission'
 
 defineOptions({ name: 'CreateParagraphDialog' })
 const { t } = useI18n({ useScope: 'global' })
@@ -16,6 +18,16 @@ const props = defineProps<{
 }>()
 const { resourceApi } = useDocumentDetailContext()
 const emit = defineEmits<{ success: [mode: 'create']; closed: [] }>()
+
+/**
+ * 知识库「问题」只读权限判断
+ */
+function knowledgeQuestionPermission(): boolean {
+  if (isSystemResource()) return Boolean(perm.knowledge.system.problemRead())
+  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.problemRead())
+  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
+  return Boolean(perm.knowledge.workspace.problemRead(props.knowledgeId))
+}
 
 /* 添加弹窗按需挂载，草稿在关闭后随实例释放。 */
 const visible = ref(false)
@@ -74,7 +86,12 @@ defineExpose({ open, close })
     <div v-loading="loading" class="flex w-full gap-4">
       <ParagraphForm ref="paragraphFormRef" v-model="paragraphForm" :knowledge-id="targetKnowledgeId" />
       <!-- 关联问题 -->
-      <ParagraphQuestions v-model="relatedQuestions" :knowledge-id="targetKnowledgeId" :document-id="targetDocumentId" />
+      <ParagraphQuestions
+        v-model="relatedQuestions"
+        :show="knowledgeQuestionPermission()"
+        :knowledge-id="targetKnowledgeId"
+        :document-id="targetDocumentId"
+      />
     </div>
     <template #footer>
       <!-- 取消添加分段 -->
