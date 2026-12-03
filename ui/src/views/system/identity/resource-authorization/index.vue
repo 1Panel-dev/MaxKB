@@ -24,6 +24,7 @@ import { RESOURCE_AUTHORIZATION_LABELS } from './constants'
 import { ADMIN_STORAGE_KEY } from '@/constants/storage-key'
 import { useStore } from '@/stores'
 import { MsgSuccess } from '@/utils/message'
+import { getInitialWorkspaceId } from '@/utils/workspace-selection'
 import { perm } from '@/permission'
 
 const { auth, user } = useStore()
@@ -53,7 +54,9 @@ const resourceTypeOptions = computed<OptionItem<ResourceAuthorizationType>[]>(()
 
 /* 选择工作空间列表 */
 const loadingView = ref(false)
-const selectedWorkspaceId = ref(localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID) || user.userInfo?.workspace_list?.[0]?.id || 'default')
+const selectedWorkspaceId = ref(
+  getInitialWorkspaceId(localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID), user.userInfo?.workspace_list),
+)
 const workspaceOptions = ref<WorkspaceItem[]>([])
 
 function handleWorkspaceSelect(workspace: WorkspaceItem) {

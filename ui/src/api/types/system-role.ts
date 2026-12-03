@@ -5,6 +5,7 @@ export type RoleType = (typeof ROLE_TYPE)[keyof typeof ROLE_TYPE]
 export interface RoleInfo {
   role_id: string
   role_name: string
+  role_type?: RoleType
 }
 
 export interface RoleItem {
