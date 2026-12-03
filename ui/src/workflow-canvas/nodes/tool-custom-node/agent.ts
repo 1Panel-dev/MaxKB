@@ -26,8 +26,14 @@ const config: JsonObjectSchema = {
         type: 'object',
         properties: {
           name: { type: 'string', description: '参数名，与函数形参一致' },
-          type: { type: 'string', enum: FIELD_TYPES },
-          source: { type: 'string', enum: ['reference', 'custom'], description: 'reference 由同名入参引用上游，custom 为常量' },
+          type: {
+            type: 'string',
+            enum: FIELD_TYPES,
+            description:
+              '参数类型，决定 source=reference 时的运行时强校验：引用值必须是该类型，否则节点直接报 `Type error`（代码里再转换也来不及）。' +
+              '必须按上游值的实际类型声明：对象→dict、列表→array、字符串→string、整数→int、小数→float；上游是工具返回等不确定类型时，优先 dict/array，不要一律写 string',
+          },
+          source: { type: 'string', enum: ['reference', 'custom'], description: 'reference 由同名入参引用上游（按 type 强校验），custom 为常量' },
           is_required: {
             type: 'boolean',
             description:
@@ -39,7 +45,7 @@ const config: JsonObjectSchema = {
         },
         required: ['name', 'type', 'source'],
       },
-      description: '输入参数：name 参数名，type 类型，source 来源（reference 引用上游 / custom 常量）',
+      description: '输入参数：name 参数名，type 类型（reference 输入按此类型强校验上游值，务必与实际类型一致），source 来源（reference 引用上游 / custom 常量）',
     },
     is_result: { type: 'boolean', description: '是否把结果输出给用户，默认 false' },
   },
@@ -60,6 +66,12 @@ function useAgent(context: NodeAgentContext) {
       'tool-custom-node（自定义工具）配置要点：',
       '- code：按需求写一段可直接运行的 Python，只定义一个函数，形参与 inputs 的 name 一一对应，return 结果；只用标准库。',
       '- inputs：source=reference 的参数由同名入参绑定，无需给 value；source=custom 的参数给常量 value。',
+      '- 入参 type 决定运行时强校验：source=reference 时框架先按该 type 校验引用值，类型不符会直接报 `Type error`，代码里再 str()/转换都来不及。'
+        + '所以 type 必须与实际上游值一致：对象→dict、列表→array、字符串→string；工具节点返回的 result 常是 dict/list，引用它时用 dict/array，不要写 string。'
+        + '确实需要字符串（如工具卡片的 content）时，把入参声明成 dict/array，在代码里 json.dumps(值, ensure_ascii=False)。',
+      '- 组装工具卡片示例（content 是上游工具的 dict 返回）：\\n'
+        + 'def main(id: str, name: str, arguments: str, content: dict):\\n    import json\\n'
+        + '    return [{"id": id, "name": name, "arguments": arguments, "content": json.dumps(content, ensure_ascii=False)}]',
       '- is_required 只对 source=reference 的参数有效：引用的上游值运行时为空会直接报错中断节点，不是「代码里判断一下」就能接住的。引用的字段本身可能为空（可选的提取结果、模型可能不输出、循环变量初始为空等）就必须设 is_required=false，代码里按空值正常处理；只有确定上游一定有值才设 true。',
       '- 示例：def main(text: str, limit: int):\\n    return text[:limit]',
       '- 解析模型输出的 JSON 时先去掉 ```json 代码块标记并做容错（解析失败时返回原数据或空结果），不要让代码直接抛错。',

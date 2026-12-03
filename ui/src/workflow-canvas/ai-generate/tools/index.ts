@@ -6,6 +6,7 @@ import type { ShapeItem } from '@/workflow-canvas/types'
 import type LogicFlow from '@logicflow/core'
 import type { BaseNodeModel } from '@logicflow/core'
 import { TOOL_TYPE } from '@/api/enums'
+import { supportsExecutionCondition } from '@/workflow-canvas/config/constants'
 import { applicationNode, toolLibNode, toolWorkflowLibNode } from '@/workflow-canvas/config/node-data'
 import { collectWorkflowValidationErrors } from '@/workflow-canvas/core/validate'
 import { useWorkflowStore } from '@/workflow-canvas/store'
@@ -31,6 +32,7 @@ import {
   validateReference,
   writeNodeProperties,
 } from './canvas'
+import { EXECUTION_CONDITION_SCHEMA, parseExecutionCondition, writeExecutionCondition } from './execution-condition'
 import { formatValidationError, isReference, isStructuredSchema, schemaType } from './node'
 import { ErrorResult } from './result'
 
@@ -93,6 +95,7 @@ function describeCanvas(canvas: CanvasRef, knownSources: Set<string>) {
         type: String(node.type),
         name: nodeNameOf(node),
         outputs: nodeOutputFields(node).map((field) => field.value),
+        ...(supportsExecutionCondition(node) ? { condition: node.properties.condition ?? 'AND' } : {}),
         ...(references.length ? { references } : {}),
         ...(prompt_variables.length ? { prompt_variables } : {}),
       }
@@ -167,6 +170,7 @@ export function getNodeDetailTool(bindings: AgentBindings): AgentTool {
           lf_id: canvas.lfId,
           ...brief(node),
           outputs: nodeOutputFields(node).map((field) => field.value),
+          ...(supportsExecutionCondition(node) ? { condition: node.properties.condition ?? 'AND' } : {}),
           ...referencesOf(node, knownSources),
           upstream: canvas.lf.graphModel.getNodeIncomingNode(nodeId).map(brief),
           downstream: canvas.lf.graphModel.getNodeOutgoingNode(nodeId).map(brief),
@@ -502,7 +506,8 @@ export function addNodeTool(bindings: AgentBindings): AgentTool {
       'tool-lib-node 需同时传 tool_id（get_tools / list_datasource 查询）：自定义工具与工作流工具都传这一种 type，框架按工具类型选择实际节点。' +
       'application-node 需同时传 application_id（get_applications 查询）。' +
       '数据源节点（本地文件 / Web 站点 / 数据源工具）是流程入口，不接上游，必须省略 source_anchor_id。' +
-      '返回 { nodeId, name, outputs }，资源类节点（工具 / 智能体）额外带 inputs；带 note 表示该节点暂不支持 AI 配置。',
+      'condition：执行条件，多路上游汇合到本节点时指定「所有」AND / 「任一」OR，默认 AND；单上游或数据源等入口节点无需传。' +
+      '返回 { nodeId, name, outputs, condition }，资源类节点（工具 / 智能体）额外带 inputs；带 note 表示该节点暂不支持 AI 配置。',
     parameters: {
       type: 'object',
       properties: {
@@ -511,6 +516,7 @@ export function addNodeTool(bindings: AgentBindings): AgentTool {
         name: { type: 'string', description: '节点名称（可选，体现用途，如 "产品知识检索"）' },
         tool_id: { type: 'string', description: 'type=tool-lib-node 时必填' },
         application_id: { type: 'string', description: 'type=application-node 时必填' },
+        condition: EXECUTION_CONDITION_SCHEMA,
         lf_id: LF_ID_SCHEMA,
       },
       required: ['type'],
@@ -535,12 +541,25 @@ export function addNodeTool(bindings: AgentBindings): AgentTool {
         return { error: `${where}不能使用 ${type}：不在该画布的节点菜单中，请从节点目录中选择（Break/Continue 只能建在循环体内）` }
       }
       if ('error' in template) return template
-      const override = args.name ? { stepName: String(args.name) } : {}
+      const targetNode = { type: String(template.type), properties: (template.properties ?? {}) as Record<string, unknown> }
+      const supportedCondition = supportsExecutionCondition(targetNode)
+      const requestedCondition = args.condition
+      if (requestedCondition !== undefined) {
+        if (!parseExecutionCondition(requestedCondition)) return { error: 'condition 只能是 AND（所有）或 OR（任一）' }
+        if (!supportedCondition) return { error: `${type} 是入口或固定节点，不支持执行条件` }
+      }
+      const defaultCondition = parseExecutionCondition(template.properties?.condition) ?? 'AND'
+      const condition = parseExecutionCondition(requestedCondition) ?? defaultCondition
+      const override: Record<string, unknown> = {
+        ...(args.name ? { stepName: String(args.name) } : {}),
+        ...(supportedCondition ? { condition } : {}),
+      }
       const created = (node: ReturnType<typeof addNode>) => ({
         nodeId: node.id,
         name: nodeNameOf(node),
         lf_id: canvas.lfId,
         outputs: nodeOutputFields(node),
+        ...(supportsExecutionCondition(node) ? { condition: node.properties.condition ?? 'AND' } : {}),
         ...resourceNodeInputsOf(node),
         ...(nodeAgentFor(String(node.type)) ? {} : { note: '该节点暂不支持 AI 配置：不要对它 configure_node，完成后提示用户手动配置' }),
       })
@@ -731,7 +750,8 @@ export function configureNodeTool(bindings: AgentBindings): AgentTool {
       '把节点当函数调用：args 传实参（形参名 → 上游引用 [节点ID, 字段]，可多个时传列表），由框架校验并绑定；' +
       'requirement 写配置要求（按节点目录里该节点的配置项描述：提示词等生成内容只写要生成什么，模型、知识库等资源只写意图，别猜 id）；' +
       '节点有按配置生成的返回字段时，returns 列出要求产出的字段名，下游按这些字段引用。' +
-      '多个节点可在同一轮并发配置。返回 { nodeId, result:{ outputs } } 或 { nodeId, error }。',
+      'condition：执行条件，多路上游汇合到本节点时指定「所有」AND / 「任一」OR，默认 AND。' +
+      '多个节点可在同一轮并发配置。返回 { nodeId, condition, result:{ outputs } } 或 { nodeId, error }。',
     parameters: {
       type: 'object',
       properties: {
@@ -739,6 +759,7 @@ export function configureNodeTool(bindings: AgentBindings): AgentTool {
         args: { type: 'object', description: '实参：形参名 → [节点ID, 字段] 或其列表' },
         requirement: { type: 'string', description: '配置要求' },
         returns: { type: 'array', items: { type: 'string' }, description: '要求产出的动态返回字段名（可选）' },
+        condition: EXECUTION_CONDITION_SCHEMA,
         lf_id: LF_ID_SCHEMA,
       },
       required: ['nodeId', 'requirement'],
@@ -750,6 +771,10 @@ export function configureNodeTool(bindings: AgentBindings): AgentTool {
         const canvas = await findNodeCanvas(bindings.rootLf, bindings.workflowMode, nodeId)
         if (!canvas) return new ErrorResult(`节点不存在: ${nodeId}`, { nodeId })
         const node = getNode(canvas.lf, nodeId)!
+        if (args.condition !== undefined) {
+          if (!parseExecutionCondition(args.condition)) return new ErrorResult('condition 只能是 AND（所有）或 OR（任一）', { nodeId })
+          if (!supportsExecutionCondition(node)) return new ErrorResult(`${node.type} 是入口或固定节点，不支持执行条件`, { nodeId })
+        }
         const module = nodeAgentFor(String(node.type))
         if (!module) return new ErrorResult(`${node.type} 暂不支持 AI 配置，请在总结里提示用户手动配置`, { nodeId })
         const checked = checkArgs(canvas.lf, nodeId, module, args.args)
@@ -757,6 +782,8 @@ export function configureNodeTool(bindings: AgentBindings): AgentTool {
         // 等待节点表单完成挂载与默认值初始化，再写入配置
         await sleep(80)
         writeBoundArgs(getNode(canvas.lf, nodeId), module, checked.args)
+        const condition = parseExecutionCondition(args.condition)
+        if (condition) writeExecutionCondition(node, condition)
         const childBindings: AgentBindings = {
           ...bindings,
           position: [...(bindings.position ?? []), nodeId],
@@ -785,7 +812,7 @@ export function configureNodeTool(bindings: AgentBindings): AgentTool {
           return new ErrorResult(typeof result.data === 'string' && result.data ? result.data : `配置未完成（${result.status}）`, { nodeId })
         }
         // 交付（result.outputs）里带回节点配置后的真实输出字段
-        return { nodeId, result: result.data }
+        return { nodeId, condition: node.properties.condition ?? condition, result: result.data }
       })()
       return { promise, cancel: () => child?.stop() }
     },

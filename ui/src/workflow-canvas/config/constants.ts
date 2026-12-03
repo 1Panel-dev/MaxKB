@@ -1,4 +1,5 @@
 import { computed, reactive } from 'vue'
+import { WorkflowKind, WorkflowNodeType } from '@/workflow-canvas/types'
 import { t } from '@/locales'
 
 // 比较符协议值保持固定，展示名称按当前语言读取。
@@ -25,6 +26,28 @@ export const compareList = reactive([
   { value: 'regex', label: computed(() => t('dynamicForm.operators.regex')) },
   { value: 'wildcard', label: computed(() => t('dynamicForm.operators.wildcard')) },
 ])
+
+// 不展示执行条件的节点：固定节点与数据源入口；AI 侧判断复用同一份名单。
+export const NODE_EXECUTION_CONDITION_EXCLUDED_TYPES: string[] = [
+  WorkflowNodeType.Base,
+  WorkflowNodeType.DataSourceLocalNode,
+  WorkflowNodeType.DataSourceWebNode,
+  WorkflowNodeType.KnowledgeBase,
+  WorkflowNodeType.LoopStartNode,
+  WorkflowNodeType.Start,
+  WorkflowNodeType.ToolBaseNode,
+  WorkflowNodeType.ToolStartNode,
+]
+
+export interface ExecutionConditionNode {
+  properties: Record<string, unknown>
+  type: string
+}
+
+/** 节点是否展示 / 支持执行条件（与画布下拉组件同一判定） */
+export function supportsExecutionCondition(node: ExecutionConditionNode): boolean {
+  return !NODE_EXECUTION_CONDITION_EXCLUDED_TYPES.includes(String(node.type)) && node.properties.kind !== WorkflowKind.DataSource
+}
 
 export const START_NODE_REFERENCES = reactive({
   question: computed(() => `{{${t('workflow.start.label')}.question}}`),

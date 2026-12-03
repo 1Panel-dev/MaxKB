@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BaseNodeModel } from '@logicflow/core'
-import { WorkflowKind, WorkflowNodeType } from '@/workflow-canvas/types'
+import { supportsExecutionCondition } from '@/workflow-canvas/config/constants'
 
 defineOptions({ name: 'NodeConditionDropdown' })
 
@@ -16,24 +16,10 @@ const emit = defineEmits<{
 
 interface NodeConditionProperties {
   condition?: boolean | 'AND' | 'OR'
-  kind?: WorkflowKind
 }
 
 const nodeProperties = computed(() => props.model.properties as unknown as NodeConditionProperties)
-const visible = computed(() => {
-  return (
-    ![
-      WorkflowNodeType.Start,
-      WorkflowNodeType.Base,
-      WorkflowNodeType.ToolBaseNode,
-      WorkflowNodeType.ToolStartNode,
-      WorkflowNodeType.KnowledgeBase,
-      WorkflowNodeType.LoopStartNode.toString(),
-      WorkflowNodeType.DataSourceLocalNode,
-      WorkflowNodeType.DataSourceWebNode,
-    ].includes(String(props.model.type)) && nodeProperties.value.kind !== WorkflowKind.DataSource
-  )
-})
+const visible = computed(() => supportsExecutionCondition(props.model as unknown as { properties: Record<string, unknown>; type: string }))
 // 仅在执行条件可见且缺失时通知容器补齐，读取 computed 不写入节点。
 watch(
   () => visible.value && !nodeProperties.value.condition,
