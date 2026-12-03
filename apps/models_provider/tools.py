@@ -190,6 +190,28 @@ def cache_base_model_list(provider, model_type, api_key, api_base, credential, m
         )
 
 
+def restore_model_credential(provider, model_type, model_id, credential, provider_handler=None):
+    """用已保存模型的真实凭证替换编辑表单中未改动的脱敏字段。"""
+    if not model_id or not isinstance(credential, dict):
+        return credential
+    model = QuerySet(Model).filter(id=model_id, provider=provider, model_type=model_type).first()
+    if model is None:
+        return credential
+    try:
+        source_credential = json.loads(rsa_long_decrypt(model.credential))
+        provider_handler = provider_handler or ModelProvideConstants[provider]
+        encrypted_credential = provider_handler.get_model_credential(model_type, model.model_name).encryption_dict(
+            source_credential
+        )
+        restored = dict(credential)
+        for key, encrypted_value in encrypted_credential.items():
+            if key in restored and restored[key] == encrypted_value:
+                restored[key] = source_credential.get(key)
+        return restored
+    except Exception:
+        return credential
+
+
 def get_cached_base_model_list(provider, model_type, model_id=None, credential=None):
     """按 url+key 读取缓存的官方模型列表，未命中返回空列表。
 

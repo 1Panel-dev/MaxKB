@@ -9,7 +9,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from models_provider.api.provide import ProvideApi
 from models_provider.constants.model_provider_constants import ModelProvideConstants
 from models_provider.serializers.model_serializer import get_default_model_params_setting
-from models_provider.tools import cache_base_model_list, get_cached_base_model_list
+from models_provider.tools import cache_base_model_list, get_cached_base_model_list, restore_model_credential
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
@@ -182,6 +182,7 @@ class Provide(APIView):
             data = request.data or {}
             provider = data.get("provider")
             model_type = data.get("model_type")
+            model_id = data.get("model_id")
             api_key = data.get("api_key")
             api_base = data.get("api_base")
             credential = data.get("credential")
@@ -194,6 +195,11 @@ class Provide(APIView):
             if api_base and not credential.get("api_base"):
                 credential["api_base"] = api_base
             _validate_model_type(provider_handler, model_type)
+            credential = restore_model_credential(provider, model_type, model_id, credential, provider_handler)
+            if credential.get("api_key"):
+                api_key = credential["api_key"]
+            if credential.get("api_base"):
+                api_base = credential["api_base"]
             _validate_required_credential(provider_handler, model_type, credential)
 
             if not (api_key or credential):
