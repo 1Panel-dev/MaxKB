@@ -8,6 +8,7 @@
 """
 
 import copy
+import json
 import re
 
 import uuid_utils.compat as uuid
@@ -44,6 +45,14 @@ def _get_default_option(option_list, _type, value_field):
 
 
 class FormNodeSerializer(serializers.Serializer):
+    form_field_type = serializers.ChoiceField(
+        required=False,
+        choices=["custom", "referencing"],
+        label=_("Form configuration type"),
+        allow_null=True,
+        default="custom",
+    )
+    form_field_reference = serializers.ListField(required=False, label=_("Form configuration variable"), default=list)
     form_field_list = serializers.ListField(required=True, label=_("Form Configuration"))
     form_content_format = serializers.CharField(required=True, label=_("Form output content"))
     form_data = serializers.DictField(required=False, allow_null=True, label=_("Form Data"))
@@ -63,7 +72,10 @@ class FormNode(INode):
         position = workflow_params.get("position") or {}
         is_form_submit = position.get("id") == self.node.id
 
-        form_field_list = node_params.get("form_field_list", [])
+        if node_params.get("form_field_type") == "referencing":
+            form_field_list = self._get_reference_field_list(node_params.get("form_field_reference") or [])
+        else:
+            form_field_list = node_params.get("form_field_list", [])
         form_content_format = node_params.get("form_content_format", "")
 
         if is_form_submit:
@@ -113,6 +125,20 @@ class FormNode(INode):
 
         # 已提交，继续执行后续节点
         self.complete(Status.SUCCESS)
+
+    def _get_reference_field_list(self, reference):
+        """引用变量作为表单配置：支持字段列表或其 JSON 字符串，非字典项忽略。"""
+        if not reference or len(reference) < 2:
+            return []
+        value = self.workflow_manage.get_reference_field(reference[0], reference[1:])
+        if isinstance(value, str):
+            try:
+                value = json.loads(value)
+            except ValueError:
+                return []
+        if not isinstance(value, list):
+            return []
+        return copy.deepcopy([field for field in value if isinstance(field, dict)])
 
     def _generate_prompt(self, prompt):
         try:

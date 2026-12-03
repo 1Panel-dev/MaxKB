@@ -2766,6 +2766,14 @@ msgstr "with filter type"
 msgid "with filter reference"
 msgstr "with filter reference"
 
+#: apps/application/workflow/nodes/form_node/form_node.py
+msgid "Form configuration type"
+msgstr "Form configuration type"
+
+#: apps/application/workflow/nodes/form_node/form_node.py
+msgid "Form configuration variable"
+msgstr "Form configuration variable"
+
 #: apps/application/workflow/nodes/form_node/form_node.py:47
 msgid "Form Configuration"
 msgstr "Form Configuration"

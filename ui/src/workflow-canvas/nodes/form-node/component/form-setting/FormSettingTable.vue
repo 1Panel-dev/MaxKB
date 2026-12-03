@@ -56,18 +56,13 @@ function saveField(data: FormField, index?: number) {
   formFields.value = fields
   formFieldDialogRef.value?.close()
 }
+
+// 标题与添加入口由节点统一渲染，便于和类型切换放在同一行。
+defineExpose({ add: () => openFieldDialog() })
 </script>
 
 <template>
   <div class="w-full">
-    <div class="flex-between mb-2">
-      <span>{{ t('workflow.form.configuration') }}</span>
-      <!-- 添加表单参数 -->
-      <el-button text type="primary" @click="openFieldDialog()">
-        <MkIcon name="icon_add_outlined" />
-      </el-button>
-    </div>
-
     <MkTable class="border" v-if="formFields.length" v-model:data="formFields" sortable size="small" row-key="field" :max-height="undefined">
       <el-table-column prop="field" :label="t('dynamicForm.fields.parameter.label')">
         <template #default="{ row }">
