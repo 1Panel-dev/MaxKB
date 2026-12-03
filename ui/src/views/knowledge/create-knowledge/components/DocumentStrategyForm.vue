@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { DocumentStrategy, ModelItem, ModelProviderItem, ToolItem } from '@/api/types'
 import type { FormInstance } from 'element-plus'
+import type { Ref } from 'vue'
 import ProviderApi from '@/api/admin/model-provider'
 import SystemResourceModelApi from '@/api/admin/system/resource-management/model'
 import SystemResourceToolApi from '@/api/admin/system/resource-management/tool/tool'
@@ -69,6 +70,11 @@ function getStrategy(): DocumentStrategy {
 }
 
 /* 视觉模型与工具选项 */
+const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
+const workspaceFilter = computed(() => {
+  if (!isSystemResource()) return {}
+  if (resourceWorkspaceId.value) return { workspace_id: resourceWorkspaceId.value }
+})
 const requestModelApi = computed(() => {
   if (isSystemResource()) return SystemResourceModelApi
   if (isSystemSharedResource()) return SystemSharedModelApi
@@ -86,9 +92,12 @@ const providerOptions = ref<ModelProviderItem[]>([])
 const toolOptions = ref<ToolItem[]>([])
 const selectedVisualTool = computed(() => toolOptions.value.find((tool) => tool.id === strategy.visual.tool_id))
 function loadModelOptions() {
-  if (!strategy.visual.enabled || strategy.visual.strategy !== 'model' || modelOptionsLoading.value) return
+  if (!workspaceFilter.value || !strategy.visual.enabled || strategy.visual.strategy !== 'model' || modelOptionsLoading.value) return
   modelOptionsLoading.value = true
-  return Promise.all([requestModelApi.value.getModelListWithShared({ model_type: 'IMAGE' }), ProviderApi.getProviderList({ model_type: 'IMAGE' })])
+  return Promise.all([
+    requestModelApi.value.getModelListWithShared({ model_type: 'IMAGE', ...workspaceFilter.value }),
+    ProviderApi.getProviderList({ model_type: 'IMAGE' }),
+  ])
     .then(([models, providers]) => {
       modelOptions.value = models
       providerOptions.value = providers
@@ -102,10 +111,10 @@ function loadModelOptions() {
 }
 
 function loadToolOptions() {
-  if (!strategy.visual.enabled || strategy.visual.strategy !== 'tool' || toolOptionsLoading.value) return
+  if (!workspaceFilter.value || !strategy.visual.enabled || strategy.visual.strategy !== 'tool' || toolOptionsLoading.value) return
   toolOptionsLoading.value = true
   return requestToolApi.value
-    .getToolListWithShared()
+    .getToolListWithShared(workspaceFilter.value)
     .then((tools) => {
       toolOptions.value = tools
     })
@@ -121,6 +130,7 @@ function handleVisualChange() {
   if (!strategy.visual.enabled) return
   return strategy.visual.strategy === 'model' ? loadModelOptions() : loadToolOptions()
 }
+watch(workspaceFilter, handleVisualChange)
 defineExpose({ validate, getStrategy, setStrategy })
 </script>
 

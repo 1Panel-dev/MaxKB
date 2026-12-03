@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { KnowledgeDetail } from '@/api/types'
 import ResourceDetailLayout from '@/layout/ResourceDetailLayout.vue'
@@ -22,6 +22,10 @@ const { knowledgeId, resourceApi, listRouteName } = provideKnowledgeDetailContex
   knowledge: computed(() => knowledge.value),
   replaceKnowledgeDetail,
 })
+provide(
+  'resourceWorkspaceId',
+  computed(() => knowledge.value?.workspace_id),
+)
 
 const detailSection = computed(() => {
   if (!isSystemResource() && !isWorkspaceResource()) return undefined
@@ -31,15 +35,16 @@ const detailSection = computed(() => {
 })
 
 function loadKnowledgeDetail() {
+  const id = knowledgeId.value
   knowledge.value = undefined
   loading.value = true
   return resourceApi.knowledge
-    .getKnowledgeDetail(knowledgeId.value, detailSection.value)
+    .getKnowledgeDetail(id, detailSection.value)
     .then((detail) => {
-      knowledge.value = detail
+      if (knowledgeId.value === id) knowledge.value = detail
     })
     .finally(() => {
-      loading.value = false
+      if (knowledgeId.value === id) loading.value = false
     })
 }
 
@@ -66,7 +71,7 @@ watch(
 </script>
 
 <template>
-  <ResourceDetailLayout :loading="loading" @back="handleBack">
+  <ResourceDetailLayout :key="knowledgeId" :loading="loading" @back="handleBack">
     <template #resource-header>
       <KnowledgeIcon :type="knowledge?.type" />
       <h6 class="min-w-0 truncate" :title="knowledge?.name">{{ knowledge?.name }}</h6>
