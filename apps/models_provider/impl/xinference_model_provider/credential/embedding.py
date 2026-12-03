@@ -42,7 +42,7 @@ class XinferenceEmbeddingModelCredential(BaseForm, BaseModelCredential):
         return True
 
     def encryption_dict(self, model_info: Dict[str, object]):
-        return model_info
+        return {**model_info, "api_key": self.encryption(model_info.get("api_key", ""))}
 
     def build_model(self, model_info: Dict[str, object]):
         for key in ["model"]:
