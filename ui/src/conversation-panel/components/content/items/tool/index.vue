@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { ChatContent, Dict } from '@/api/types'
 import type { Component } from 'vue'
+import { useMessageStreaming } from '../../../message-list'
 import CreateFile from './CreateFile.vue'
 import DownloadSkills from './DownloadSkills.vue'
 import Glob from './Glob.vue'
@@ -19,7 +20,9 @@ defineOptions({ name: 'ConversationToolContent' })
 const props = defineProps<{ content: ChatContent }>()
 
 // 工具执行状态与展开状态。
-const loading = computed(() => props.content.status === 'RUNNING')
+const streaming = useMessageStreaming()
+// 所属回答结束后不再显示运行中，避免状态未回写时一直转圈
+const loading = computed(() => streaming.value && props.content.status === 'RUNNING')
 const isExpanded = ref(false)
 
 // 工具执行完成自动收起

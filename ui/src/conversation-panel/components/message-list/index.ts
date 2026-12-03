@@ -45,6 +45,8 @@ export function createMessageListStore(deps: MessageListDeps) {
   const messageRecordIds = computed(() => getMessageRecordIds(messages.value))
   const loading = ref(false)
   const streamLoading = ref(false)
+  /** 正在流式输出的回答，与 streamLoading 同步复位；内容项据此只在所属回答输出期间显示运行中。 */
+  const streamingMessage = shallowRef<ChatMessage | null>(null)
 
   // ── 分页 ─────────────────────────────────────────────
   const pageSize = 30
@@ -144,6 +146,7 @@ export function createMessageListStore(deps: MessageListDeps) {
       currentStream.cancel()
       currentStream = null
       streamLoading.value = false
+      streamingMessage.value = null
       return true
     }
     return false
@@ -164,9 +167,15 @@ export function createMessageListStore(deps: MessageListDeps) {
     })
 
   // onNext 逐段回调,onComplete(e?) 结束回调:e 为空表示正常结束,有值表示失败
-  const runStream = (request: () => Promise<Response>, onNext: (chunk: StreamChunk) => void, onComplete: (e?: unknown) => void) => {
+  const runStream = (
+    target: ChatMessage | null,
+    request: () => Promise<Response>,
+    onNext: (chunk: StreamChunk) => void,
+    onComplete: (e?: unknown) => void,
+  ) => {
     closeStream()
     streamLoading.value = true
+    streamingMessage.value = target
     request()
       .then((response) => {
         currentStream = new ConversationStream(
@@ -178,6 +187,7 @@ export function createMessageListStore(deps: MessageListDeps) {
           (e) => {
             currentStream = null
             streamLoading.value = false
+            streamingMessage.value = null
             onComplete(e)
           },
         )
@@ -185,6 +195,7 @@ export function createMessageListStore(deps: MessageListDeps) {
       })
       .catch((e) => {
         streamLoading.value = false
+        streamingMessage.value = null
         onComplete(e ?? new Error('stream request failed'))
       })
   }
@@ -261,6 +272,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     let replacementStarted = false
     const speech = startSpeech(target)
     runStream(
+      target,
       () => chatMessage(cid, payload),
       (chunk) => {
         if (chunk?.chat_record_id && !target.recordId) target.recordId = chunk.chat_record_id
@@ -319,6 +331,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     if (!lastMsg || (lastMsg.content && lastMsg.content.length > 0)) return
     const recordId = lastMsg.id.replace('_USER', '').replace('_ASSISTANT', '')
     runStream(
+      lastMsg,
       () => resumeMessage(cid, recordId),
       (chunk) => {
         const m = messages.value[messages.value.length - 1]
@@ -352,6 +365,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     messageRecordIds,
     loading,
     streamLoading,
+    streamingMessage: computed(() => streamingMessage.value),
     hasMore,
     load,
     loadMore,
@@ -381,6 +395,14 @@ export const MESSAGE_RECORD_ID_KEY: InjectionKey<Readonly<Ref<string | undefined
 /** 未提供时（日志等不经消息列表渲染的视图）为 undefined。 */
 export function useMessageRecordId(): Readonly<Ref<string | undefined>> {
   return inject(MESSAGE_RECORD_ID_KEY, ref(undefined))
+}
+
+/** 消息所属回答是否正在流式输出，由消息列表逐行提供；内容项的运行中状态仅在输出期间显示，避免结束后残留。 */
+export const MESSAGE_STREAMING_KEY: InjectionKey<Readonly<Ref<boolean>>> = Symbol('message-streaming')
+
+/** 未提供时（日志、分析、分享等只读视图）为 false，不显示运行中；实时执行的外部宿主按自身执行状态提供。 */
+export function useMessageStreaming(): Readonly<Ref<boolean>> {
+  return inject(MESSAGE_STREAMING_KEY, ref(false))
 }
 
 // 通用发送能力，由消息列表或外部宿主（如工具调试结果抽屉）提供；内容项按自身场景组装参数。

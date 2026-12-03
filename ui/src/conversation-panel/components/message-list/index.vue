@@ -13,7 +13,8 @@ import ShareFooter from './share/ShareFooter.vue'
 import ShareMessageRow from './share/ShareMessageRow.vue'
 defineProps<{ appName?: string }>()
 
-const { appInfo, messages, messageRecordIds, loading, streamLoading, hasMore, loadMore, onStreamProgress, sendMessage } = useMessageListStore()
+const { appInfo, messages, messageRecordIds, loading, streamLoading, streamingMessage, hasMore, loadMore, onStreamProgress, sendMessage } =
+  useMessageListStore()
 const { isShared } = useConversationListStore()
 // 消息内容项（如表单）经此发起续跑；分享时收回发送能力，内容项只读
 provide(
@@ -37,7 +38,7 @@ const showUserAvatar = computed(() => appInfo.value?.show_user_avatar)
 function hasRunningContent(contents: ChatContent[] = []): boolean {
   return contents.some((content) => content.status === 'RUNNING' || hasRunningContent(content.children))
 }
-const showStreamLoading = computed(() => streamLoading.value && !hasRunningContent(messages.value.at(-1)?.content))
+const showStreamLoading = computed(() => streamLoading.value && !hasRunningContent(streamingMessage.value?.content))
 </script>
 
 <template>
@@ -57,7 +58,7 @@ const showStreamLoading = computed(() => streamLoading.value && !hasRunningConte
       </div>
     </template>
     <template v-for="(msg, i) in messages" :key="msg.id || i">
-      <ShareMessageRow :active="isShared" :record-id="messageRecordIds[i]">
+      <ShareMessageRow :active="isShared" :record-id="messageRecordIds[i]" :streaming="msg === streamingMessage">
         <!-- 用户提问靠右：头像独占一行在上，提问容器在下方靠右收缩 -->
         <div v-if="msg.role === 'USER'">
           <div v-if="showUserAvatar" class="text-right mb-2">

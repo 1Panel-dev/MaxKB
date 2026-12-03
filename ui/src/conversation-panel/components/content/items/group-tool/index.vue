@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { ChatContent, Dict } from '@/api/types'
 import type { Component } from 'vue'
 import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
+import { useMessageStreaming } from '../../../message-list'
 import CreateFile from '../tool/CreateFile.vue'
 import DownloadSkills from '../tool/DownloadSkills.vue'
 import Glob from '../tool/Glob.vue'
@@ -60,9 +61,11 @@ function toggleTool(toolItem: ChatContent, index: number) {
 }
 
 // 汇总执行状态；分组默认收起，手动切换后以手动为准。
+const streaming = useMessageStreaming()
 const groupStatus = computed(() => {
   const childStatuses = toolItems.value.map((toolItem) => toolItem.status)
-  if (childStatuses.includes('RUNNING')) return 'running'
+  // 所属回答结束后不再显示运行中，避免状态未回写时一直转圈
+  if (streaming.value && childStatuses.includes('RUNNING')) return 'running'
   if (childStatuses.some((childStatus) => childStatus === 'FAIL' || childStatus === 'FAILURE')) return 'error'
   return childStatuses.length ? 'success' : ''
 })
@@ -103,7 +106,7 @@ const isExpanded = ref(false)
             <component
               :is="resolveToolRenderer(toolItem.name)"
               :content="toolItem"
-              :loading="toolItem.status === 'RUNNING'"
+              :loading="streaming && toolItem.status === 'RUNNING'"
               :expanded="isToolExpanded(toolItem, index)"
               @update:expanded="manualToolExpanded[toolKey(toolItem, index)] = $event"
               @toggle="toggleTool(toolItem, index)"
