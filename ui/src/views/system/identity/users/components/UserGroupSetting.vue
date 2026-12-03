@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ListItem } from '@/api/types'
 import type { CascaderNode, CascaderOption, CascaderProps } from 'element-plus'
@@ -10,6 +10,7 @@ defineOptions({ name: 'UserGroupSetting' })
 
 const { t } = useI18n({ useScope: 'global' })
 const { auth } = useStore()
+const usesDefaultWorkspace = computed(() => auth.isCE || auth.isPE)
 
 const props = defineProps<{ workspaceIds: string[]; workspaceOptions: ListItem[] }>()
 
@@ -43,7 +44,7 @@ function loadWorkspaceUserGroups(node: CascaderNode, resolve: (options: Cascader
   getWorkspaceUserGroups(String(node.value)).then(resolve).catch(reject)
 }
 
-// 社区版直接加载默认空间用户组；商业版编辑态预加载以完成名称回显。
+// 社区版和专业版直接加载默认工作空间用户组；级联选择在编辑时预加载以回显名称。
 function refreshUserGroupOptions() {
   if (!props.workspaceIds.length) {
     userGroupIds.value = []
@@ -51,10 +52,11 @@ function refreshUserGroupOptions() {
     return
   }
 
-  const preloadRequest = auth.isCE || userGroupIds.value?.length ? Promise.all(props.workspaceIds.map(getWorkspaceUserGroups)) : Promise.resolve([])
+  const preloadRequest =
+    usesDefaultWorkspace.value || userGroupIds.value?.length ? Promise.all(props.workspaceIds.map(getWorkspaceUserGroups)) : Promise.resolve([])
 
   preloadRequest.then((workspaceUserGroups) => {
-    userGroupOptions.value = auth.isCE
+    userGroupOptions.value = usesDefaultWorkspace.value
       ? workspaceUserGroups.flat()
       : props.workspaceOptions
           .filter(({ id }) => props.workspaceIds.includes(id))
@@ -65,16 +67,24 @@ function refreshUserGroupOptions() {
   })
 }
 
-watch([() => props.workspaceIds, () => props.workspaceOptions, () => auth.isCE], refreshUserGroupOptions, { deep: true, immediate: true })
+watch([() => props.workspaceIds, () => props.workspaceOptions, usesDefaultWorkspace], refreshUserGroupOptions, { deep: true, immediate: true })
 </script>
 
 <template>
   <el-form-item>
-    <!-- 社区版直接多选用户组 -->
-    <el-select v-if="auth.isCE" v-model="userGroupIds" class="w-full" multiple clearable filterable :placeholder="t('userGroup.placeholder')">
+    <!-- 社区版和专业版直接多选用户组 -->
+    <el-select
+      v-if="usesDefaultWorkspace"
+      v-model="userGroupIds"
+      class="w-full"
+      multiple
+      clearable
+      filterable
+      :placeholder="t('userGroup.placeholder')"
+    >
       <el-option v-for="userGroup in userGroupOptions" :key="userGroup.id" :label="userGroup.name" :value="userGroup.id" />
     </el-select>
-    <!-- 非社区版按工作空间选择用户组 -->
+    <!-- 按工作空间级联选择用户组 -->
     <el-cascader
       v-else
       v-model="userGroupIds"
