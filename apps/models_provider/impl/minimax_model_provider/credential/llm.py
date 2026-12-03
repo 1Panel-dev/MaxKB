@@ -31,6 +31,16 @@ class MiniMaxLLMModelParams(BaseForm):
         precision=0)
 
 
+class MiniMaxM4ModelParams(BaseForm):
+    max_tokens = deepcopy(MiniMaxLLMModelParams.max_tokens)
+    max_tokens.attrs['max'] = 262144
+    reasoning_effort = forms.SingleSelect(
+        _('Reasoning effort'), text_field='value', value_field='value',
+        option_list=[{'value': level} for level in ('low', 'medium', 'high', 'xhigh', 'max')],
+        required=True, default_value='max',
+    )
+
+
 class MiniMaxLLMModelCredential(BaseForm, BaseModelCredential):
 
     def is_valid(self, model_type: str, model_name, model_credential: Dict[str, object], model_params, provider,
@@ -70,6 +80,8 @@ class MiniMaxLLMModelCredential(BaseForm, BaseModelCredential):
     api_key = forms.PasswordInputField('API Key', required=True)
 
     def get_model_params_setting_form(self, model_name):
+        if model_name == 'MiniMax-M4':
+            return MiniMaxM4ModelParams()
         form = MiniMaxLLMModelParams()
         if model_name == 'MiniMax-M3.1-Flash':
             form.max_tokens = deepcopy(form.max_tokens)
