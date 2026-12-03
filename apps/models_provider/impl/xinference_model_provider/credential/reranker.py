@@ -54,7 +54,7 @@ class XInferenceRerankerModelCredential(BaseForm, BaseModelCredential):
         return True
 
     def encryption_dict(self, model_info: Dict[str, object]):
-        return model_info
+        return {**model_info, 'api_key': self.encryption(model_info.get('api_key', ''))}
 
     server_url = forms.TextInputField('API URL', required=True)
 
