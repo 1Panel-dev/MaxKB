@@ -222,6 +222,8 @@ Action、Drawer 或 Dialog。复用方直接使用 `typeof XxxApi` 约束完整 
 
 `model-provider.ts` 的 `getProviderList(query?)` 统一查询 `GET /provider`；不传参数获取全部供应商，
 传入 `{ model_type }` 筛选支持指定模型类型的供应商，不单独封装按类型查询方法。
+`getBaseModelList` 携带凭证时通过 POST 请求 `/provider/model_list`；编辑场景传 `modelId`，
+由后端使用已保存模型的真实凭证替换表单中未改动的脱敏字段。
 
 `workspace/model.ts` 的 `getModelListWithShared(query)` 请求
 `/workspace/<workspaceId>/model_list`，支持 `name`、`model_type`、`model_name` 筛选。

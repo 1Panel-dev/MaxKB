@@ -122,7 +122,7 @@ async function fetchBaseModelOptions() {
       applyBaseModelOptions(requestProvider, requestModelType, requestCredentialSnapshot, options)
       MsgWarning(t('model.messages.baseModelsFallback'))
     })
-  ProviderApi.getBaseModelList(requestProvider, requestModelType, undefined, modelForm.credential as Record<string, unknown>)
+  ProviderApi.getBaseModelList(requestProvider, requestModelType, undefined, modelForm.credential as Record<string, unknown>, currentModelId.value)
     .then((options) => {
       if (options?.length) {
         if (applyBaseModelOptions(requestProvider, requestModelType, requestCredentialSnapshot, options)) {

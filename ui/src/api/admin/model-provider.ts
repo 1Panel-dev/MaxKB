@@ -24,13 +24,14 @@ const getModelTypeList = (provider: string) => {
 }
 
 /** 获取供应商指定类型下的基础模型，可携带 search 远程筛选；提供凭证时后端实时查询官方模型列表。 */
-const getBaseModelList = (provider: string, modelType: string, search?: string, credential?: Record<string, unknown>) => {
+const getBaseModelList = (provider: string, modelType: string, search?: string, credential?: Record<string, unknown>, modelId?: string) => {
   // 携带凭证时走 POST body，避免 api_key 泄露到 URL/访问日志。
   if (credential && Object.keys(credential).length > 0) {
     return post<Record<string, unknown>, BaseModelOption[]>(`${prefix}/model_list`, {
       model_type: modelType,
       provider,
       search,
+      model_id: modelId,
       ...credential,
       credential,
     })
@@ -39,12 +40,7 @@ const getBaseModelList = (provider: string, modelType: string, search?: string, 
 }
 
 /** 按「url + key」读取后端缓存的基础模型列表，未命中返回空数组；编辑时传 modelId，由后端用真实凭证取缓存。 */
-const getBaseModelListCache = (
-  provider: string,
-  modelType: string,
-  credential: Record<string, unknown>,
-  modelId?: string,
-) => {
+const getBaseModelListCache = (provider: string, modelType: string, credential: Record<string, unknown>, modelId?: string) => {
   return post<Record<string, unknown>, BaseModelOption[]>(`${prefix}/model_list_cache`, {
     model_type: modelType,
     model_id: modelId,
