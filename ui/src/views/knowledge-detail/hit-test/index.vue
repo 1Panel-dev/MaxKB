@@ -59,14 +59,6 @@ function canReadParagraph(paragraph: KnowledgeHitTestResult) {
   )
 }
 
-function canEditParagraph(paragraph: KnowledgeHitTestResult) {
-  const isImage = paragraph.document_resource_type === DOCUMENT_RESOURCE_TYPE.IMAGE
-  if (isSystemResource()) return isImage ? perm.knowledge.system.image.edit() : perm.knowledge.system.docEdit()
-  return (
-    !isWorkspaceResource() || (isImage ? perm.knowledge.workspace.image.edit(knowledgeId.value) : perm.knowledge.workspace.docEdit(knowledgeId.value))
-  )
-}
-
 async function handleOpenParagraph(paragraph: KnowledgeHitTestResult) {
   if (!canReadParagraph(paragraph)) return
   if (loading.value || selectedParagraph.value) return
@@ -255,7 +247,6 @@ function testKnowledge(query: Required<Pick<KnowledgeHitTestPayload, 'query_text
   <ParagraphDialog
     v-if="selectedParagraph"
     ref="paragraphDialogRef"
-    :readonly="!canEditParagraph(selectedParagraph)"
     :title="t('knowledge.paragraph.detailTitle')"
     :knowledge-id="selectedParagraph.knowledge_id"
     :document-id="selectedParagraph.document_id"

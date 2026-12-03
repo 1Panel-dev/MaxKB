@@ -169,7 +169,7 @@ Workspace／System 资源管理范围保存、发布，发布前先保存当前�
 
 Workspace 和 System 资源管理的图片操作分别使用 `$perm.knowledge.workspace.image`、`$perm.knowledge.system.image`，与文档权限分别授权；
 上传、编辑、生成问题、向量化、迁移、标签、下载、替换、分词和删除入口分别校验对应权限。
-图片详情通过 `ParagraphDialog.readonly` 控制正文和关联问题的编辑入口；召回结果详情同样按资源类型检查。
+召回结果按资源类型检查查看权限。分段详情的正文编辑入口校验文档编辑权限，关联问题按各自操作权限显示。
 基础设置、文档策略、定时同步及外部服务按各自查看／编辑权限显示菜单、保存按钮或开关。
 Workspace 和 System 资源管理详情根据页面发送 `section=setting/document_strategy` 获取被授权的设置；共享范围保持原接口行为。
 MCP 配置入口使用独立权限。导出 Skills 权限已定义，知识库未提供对应功能入口。

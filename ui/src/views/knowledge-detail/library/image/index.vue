@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
         >
           <template #prefix>
             <!-- 图片 -->
-            <el-image class="size-7.5" :src="getFileUrl(row.meta?.source_file_id as string | undefined)" :alt="row.name" fit="cover" />
+            <el-image class="size-7.5" :src="getFileUrl(row.meta?.source_file_id as string | undefined)" :alt="row.name" fit="cover" loading="lazy" />
           </template>
         </MkEditName>
       </template>
@@ -670,7 +670,6 @@ onBeforeUnmount(() => {
     v-if="selectedParagraph"
     ref="paragraphDialogRef"
     :title="t('knowledge.image.detailTitle')"
-    :readonly="!canImage('edit')"
     :knowledge-id="knowledgeId"
     :document-id="selectedParagraph.document_id"
     :source-file-id="selectedParagraph.source_file_id"
