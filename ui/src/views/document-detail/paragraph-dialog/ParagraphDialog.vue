@@ -66,7 +66,6 @@ const loading = ref(false)
 const detailFailed = ref(false)
 const relatedQuestions = ref<ParagraphQuestionDraft[]>([])
 const isImageDocument = computed(() => props.resourceType === DOCUMENT_RESOURCE_TYPE.IMAGE)
-const showQuestions = computed(() => hasProblemReadPermission())
 
 function loadParagraphDetail() {
   if (loading.value) return
@@ -174,8 +173,8 @@ defineExpose({ open, close })
         </div>
         <!-- 关联问题 -->
         <ParagraphQuestions
+          v-if="hasProblemReadPermission()"
           v-model="relatedQuestions"
-          :show="showQuestions"
           :knowledge-id="targetKnowledgeId"
           :document-id="targetDocumentId"
           :paragraph-id="targetParagraphId"

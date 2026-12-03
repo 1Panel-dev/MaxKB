@@ -83,7 +83,7 @@ defineExpose({ open, close })
     <div v-loading="loading" class="flex w-full gap-4">
       <ParagraphForm ref="paragraphFormRef" v-model="paragraphForm" :knowledge-id="knowledgeId" />
       <!-- 关联问题仅保存到导入草稿，未创建文档不传入分段 ID -->
-      <ParagraphQuestions v-model="relatedQuestions" :show="knowledgeQuestionPermission()" :knowledge-id="knowledgeId" document-id="" />
+      <ParagraphQuestions v-if="knowledgeQuestionPermission()" v-model="relatedQuestions" :knowledge-id="knowledgeId" document-id="" />
     </div>
     <template #footer>
       <!-- 取消分段编辑 -->
