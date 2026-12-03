@@ -2758,6 +2758,14 @@ msgstr "带过滤条件类型"
 msgid "with filter reference"
 msgstr "带过滤条件引用"
 
+#: apps/application/workflow/nodes/form_node/form_node.py
+msgid "Form configuration type"
+msgstr "表单配置类型"
+
+#: apps/application/workflow/nodes/form_node/form_node.py
+msgid "Form configuration variable"
+msgstr "表单配置变量"
+
 #: apps/application/workflow/nodes/form_node/form_node.py:47
 msgid "Form Configuration"
 msgstr "表单配置"

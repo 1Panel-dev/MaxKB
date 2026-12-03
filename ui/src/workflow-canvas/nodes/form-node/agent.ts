@@ -273,6 +273,8 @@ function useAgent(context: NodeAgentContext) {
             node_data: {
               ...readNodeData<Record<string, unknown>>(node),
               is_result: true,
+              // AI 生成只产出自定义字段，写入时同步切回自定义模式。
+              form_field_type: 'custom',
               form_field_list: fields.map((field) => toFormField(field, node.id)),
               form_content_format: format,
             },
