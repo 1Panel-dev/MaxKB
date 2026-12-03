@@ -109,6 +109,7 @@ onMounted(loadRanking)
     class="mk-drawer-with-tabs"
     contentClass="pt-0"
     size="1000"
+    :close-on-click-modal="true"
     @closed="emit('closed')"
   >
     <el-tabs v-model="activeKind" @tab-change="handleTabChange">

@@ -91,7 +91,7 @@ function handleExport() {
 onMounted(() => loadRanking())
 </script>
 <template>
-  <MkDrawer v-model="visible" :title="t('overview.ranking.detailTitle')" class="mk-drawer-with-tabs" contentClass="pt-0" size="1000">
+  <MkDrawer v-model="visible" :title="t('overview.ranking.detailTitle')" class="mk-drawer-with-tabs" contentClass="pt-0" size="1000" :close-on-click-modal="true">
     <el-tabs v-model="activeKind" @tab-change="handleTabChange">
       <el-tab-pane name="tokens" :label="t('overview.ranking.agentTokens')" />
       <el-tab-pane name="questions" :label="t('overview.ranking.agentConversations')" />

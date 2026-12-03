@@ -143,7 +143,7 @@ defineExpose({ open, close })
 </script>
 
 <template>
-  <MkDrawer v-model="visible" :title="t('resource.relations.title')" size="60%" @closed="handleClosed">
+  <MkDrawer v-model="visible" :title="t('resource.relations.title')" size="60%" :close-on-click-modal="true" @closed="handleClosed">
     <template v-if="targetResource">
       <div class="flex-align-center mb-4">
         <span class="mr-4 mk-N600!">{{ resourceLabels[resourceType] }}</span>

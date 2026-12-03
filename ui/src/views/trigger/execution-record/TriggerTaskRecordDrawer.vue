@@ -117,7 +117,7 @@ defineExpose({ open })
 </script>
 
 <template>
-  <MkDrawer v-model="visible" :title="t('execution.records.title')" size="840" @close="closeDetails">
+  <MkDrawer v-model="visible" :title="t('execution.records.title')" size="840" :close-on-click-modal="true" @close="closeDetails">
     <div class="mb-4">
       <MkComplexSearch v-if="visible" :fields="searchFields" class="w-76!" @change="searchRecords" />
     </div>
