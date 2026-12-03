@@ -59,7 +59,9 @@ const folderPermissions = computed(() => {
 })
 const isFolder = computed(() => Boolean(folderPermissions.value && (props.isFolder || props.isRootFolder || props.type.endsWith('_FOLDER'))))
 const authorizationType = computed(() => (isFolder.value ? (folderPermissions.value?.target ?? props.type) : props.type))
-const permissionOptions = computed(() => RESOURCE_PERMISSION_OPTIONS.filter(({ value }) => !auth.isCE || value !== RESOURCE_PERMISSION.ROLE))
+const permissionOptions = computed(() =>
+  RESOURCE_PERMISSION_OPTIONS.filter(({ value }) => auth.isEE || auth.isPE || value !== RESOURCE_PERMISSION.ROLE),
+)
 const editablePermissionOptions = computed(() =>
   permissionOptions.value.filter(({ value }) => !props.isRootFolder || value !== RESOURCE_PERMISSION.NOT_AUTH),
 )

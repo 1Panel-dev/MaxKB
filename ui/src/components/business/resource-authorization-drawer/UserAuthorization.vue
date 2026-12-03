@@ -28,7 +28,7 @@ const canSelectNotAuth = computed(() => props.permissionOptions.some(({ value })
 /* 查询与当前页选择 */
 const { auth } = useStore()
 const searchPermissionOptions = computed(() =>
-  RESOURCE_PERMISSION_OPTIONS.filter(({ value }) => !auth.isCE || value !== RESOURCE_PERMISSION.ROLE).map(({ label, value }) => ({
+  RESOURCE_PERMISSION_OPTIONS.filter(({ value }) => auth.isEE || auth.isPE || value !== RESOURCE_PERMISSION.ROLE).map(({ label, value }) => ({
     label,
     value,
   })),
