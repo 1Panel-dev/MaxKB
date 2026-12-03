@@ -10,7 +10,7 @@ const { t } = useI18n({ useScope: 'global' })
 defineOptions({ name: 'ButtonDisplaySetting' })
 
 const { auth } = useStore()
-const displaySettingDialog = computed(() => (auth.isCE ? DisplaySettingDialog : XpackDisplaySettingDialog))
+const displaySettingDialog = computed(() => (auth.isEE || auth.isPE ? XpackDisplaySettingDialog : DisplaySettingDialog))
 const dialogRef = useTemplateRef<InstanceType<typeof DisplaySettingDialog>>('dialogRef')
 
 function handleOpenDisplaySetting() {
