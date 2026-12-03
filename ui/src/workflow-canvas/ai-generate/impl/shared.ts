@@ -42,6 +42,10 @@ export function renderCatalog(bindings: AgentBindings): string {
   const application = isApplicationMode ? nodeAgentFor(WorkflowNodeType.Application) : undefined
   if (application) sections.push(`【智能体】\n${renderNodeFunction(WorkflowNodeType.Application, '智能体节点', application)}`)
   if (loopOnly.length) sections.push(`【仅循环体内可用（lf_id=所在循环节点 id）】\n${loopOnly.map(nodeLine).join('\n\n')}`)
+  sections.push(
+    '【执行条件】每个可执行节点都支持 condition：AND（所有上游节点执行完才执行）/ OR（任一上游节点执行完就执行）。' +
+      '多路上游汇合到同一节点时用 add_node 或 configure_node 传 condition（所有用 AND，任一路命中即继续用 OR）；单上游默认 AND，入口与固定节点无需设置。',
+  )
   return sections.join('\n\n')
 }
 

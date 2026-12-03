@@ -625,6 +625,12 @@ validate 额外检查未写入的输出参数和对未声明参数的引用。�
 父 agent 负责连线与实参有效性，节点 agent 负责配置；写入后调用节点 validate，并核对要求的返回字段，
 通过后交付 config.fields。分支变更保留分支 ID 协议，删除分支同时清理出口连线。
 
+执行条件是所有可执行节点共用的顶层属性 `properties.condition`（`'AND'` 所有 / `'OR'` 任一），
+由 `config/constants.ts` 的 `supportsExecutionCondition` 统一判定可见与可选（入口、固定、数据源节点除外，
+与 `NodeConditionDropdown` 同一份名单）。AI 侧在 `add_node` 与 `configure_node` 接受可选 `condition`
+（共用 `ai-generate/tools/execution-condition.ts` 的 schema 与写回），默认 `AND`，并在 `get_canvas_detail` /
+`get_node_detail` 回显现状；节点目录末尾追加执行条件说明供建图 agent 判断「所有 / 任一」。
+
 画布使用 lf_id 标识，主画布为 main，循环体为循环节点 ID；循环体通过 getLoopLogicFlow 获取。
 属性经 reactive(model) 写回，使节点表单同步；引用字段与 NodeCascader 一致，提示词变量使用
 `{{节点名称.字段}}`，全局／会话／循环变量使用 `{{global.字段}}`、`{{chat.字段}}`、`{{loop.字段}}`。
