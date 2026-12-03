@@ -18,7 +18,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.FIT2CLOUD_AI_GATEWAY_API_KEY }}
           LANGUAGE: English
           OPENAI_API_ENDPOINT: ${{ secrets.FIT2CLOUD_AI_GATEWAY_API_ENDPOINT }}
-          MODEL: f2c-auto
+          MODEL: f2c-deepseek-v4.1-flash
           PROMPT: "Please check the following code for any irregularities, potential issues, or optimization suggestions, and provide your answers in English."
           top_p: 1
           temperature: 1
