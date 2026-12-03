@@ -1102,6 +1102,9 @@ Store 经 `setShared` 开关。所有分享入口调用 `enterShare(recordIds?)`
 由消息列表 Store 的 `messageRecordIds` 维护（提问取紧随其后那条回答的记录 ID），与是否提供分享 Store 无关；
 `ShareMessageRow` 通过 `message-list/index.ts` 的 `MESSAGE_RECORD_ID_KEY` 逐行提供给消息内容，内容项以
 `useMessageRecordId()` 读取，用于分享预先勾选和编辑提问。
+同一行还经 `MESSAGE_STREAMING_KEY` 提供该消息是否为 Store 的 `streamingMessage`（正在流式输出的回答），
+工具、分组和思考内容以 `useMessageStreaming()` 读取，仅在所属回答输出期间显示运行中；未提供时为 `false`，日志、分析、分享等只读视图不显示。
+工具调试结果抽屉与工作流 AI 生成面板按自身执行状态提供该值。
 Chat、Portal 视图创建并 provide `SHARE_LINK_KEY`，组件通过 `useShareLinkStoreOptional()` 获取，未提供时不进入选择态。
 `ShareMessageRow` 通过插槽承载消息，`ShareFooter` 展示全选、数量、取消与创建链接并在卸载时退出分享态；
 两者只绑定 Store 状态与方法，不维护逻辑。`message-list/index.vue` 只组合组件并传入 Store 提供的记录 ID。

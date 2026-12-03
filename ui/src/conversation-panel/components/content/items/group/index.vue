@@ -5,6 +5,7 @@ import type { ChatContent } from '@/api/types'
 import ContentList from '@/conversation-panel/components/content-list/index.vue'
 import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import { useBottomFollow } from '@/conversation-panel/core/bottom-follow'
+import { useMessageStreaming } from '../../../message-list'
 
 /**
  * 通用分组：content.name 为标题，content.status 可选（不传不显示状态），
@@ -14,6 +15,7 @@ import { useBottomFollow } from '@/conversation-panel/core/bottom-follow'
 defineOptions({ name: 'ConversationGroupContent' })
 
 const props = defineProps<{ content: ChatContent }>()
+const streaming = useMessageStreaming()
 const { t } = useI18n({ useScope: 'global' })
 
 const childContents = computed(() => props.content.children ?? [])
@@ -81,7 +83,7 @@ useBottomFollow(useTemplateRef<HTMLElement>('groupScrollRef'))
       />
     </template>
     <template #label>
-      <ConversationLoading v-if="content.status === 'RUNNING'" class="shrink-0" :size="16" />
+      <ConversationLoading v-if="streaming && content.status === 'RUNNING'" class="shrink-0" :size="16" />
       <span class="min-w-0 max-w-[300px] truncate" :title="content.name">{{ content.name }}</span>
       <!-- <span v-if="!isExpanded && currentActivity" class="min-w-0 truncate" :title="currentActivity">{{ currentActivity }}</span> -->
       <el-tag v-if="isFailed" size="small" :type="statusType">{{ statusText }}</el-tag>

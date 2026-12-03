@@ -11,6 +11,7 @@ import type { Ref } from 'vue'
 import SelectModel from '@/components/business/select-model/index.vue'
 import ContentList from '@/conversation-panel/components/content-list/index.vue'
 import QuickQuestion from '@/conversation-panel/components/markdown-renderer/QuickQuestion.vue'
+import { MESSAGE_STREAMING_KEY } from '@/conversation-panel/components/message-list'
 import { Scroll } from '@/conversation-panel/core/scroll'
 import { inputShortcut } from '@/conversation-panel/core/shortcuts'
 import { VIEW_KEY, VIEW_TYPE } from '@/conversation-panel/view'
@@ -53,6 +54,8 @@ const providerOptions = ref<ModelProviderItem[]>([])
 const scrollbarRef = useTemplateRef<ScrollbarInstance>('scrollbarRef')
 const activity = createActivity()
 const busy = computed(() => status.value === 'running')
+// 生成期间显示工具、分组的运行中状态
+provide(MESSAGE_STREAMING_KEY, busy)
 const started = computed(() => status.value !== 'idle')
 function sendSuggestedRequirement(question: string) {
   if (!modelId.value || busy.value) return

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { provide, toRef } from 'vue'
-import { MESSAGE_RECORD_ID_KEY } from '../index'
+import { MESSAGE_RECORD_ID_KEY, MESSAGE_STREAMING_KEY } from '../index'
 import { useShareLinkStoreOptional } from './index'
 
 defineOptions({ name: 'ShareMessageRow' })
@@ -8,10 +8,13 @@ defineOptions({ name: 'ShareMessageRow' })
 const props = defineProps<{
   active: boolean
   recordId?: string
+  streaming?: boolean
 }>()
 const shareLink = useShareLinkStoreOptional()
 // 消息内容据此定位所属轮次：编辑提问时截断该轮及之后的对话，分享入口预先勾选该轮
 provide(MESSAGE_RECORD_ID_KEY, toRef(props, 'recordId'))
+// 内容项据此判断所属回答是否仍在输出
+provide(MESSAGE_STREAMING_KEY, toRef(props, 'streaming'))
 </script>
 
 <template>

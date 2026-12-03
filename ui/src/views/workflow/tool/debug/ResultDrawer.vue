@@ -7,7 +7,7 @@ import type { ToolExecutionRecordDetail } from '@/api/types'
 import type { SendMessageOptions } from '@/conversation-panel/core/types'
 import WorkflowApi from '@/api/admin/workspace/tool/workflow'
 import ContentList from '@/conversation-panel/components/content-list/index.vue'
-import { SEND_MESSAGE_KEY } from '@/conversation-panel/components/message-list/index'
+import { MESSAGE_STREAMING_KEY, SEND_MESSAGE_KEY } from '@/conversation-panel/components/message-list/index'
 import { aggregators } from '@/conversation-panel/core/aggregators'
 import { ConversationStream } from '@/conversation-panel/core/stream'
 import { VIEW_KEY, VIEW_TYPE } from '@/conversation-panel/view'
@@ -116,6 +116,8 @@ function close() {
   stream?.cancel()
 }
 provide(VIEW_KEY, VIEW_TYPE.CHAT)
+// 执行期间显示工具、分组的运行中状态
+provide(MESSAGE_STREAMING_KEY, running)
 onBeforeUnmount(close)
 defineExpose({ open, close })
 </script>

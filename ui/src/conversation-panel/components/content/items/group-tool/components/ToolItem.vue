@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatContent, Dict } from '@/api/types'
 import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
+import { useMessageStreaming } from '../../../../message-list'
 
 const { t } = useI18n({ useScope: 'global' })
 
@@ -12,7 +13,9 @@ const props = defineProps<{ toolItem: ChatContent }>()
 
 // 分组内默认工具独立展开，初始收起。
 const isExpanded = ref(false)
-const loading = computed(() => props.toolItem.status === 'RUNNING')
+const streaming = useMessageStreaming()
+// 所属回答结束后不再显示运行中，避免状态未回写时一直转圈
+const loading = computed(() => streaming.value && props.toolItem.status === 'RUNNING')
 const toolTitle = computed(() => props.toolItem.name || t('tool.title'))
 
 const statusText = computed(() => {
