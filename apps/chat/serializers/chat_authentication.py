@@ -25,6 +25,12 @@ from maxkb.settings import edition
 from portal.models import Portal
 
 
+def _is_license_valid():
+    """判断当前 license 是否有效；专业版、企业版据此展示授权相关能力。"""
+    license_validator = DatabaseModelManage.get_model("license_is_valid") or (lambda: False)
+    return bool(license_validator())
+
+
 class AnonymousAuthenticationSerializer(serializers.Serializer):
     access_token = serializers.CharField(required=False, label=_("access_token"))
 
@@ -93,6 +99,7 @@ class ChatAuthProfileSerializer(serializers.Serializer):
             else {"theme_color": "", "header_font_color": ""},
             "logo": application_access_token.application.icon,
             "edition": edition,
+            "license_is_valid": _is_license_valid(),
             "meta": {
                 "application_name": application_access_token.application.name,
                 "application_id": str(application_access_token.application_id),
@@ -126,6 +133,7 @@ class PortalAuthProfileSerializer(serializers.Serializer):
                     "meta": {"portal_name": ""},
                     "logo": "./favicon.ico",
                     "edition": edition,
+                    "license_is_valid": _is_license_valid(),
                     "language": "zh-CN",
                 },
                 **result,
@@ -143,6 +151,7 @@ class PortalAuthProfileSerializer(serializers.Serializer):
                 "meta": {"portal_name": portal.name},
                 "logo": portal.logo or "./favicon.ico",
                 "edition": edition,
+                "license_is_valid": _is_license_valid(),
                 "language": "zh-CN",
             },
             **result,

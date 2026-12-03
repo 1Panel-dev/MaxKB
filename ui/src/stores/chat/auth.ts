@@ -76,8 +76,10 @@ export const useChatAuthStore = defineStore('chat-auth', {
       if (isPortalScope(state.scope)) return undefined
       return (state.authProfile?.meta as ApplicationAuthProfileMeta | undefined)?.application_id
     },
-    /** 社区版 */
-    isCE: (state) => state.authProfile?.edition === 'CE',
+    /** 专业版 */
+    isPE: (state) => state.authProfile?.edition === 'PE' && Boolean(state.authProfile.license_is_valid),
+    /** 企业版 */
+    isEE: (state) => state.authProfile?.edition === 'EE' && Boolean(state.authProfile.license_is_valid),
   },
 
   actions: {
