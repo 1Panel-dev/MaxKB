@@ -10,7 +10,7 @@ defineOptions({ name: 'UserGroupSetting' })
 
 const { t } = useI18n({ useScope: 'global' })
 const { auth } = useStore()
-const usesDefaultWorkspace = computed(() => auth.isCE || auth.isPE)
+const usesDefaultWorkspace = computed(() => !auth.isEE)
 
 const props = defineProps<{ workspaceIds: string[]; workspaceOptions: ListItem[] }>()
 

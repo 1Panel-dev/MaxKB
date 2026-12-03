@@ -15,7 +15,7 @@ export const RESOURCE_AUTHORIZATION_LABELS: Record<ResourceAuthorizationType, st
 
 export function getPermissionOptions(): (typeof RESOURCE_PERMISSION_OPTIONS)[number][] {
   const permissionOptions = RESOURCE_PERMISSION_OPTIONS
-  if (auth.isCE) {
+  if (auth.isCE || auth.isExpire) {
     return permissionOptions.filter((item) => item.value !== RESOURCE_PERMISSION.ROLE)
   }
 

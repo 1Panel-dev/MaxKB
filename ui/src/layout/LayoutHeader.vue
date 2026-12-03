@@ -97,7 +97,7 @@ function toUrl(url?: string) {
       </span>
 
       <!-- 社区版访问升级价格页 -->
-      <el-button v-if="!preview && auth.isCE" class="bg-primary-gradient" round @click="toUrl('https://maxkb.cn/price')">
+      <el-button v-if="!preview && (auth.isCE || auth.isExpire)" class="bg-primary-gradient" round @click="toUrl('https://maxkb.cn/price')">
         <MkIcon name="icon_launch_outlined" />
         <span>{{ t('layout.upgrade') }}</span>
       </el-button>
