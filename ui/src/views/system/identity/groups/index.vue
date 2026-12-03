@@ -13,12 +13,15 @@ import { ADMIN_STORAGE_KEY } from '@/constants/storage-key'
 import { useStore } from '@/stores'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
 import { getRoleName } from '@/utils/role-name'
+import { getInitialWorkspaceId } from '@/utils/workspace-selection'
 import perm from '@/permission/index.ts'
 const { auth, user } = useStore()
 const { t } = useI18n({ useScope: 'global' })
 
 /* 选择工作空间列表 */
-const selectedWorkspaceId = ref(localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID) || user.userInfo?.workspace_list?.[0]?.id || 'default')
+const selectedWorkspaceId = ref(
+  getInitialWorkspaceId(localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID), user.userInfo?.workspace_list),
+)
 const workspaceOptions = ref<WorkspaceItem[]>([])
 const loadingView = ref(false)
 
