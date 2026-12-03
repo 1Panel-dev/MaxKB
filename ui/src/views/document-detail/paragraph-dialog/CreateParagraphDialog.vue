@@ -87,8 +87,8 @@ defineExpose({ open, close })
       <ParagraphForm ref="paragraphFormRef" v-model="paragraphForm" :knowledge-id="targetKnowledgeId" />
       <!-- 关联问题 -->
       <ParagraphQuestions
+        v-if="knowledgeQuestionPermission()"
         v-model="relatedQuestions"
-        :show="knowledgeQuestionPermission()"
         :knowledge-id="targetKnowledgeId"
         :document-id="targetDocumentId"
       />
