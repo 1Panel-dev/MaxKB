@@ -31,7 +31,7 @@ const postSystemUserGroupMembers = (workspaceId: string, groupId: string, userId
 
 /** 从指定系统用户组移除成员。 */
 const postRemoveSystemUserGroupMembers = (workspaceId: string, groupId: string, relationIds: string[]) => {
-  return del<{ group_relation_ids: string[] }, boolean>(`${prefix(workspaceId)}/${groupId}/remove_member`, undefined, {
+  return post<{ group_relation_ids: string[] }, boolean>(`${prefix(workspaceId)}/${groupId}/remove_member`, {
     group_relation_ids: relationIds,
   })
 }

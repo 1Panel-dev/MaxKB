@@ -161,7 +161,7 @@ class SystemUserGroupView(APIView):
         authentication_classes = [TokenAuth]
 
         @extend_schema(
-            methods=["DELETE"],
+            methods=["POST"],
             summary=_("Remove members from System User Group"),
             description=_("Remove members from System User Group"),
             operation_id=_("Remove members from System User Group"),  # type: ignore
@@ -179,7 +179,7 @@ class SystemUserGroupView(APIView):
             menu="IAM/System User Group",
             operate="Remove members from System User Group",
         )
-        def delete(self, request: Request, workspace_id: str, user_group_id: str):
+        def post(self, request: Request, workspace_id: str, user_group_id: str):
             return result.success(
                 UserGroupRemoveMemberSerializer(
                     data={
