@@ -36,7 +36,13 @@ const {
 } = useMessageInputStore()
 
 // 所有附件入口共用禁用条件，上传和发送仍由输入 Store 处理。
-const { fileInputRef, handlePaste, handleDragover, handleDrop, handleKeydown } = useInputEvents({
+const {
+  fileInputRef,
+  handlePaste,
+  handleDragover,
+  handleDrop: handleInputDrop,
+  handleKeydown,
+} = useInputEvents({
   text: question,
   canUpload: () => canUpload.value && uploadEnabled.value,
   addFiles,
@@ -44,6 +50,12 @@ const { fileInputRef, handlePaste, handleDragover, handleDrop, handleKeydown } =
     if (canSend.value) send()
   },
 })
+
+// 输入区接收文件拖放，避免外层对话面板重复处理。
+function handleDrop(event: DragEvent) {
+  if (event.dataTransfer?.files.length) event.stopPropagation()
+  handleInputDrop(event)
+}
 
 // 本地选择仅通过明确的上传按钮进入。
 function handleLocalSelect(event: Event) {
