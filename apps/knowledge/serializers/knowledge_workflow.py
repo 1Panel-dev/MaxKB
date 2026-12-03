@@ -17,7 +17,7 @@ from django.db.models import QuerySet
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from rest_framework import serializers
+from rest_framework import serializers, status
 
 from application.models import ChatUserType
 from application.workflow.common import WorkflowType, new_instance
@@ -30,8 +30,9 @@ from application.workflow.workflow_manage import CallBack, WorkflowManage
 from application.workflow.workflow_run_registry import WorkflowRunRegistry
 from application.mcp_tools import get_mcp_tools
 from common.db.search import page_search
-from common.exception.app_exception import AppApiException, BadRequest400, NotFound404
+from common.exception.app_exception import AppApiException, BadRequest400
 from common.field.common import UploadedFileField
+from common.result import result
 from common.utils.common import bytes_to_uploaded_file
 from common.utils.common import restricted_loads, generate_uuid
 from common.utils.file_reference import bind_knowledge_uploads
@@ -884,51 +885,51 @@ class KnowledgeWorkflowSerializer(serializers.Serializer):
         knowledge_id = serializers.UUIDField(required=True, label=_("knowledge id"))
 
         def export(self, with_valid=True):
-            if with_valid:
-                self.is_valid()
-            knowledge_id = self.data.get("knowledge_id")
-            knowledge_query = Knowledge.objects.filter(id=knowledge_id)
-            if self.data.get("workspace_id"):
-                knowledge_query = knowledge_query.filter(workspace_id=self.data["workspace_id"])
-            knowledge = knowledge_query.first()
-            if knowledge is None:
-                raise NotFound404(404, _("Knowledge id does not exist"))
             try:
+                if with_valid:
+                    self.is_valid()
+                knowledge_id = self.data.get("knowledge_id")
+                knowledge_query = Knowledge.objects.filter(id=knowledge_id)
+                if self.data.get("workspace_id"):
+                    knowledge_query = knowledge_query.filter(workspace_id=self.data["workspace_id"])
+                knowledge = knowledge_query.first()
+                if knowledge is None:
+                    raise AppApiException(404, _("Knowledge id does not exist"))
                 knowledge_workflow = KnowledgeWorkflow.objects.get(
                     knowledge_id=knowledge.id, workspace_id=knowledge.workspace_id
                 )
-            except KnowledgeWorkflow.DoesNotExist:
-                raise NotFound404(404, _("Knowledge workflow does not exist"))
-            tool_list = get_exportable_tools(
-                {"work_flow": knowledge_workflow.work_flow}, knowledge.workspace_id, self.data["user_id"]
-            )
-            tw_dict = {
-                tw.tool_id: tw
-                for tw in QuerySet(ToolWorkflow).filter(
-                    tool_id__in=[tool.id for tool in tool_list if tool.tool_type == ToolType.WORKFLOW]
+                tool_list = get_exportable_tools(
+                    {"work_flow": knowledge_workflow.work_flow}, knowledge.workspace_id, self.data["user_id"]
                 )
-            }
-
-            # 如果是技能工具，则需要将code字段转换为文件内容的base64字符串
-            for tool in tool_list:
-                if tool.tool_type == ToolType.SKILL:
-                    skill_file = (
-                        QuerySet(File)
-                        .filter(id=tool.code, source_type=FileSourceType.TOOL, source_id=str(tool.id))
-                        .first()
+                tw_dict = {
+                    tw.tool_id: tw
+                    for tw in QuerySet(ToolWorkflow).filter(
+                        tool_id__in=[tool.id for tool in tool_list if tool.tool_type == ToolType.WORKFLOW]
                     )
-                    if skill_file:
-                        tool.code = base64.b64encode(skill_file.get_bytes()).decode("utf-8")
+                }
 
-            knowledge_workflow_dict = KnowledgeWorkflowModelSerializer(knowledge_workflow).data
+                # 如果是技能工具，则需要将code字段转换为文件内容的base64字符串
+                for tool in tool_list:
+                    if tool.tool_type == ToolType.SKILL:
+                        skill_file = (
+                            QuerySet(File)
+                            .filter(id=tool.code, source_type=FileSourceType.TOOL, source_id=str(tool.id))
+                            .first()
+                        )
+                        if skill_file:
+                            tool.code = base64.b64encode(skill_file.get_bytes()).decode("utf-8")
 
-            kbwf_instance = KBWFInstance(
-                knowledge_workflow_dict, [], "v2", [self.to_tool_dict(tool, tw_dict) for tool in tool_list]
-            )
-            knowledge_workflow_pickle = pickle.dumps(kbwf_instance)
-            response = HttpResponse(content_type="text/plain", content=knowledge_workflow_pickle)
-            response["Content-Disposition"] = f'attachment; filename="{knowledge.name}.kbwf"'
-            return response
+                knowledge_workflow_dict = KnowledgeWorkflowModelSerializer(knowledge_workflow).data
+
+                kbwf_instance = KBWFInstance(
+                    knowledge_workflow_dict, [], "v2", [self.to_tool_dict(tool, tw_dict) for tool in tool_list]
+                )
+                knowledge_workflow_pickle = pickle.dumps(kbwf_instance)
+                response = HttpResponse(content_type="text/plain", content=knowledge_workflow_pickle)
+                response["Content-Disposition"] = f'attachment; filename="{knowledge.name}.kbwf"'
+                return response
+            except Exception as e:
+                return result.error(str(e), response_status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         @staticmethod
         def to_tool_dict(tool, tool_workflow_dict):
