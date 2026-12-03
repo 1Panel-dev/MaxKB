@@ -189,6 +189,7 @@ defineExpose({ refresh: handleLoadParagraphs })
     :knowledge-id="knowledgeId"
     :document-id="selectedParagraph.document_id"
     :source-file-id="selectedParagraph.document_image_id ?? undefined"
+    :resource-type="selectedParagraph.document_resource_type"
     @closed="handleParagraphClosed"
   />
 </template>

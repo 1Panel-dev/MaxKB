@@ -251,6 +251,7 @@ function testKnowledge(query: Required<Pick<KnowledgeHitTestPayload, 'query_text
     :knowledge-id="selectedParagraph.knowledge_id"
     :document-id="selectedParagraph.document_id"
     :source-file-id="selectedParagraph.document_image_id || undefined"
+    :resource-type="selectedParagraph.document_resource_type ?? undefined"
     @success="handleParagraphSuccess"
     @closed="selectedParagraph = undefined"
   />

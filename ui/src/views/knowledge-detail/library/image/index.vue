@@ -673,6 +673,7 @@ onBeforeUnmount(() => {
     :knowledge-id="knowledgeId"
     :document-id="selectedParagraph.document_id"
     :source-file-id="selectedParagraph.source_file_id"
+    :resource-type="DOCUMENT_RESOURCE_TYPE.IMAGE"
     @success="refreshAfterOperation"
     @closed="selectedParagraph = undefined"
   />
