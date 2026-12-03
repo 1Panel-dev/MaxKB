@@ -137,7 +137,7 @@ defineExpose({ open })
           class="pt-4"
           :can-edit="false"
           :source="RESOURCE_TYPE.KNOWLEDGE"
-          :show-shared="auth.isEE || auth.isPE"
+          :show-shared="auth.isEE"
           @loaded="selectFolder"
           @select="selectFolder"
         />

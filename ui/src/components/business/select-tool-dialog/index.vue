@@ -145,7 +145,7 @@ defineExpose({ open })
           ref="folderTreeRef"
           class="pt-4"
           :can-edit="false"
-          :show-shared="auth.isEE || auth.isPE"
+          :show-shared="auth.isEE"
           :source="RESOURCE_TYPE.TOOL"
           @loaded="selectFolder"
           @select="selectFolder"

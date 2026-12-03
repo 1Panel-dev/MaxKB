@@ -41,7 +41,7 @@ const searchFields = computed<OptionItem<string>[]>(() => [
 ])
 const userGroupColumns = computed(() => [
   { prop: 'user_group_names', label: t('userGroup.title') },
-  ...(auth.isEE || auth.isPE ? [{ prop: 'workspace', label: t('workspace.title') }] : []),
+  ...(auth.isEE ? [{ prop: 'workspace', label: t('workspace.title') }] : []),
 ])
 const systemUserSearchQuery = ref<Dict<unknown>>()
 const userSourceLabels = computed<Record<LoginMethod, string>>(() => ({
@@ -224,12 +224,12 @@ onMounted(() => loadSystemUsers())
 
         <el-table-column v-if="auth.isEE || auth.isPE" prop="role_name" width="180" :label="t('user.role.label')">
           <template #default="{ row }">
-            <span v-if="!row.role_workspace?.length">-</span>
+            <span v-if="!(row.role_info?.length)">-</span>
             <WorkspaceRelationTags
               v-else
               :columns="[
                 { prop: 'role_name', label: t('user.role.label') },
-                { prop: 'workspace', label: t('workspace.title') },
+                ...(auth.isEE ? [{ prop: 'workspace', label: t('workspace.title') }] : []),
               ]"
               :tags="row.role_info?.map(({ role_id, role_name }: RoleInfo) => getRoleName(role_id, role_name))"
               :data="getRoleWorkspaceRows(row)"

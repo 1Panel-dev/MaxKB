@@ -23,10 +23,10 @@ const getAllTags = (knowledgeIds: string[]) => {
   return get<KnowledgeTagGroup[]>(`/workspace/${workspaceId}/knowledge/tags`, { 'knowledge_ids[]': knowledgeIds })
 }
 
-/** 共享给当前工作空间的工具；与工具选择弹窗一致，仅专业版和企业版提供共享目录。 */
+/** 共享给当前工作空间的工具；与工具选择弹窗一致，仅企业版提供共享目录。 */
 const getAllSharedTool = (query?: Dict<unknown>) => {
   const { auth } = useStore()
-  return auth.isEE || auth.isPE ? SharedToolApi.getAllTool(query) : Promise.resolve([])
+  return auth.isEE ? SharedToolApi.getAllTool(query) : Promise.resolve([])
 }
 
 /** 知识库工作流最近一次执行（调试或导入）的详情，供 AI 生成排查运行报错。 */

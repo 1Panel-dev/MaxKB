@@ -45,7 +45,7 @@ const dragUploadRef = ref<InstanceType<typeof MkDragUpload>>()
 const importUsersForm = reactive<ImportUsersForm>({ files: [], role: '', source: '', userGroupIds: [], workspaceId: '' })
 const isLocalFileSource = computed(() => importUsersForm.source === LOCAL_FILE_SOURCE)
 const selectedRoleType = computed(() => assignableRoles.value.find((role) => role.id === importUsersForm.role)?.type)
-const showWorkspace = computed(() => Boolean(importUsersForm.role) && selectedRoleType.value !== ROLE_TYPE.ADMIN)
+const showWorkspace = computed(() => auth.isEE && Boolean(importUsersForm.role) && selectedRoleType.value !== ROLE_TYPE.ADMIN)
 const showUserGroups = computed(() => selectedRoleType.value === ROLE_TYPE.USER)
 const canImport = computed(
   () =>
