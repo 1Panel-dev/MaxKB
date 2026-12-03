@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, ref } from 'vue'
+import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import ReverseInfiniteScroll from '../../core/reverse-infinite-scroll/index.vue'
 import { useConversationListStore } from '../../left-sidebar/conversation-list/index'
 import ContentList from '../content-list/index.vue'
@@ -30,6 +32,12 @@ const avatar = computed(() => appInfo.value?.avatar)
 const userAvatar = computed(() => appInfo.value?.user_avatar)
 const showAvatar = computed(() => appInfo.value?.show_avatar)
 const showUserAvatar = computed(() => appInfo.value?.show_user_avatar)
+
+// 运行中的内容项自带 loading，此时底部不再重复显示
+function hasRunningContent(contents: ChatContent[] = []): boolean {
+  return contents.some((content) => content.status === 'RUNNING' || hasRunningContent(content.children))
+}
+const showStreamLoading = computed(() => streamLoading.value && !hasRunningContent(messages.value.at(-1)?.content))
 </script>
 
 <template>
@@ -77,8 +85,8 @@ const showUserAvatar = computed(() => appInfo.value?.show_user_avatar)
       </ShareMessageRow>
     </template>
 
-    <div v-if="streamLoading">
-      <span class="mk-conversation-loading" />
+    <div v-if="showStreamLoading">
+      <ConversationLoading :size="20" />
     </div>
   </ReverseInfiniteScroll>
   <ShareFooter v-if="isShared" />

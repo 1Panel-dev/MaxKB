@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { PatchFileInfo } from './patch/patchTypes'
 import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import ScrollDiff from './components/ScrollDiff.vue'
 import { extractPartialJsonField } from './extract-partial-json'
 
@@ -54,7 +55,7 @@ const fileInfo = computed<PatchFileInfo | null>(() => {
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <MkIcon name="icon_file-add_outlined" />
       <span class="min-w-0 max-w-[300px] truncate" :title="title">{{ title }}</span>
       <span v-if="fileInfo" class="shrink-0 font-mono" style="color: var(--el-color-success-dark-2)">+{{ fileInfo.additions }}</span>
@@ -63,7 +64,7 @@ const fileInfo = computed<PatchFileInfo | null>(() => {
     <div>
       <ScrollDiff v-if="fileInfo" :file="fileInfo" />
       <div v-else-if="loading">
-        <span class="mk-conversation-loading" />
+        <ConversationLoading class="shrink-0" :size="16" />
       </div>
     </div>
   </MkCollapse>

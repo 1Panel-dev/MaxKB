@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import { extractPartialJsonField } from './extract-partial-json'
 
 defineOptions({ name: 'ConversationListDirContent' })
@@ -28,7 +29,7 @@ const summary = computed(() => props.content.summary || '')
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <svg class="shrink-0" viewBox="0 0 16 16" width="16" height="16" fill="none">
         <path
           d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.086a1.5 1.5 0 0 1 1.06.44l.354.354a.5.5 0 0 0 .354.146H12.5A1.5 1.5 0 0 1 14 5.44V11.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"

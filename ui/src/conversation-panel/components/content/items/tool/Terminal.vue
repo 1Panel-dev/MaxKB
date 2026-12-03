@@ -10,7 +10,7 @@
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <MkIcon name="icon_command_outlined"></MkIcon>
       <span :title="commandText || 'terminal'" class="min-w-0 max-w-[300px] truncate">{{ commandText || 'terminal' }}</span>
     </template>
@@ -26,6 +26,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import { extractPartialJsonField } from './extract-partial-json'
 
 defineOptions({ name: 'ConversationTerminalContent' })

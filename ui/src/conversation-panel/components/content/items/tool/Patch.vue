@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { PatchFileStatus } from './patch/patchTypes'
 import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import { Scroll } from '@/conversation-panel/core/scroll'
 import ScrollDiff from './components/ScrollDiff.vue'
 import { extractPartialJsonField } from './extract-partial-json'
@@ -107,7 +108,7 @@ function verb(status: PatchFileStatus) {
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <svg class="shrink-0" viewBox="0 0 16 16" width="16" height="16" fill="none">
         <path d="M2 3.5h12M2 8h12M2 12.5h8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
       </svg>

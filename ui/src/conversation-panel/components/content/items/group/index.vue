@@ -3,6 +3,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatContent } from '@/api/types'
 import ContentList from '@/conversation-panel/components/content-list/index.vue'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import { useBottomFollow } from '@/conversation-panel/core/bottom-follow'
 
 /**
@@ -80,7 +81,7 @@ useBottomFollow(useTemplateRef<HTMLElement>('groupScrollRef'))
       />
     </template>
     <template #label>
-      <span v-if="content.status === 'RUNNING'" class="mk-conversation-loading" />
+      <ConversationLoading v-if="content.status === 'RUNNING'" class="shrink-0" :size="16" />
       <span class="min-w-0 max-w-[300px] truncate" :title="content.name">{{ content.name }}</span>
       <!-- <span v-if="!isExpanded && currentActivity" class="min-w-0 truncate" :title="currentActivity">{{ currentActivity }}</span> -->
       <el-tag v-if="isFailed" size="small" :type="statusType">{{ statusText }}</el-tag>
