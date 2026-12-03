@@ -219,7 +219,7 @@ function handleBatchDelete() {
         ref="folderTreeRef"
         v-model="currentFolderId"
         :source="RESOURCE_TYPE.KNOWLEDGE"
-        :show-shared="auth.isEE || auth.isPE"
+        :show-shared="auth.isEE"
         draggable
         @loaded="handleFolderSelect"
         @select="handleFolderSelect"
