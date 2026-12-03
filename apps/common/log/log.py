@@ -129,7 +129,7 @@ def log(
                     status=status,
                     ip_address=ip,
                     details=details,
-                    operation_object=operation_object,
+                    operation_object={} if operation_object is None else operation_object,
                     workspace_id=workspace_id,
                 ).save()
 
