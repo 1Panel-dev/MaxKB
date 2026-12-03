@@ -1,19 +1,25 @@
-/** 工作空间选择。 */
+/** 系统用户组与资源授权页的工作空间初始化。 */
 import type { WorkspaceItem } from '@/api/types'
 import { ROLE_TYPE } from '@/api/enums'
+import { ADMIN_STORAGE_KEY } from '@/constants/storage-key'
 
-function hasWorkspaceManagerRole(workspace: WorkspaceItem) {
-  return workspace.role_info?.some(({ role_type }) => role_type === ROLE_TYPE.WORKSPACE_MANAGE) ?? false
-}
+/** 在具有空间管理员角色的工作空间中优先选择缓存项，其次选择首个有效项，最后回退到 `default`。 */
+export function getInitialWorkspaceId(workspaceList?: WorkspaceItem[]): string {
+  let preferredWorkspaceId = localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID)
+  let firstManagedWorkspaceId: string | undefined
 
-/** 优先使用当前用户具有空间管理员角色的缓存工作空间，否则选择第一个可管理的工作空间。 */
-export function getInitialWorkspaceId(cachedWorkspaceId: string | null, workspaceList?: WorkspaceItem[]): string {
-  if (cachedWorkspaceId) {
-    const cachedWorkspace = workspaceList?.find(({ id }) => id === cachedWorkspaceId)
-    if (cachedWorkspace && hasWorkspaceManagerRole(cachedWorkspace)) {
-      return cachedWorkspaceId
+  for (const { id, role_info } of workspaceList ?? []) {
+    if (!id) continue
+
+    const hasManagerRole = role_info?.some(({ role_type }) => role_type === ROLE_TYPE.WORKSPACE_MANAGE)
+    if (id === preferredWorkspaceId) {
+      if (hasManagerRole) return id
+      preferredWorkspaceId = null
     }
+
+    if (hasManagerRole) firstManagedWorkspaceId ??= id
+    if (!preferredWorkspaceId && firstManagedWorkspaceId) return firstManagedWorkspaceId
   }
 
-  return workspaceList?.find((workspace) => workspace.id && hasWorkspaceManagerRole(workspace))?.id ?? 'default'
+  return firstManagedWorkspaceId ?? 'default'
 }

@@ -21,7 +21,6 @@ import PermissionTable from './components/PermissionTable.vue'
 import UserAuthorizationList from './components/UserAuthorizationList.vue'
 import UserGroupAuthorizationList from './components/user-group/UserGroupAuthorizationList.vue'
 import { RESOURCE_AUTHORIZATION_LABELS } from './constants'
-import { ADMIN_STORAGE_KEY } from '@/constants/storage-key'
 import { useStore } from '@/stores'
 import { MsgSuccess } from '@/utils/message'
 import { getInitialWorkspaceId } from '@/utils/workspace-selection'
@@ -54,9 +53,7 @@ const resourceTypeOptions = computed<OptionItem<ResourceAuthorizationType>[]>(()
 
 /* 选择工作空间列表 */
 const loadingView = ref(false)
-const selectedWorkspaceId = ref(
-  getInitialWorkspaceId(localStorage.getItem(ADMIN_STORAGE_KEY.WORKSPACE_ID), user.userInfo?.workspace_list),
-)
+const selectedWorkspaceId = ref(getInitialWorkspaceId(user.userInfo?.workspace_list))
 const workspaceOptions = ref<WorkspaceItem[]>([])
 
 function handleWorkspaceSelect(workspace: WorkspaceItem) {
