@@ -15,6 +15,8 @@ export interface AuthProfile<Meta = Record<string, never>> {
   logo: string
   custom_theme?: { theme_color?: string; header_font_color?: string } | null
   edition?: string
+  /** 当前 license 是否有效；专业版、企业版据此判断授权相关能力。 */
+  license_is_valid?: boolean
   meta: Meta
 }
 

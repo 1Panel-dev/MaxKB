@@ -100,7 +100,7 @@ const goLogin = () => {
               <div class="truncate text-N600" :title="account?.username">{{ account?.username || '-' }}</div>
             </div>
           </div>
-          <template v-if="!auth.isCE">
+          <template v-if="auth.isPE || auth.isEE">
             <div class="mb-1 flex-align-center">
               <span class="mr-3">Tokens</span>
               <span class="font-medium">{{ formatTokenNumber(account?.token_quota?.used_tokens ?? 0) }}</span>
