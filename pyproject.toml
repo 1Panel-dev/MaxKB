@@ -7,7 +7,7 @@ requires-python = "~=3.13.0"
 readme = "README.md"
 dependencies = [
     # Web framework & API
-    "django==6.1.2",
+    "django==6.1.4",
     "djangorestframework==3.18.3",
     "drf-spectacular[sidecar]==0.30.0",
 
