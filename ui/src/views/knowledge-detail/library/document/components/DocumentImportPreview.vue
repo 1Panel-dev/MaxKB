@@ -90,6 +90,7 @@ function handleDeleteParagraph(index: number) {
                   :src="getFileUrl(document.source_file_id)"
                   :alt="document.name"
                   fit="cover"
+                  loading="lazy"
                 />
                 <img v-else :src="getFileIconUrl(document.name)" alt="" class="size-6 shrink-0" />
                 <span class="truncate" :title="document.name">{{ document.name }}</span>
