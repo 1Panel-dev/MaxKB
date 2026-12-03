@@ -27,7 +27,6 @@ const props = defineProps<{
   knowledgeId: string
   documentId: string
   paragraphId?: string
-  readonly?: boolean
 }>()
 const { resourceApi } = useDocumentDetailContext()
 const relatedProblems = defineModel<ParagraphQuestionDraft[]>({ required: true })
@@ -53,7 +52,7 @@ function loadProblemOptions(query = '') {
 }
 
 onMounted(() => {
-  if (knowledgeQuestionPermission('problemRead') && !props.readonly && !isWorkspaceSharedResource()) void loadProblemOptions()
+  if (knowledgeQuestionPermission('problemRead') && !isWorkspaceSharedResource()) void loadProblemOptions()
 })
 
 /* 新增分段维护本地草稿；已有分段创建或关联问题后刷新关联列表。 */
@@ -67,7 +66,7 @@ function refreshRelatedProblems() {
 }
 
 async function handleAddProblem() {
-  if (props.readonly || loading.value || isWorkspaceSharedResource()) return
+  if (loading.value || isWorkspaceSharedResource()) return
   problemAdding.value = true
   await nextTick()
   problemSelectRef.value?.focus()
@@ -80,7 +79,7 @@ function handleCancelProblem() {
 }
 
 function handleSelectProblem(value: string) {
-  if (props.readonly || loading.value || isWorkspaceSharedResource()) return
+  if (loading.value || isWorkspaceSharedResource()) return
   const existingProblem = problemOptions.value.find(({ id }) => id === value)
   const content = (existingProblem?.content ?? value).trim()
   if (!content || content.length > questionMaxLength) {
@@ -121,7 +120,7 @@ function handleSelectProblem(value: string) {
 }
 
 function handleRemoveProblem(index: number) {
-  if (props.readonly || loading.value || isWorkspaceSharedResource()) return
+  if (loading.value || isWorkspaceSharedResource()) return
   const problem = relatedProblems.value[index]
   if (!problem) return
   if (!props.paragraphId) {
@@ -147,7 +146,7 @@ function handleRemoveProblem(index: number) {
       <h4>{{ t('knowledge.paragraph.relatedQuestions.label') }}</h4>
       <!-- 添加关联问题 -->
       <el-button
-        v-if="!props.readonly && !isWorkspaceSharedResource() && knowledgeQuestionPermission('problemCreate')"
+        v-if="!isWorkspaceSharedResource() && knowledgeQuestionPermission('problemCreate')"
         text
         :disabled="loading || problemAdding"
         @click="handleAddProblem"
@@ -185,7 +184,7 @@ function handleRemoveProblem(index: number) {
                 <span class="min-w-0 flex-1 truncate" :title="problem.content">{{ problem.content }}</span>
                 <!-- 解除问题关联 -->
                 <el-button
-                  v-if="!props.readonly && !isWorkspaceSharedResource() && knowledgeQuestionPermission('problemDelete')"
+                  v-if="!isWorkspaceSharedResource() && knowledgeQuestionPermission('problemDelete')"
                   text
                   :disabled="loading"
                   @click="handleRemoveProblem(index)"
