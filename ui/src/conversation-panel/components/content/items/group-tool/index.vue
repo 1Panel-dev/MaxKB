@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatContent, Dict } from '@/api/types'
 import type { Component } from 'vue'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 import CreateFile from '../tool/CreateFile.vue'
 import DownloadSkills from '../tool/DownloadSkills.vue'
 import Glob from '../tool/Glob.vue'
@@ -86,7 +87,7 @@ const isExpanded = ref(false)
       />
     </template>
     <template #label>
-      <span v-if="groupStatus === 'running'" class="mk-conversation-loading" />
+      <ConversationLoading v-if="groupStatus === 'running'" class="shrink-0" :size="16" />
       <span>{{ t('chat.message.toolsCalled', { count: toolItems.length }, toolItems.length) }}</span>
       <span v-if="failedToolCount">
         （

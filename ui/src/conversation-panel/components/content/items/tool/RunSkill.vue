@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ChatContent } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 
 defineOptions({ name: 'ConversationRunSkillContent' })
 
@@ -40,7 +41,7 @@ const commandText = computed(() => args.value.command || '')
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <svg class="shrink-0" viewBox="0 0 16 16" width="16" height="16" fill="none">
         <path d="M7 8l4 4-4 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
         <path d="M2 12h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />

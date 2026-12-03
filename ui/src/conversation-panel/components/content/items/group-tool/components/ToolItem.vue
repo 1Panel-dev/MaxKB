@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatContent, Dict } from '@/api/types'
+import ConversationLoading from '@/conversation-panel/components/loading/index.vue'
 
 const { t } = useI18n({ useScope: 'global' })
 
@@ -67,7 +68,7 @@ const formattedResult = computed(() => tryFormatJson(props.toolItem.content))
       />
     </template>
     <template #label>
-      <span v-if="loading" class="mk-conversation-loading" />
+      <ConversationLoading v-if="loading" class="shrink-0" :size="16" />
       <MkIcon name="icon_busy_outlined" />
       <span class="min-w-0 max-w-[300px] truncate" :title="toolTitle">{{ toolTitle }}</span>
       <el-tag v-if="isFailed" size="small" :type="statusType">{{ statusText }}</el-tag>
