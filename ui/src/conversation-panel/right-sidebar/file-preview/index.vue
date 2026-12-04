@@ -83,6 +83,15 @@ onBeforeUnmount(() => fullscreen.unbind())
             <MkIcon name="icon_close_outlined" size="18" />
           </el-button>
         </template>
+        <!-- 占位：嵌入脚本在 iframe 外层右上角叠加放大/还原与关闭按钮，空出这两个按钮的位置，避免遮挡下载与全屏 -->
+        <template v-else>
+          <el-button text tabindex="-1" class="invisible pointer-events-none ml-0!">
+            <MkIcon name="icon_magnify_outlined" size="18" />
+          </el-button>
+          <el-button text tabindex="-1" class="invisible pointer-events-none ml-0!">
+            <MkIcon name="icon_close_outlined" size="18" />
+          </el-button>
+        </template>
       </div>
     </div>
     <!-- 预览区域：按文件地址重建预览组件，切换文件时旧文件的加载与绘制随组件卸载取消 -->

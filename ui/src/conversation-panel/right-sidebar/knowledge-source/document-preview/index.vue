@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useViewType } from '@/conversation-panel/view/index'
 import { useRightSidebarStore } from '../../index'
 import { createFullscreenToggle, createPdfRenderer } from './index'
 import { downloadByURL } from '@/utils/common'
@@ -8,6 +9,7 @@ import { downloadByURL } from '@/utils/common'
 defineOptions({ name: 'DocumentPreview' })
 
 const { t } = useI18n({ useScope: 'global' })
+const viewType = useViewType()
 const { knowledgeSource, closeRightSide } = useRightSidebarStore()
 const { previewDocument, closePreview } = knowledgeSource
 const { loading, error, render, destroy } = createPdfRenderer()
@@ -63,11 +65,23 @@ onBeforeUnmount(() => {
             <MkIcon name="icon_window-new_outlined" size="18" />
           </el-button>
         </MkTooltip>
-        <el-divider direction="vertical" class="mx-1!" />
-        <!-- 关闭文档预览 -->
-        <el-button text @click="closeRightSide()">
-          <MkIcon name="icon_close_outlined" size="18" />
-        </el-button>
+        <!-- 嵌入模式下由返回按钮回到知识来源，不显示关闭 -->
+        <template v-if="viewType !== 'EMBED'">
+          <el-divider direction="vertical" class="mx-1!" />
+          <!-- 关闭文档预览 -->
+          <el-button text @click="closeRightSide()">
+            <MkIcon name="icon_close_outlined" size="18" />
+          </el-button>
+        </template>
+        <!-- 占位：嵌入脚本在 iframe 外层右上角叠加放大/还原与关闭按钮，空出这两个按钮的位置，避免遮挡下载与全屏 -->
+        <template v-else>
+          <el-button text tabindex="-1" class="invisible pointer-events-none ml-0!">
+            <MkIcon name="icon_magnify_outlined" size="18" />
+          </el-button>
+          <el-button text tabindex="-1" class="invisible pointer-events-none ml-0!">
+            <MkIcon name="icon_close_outlined" size="18" />
+          </el-button>
+        </template>
       </div>
     </div>
     <div ref="viewerRef" class="document-preview-viewer relative min-h-0 flex-1 overflow-auto bg-white">
