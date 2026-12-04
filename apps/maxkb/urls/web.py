@@ -73,6 +73,23 @@ def pro():
             name="doc_chat",
         ),
     )
+    # 暴露运行时生成的 UI 语言包
+    urlpatterns.append(
+        re_path(
+            r"^static/admin/locales/(?P<path>.*)$",
+            static.serve,
+            {"document_root": os.path.join(settings.STATIC_ROOT, "admin", "locales")},
+            name="admin_locales",
+        ),
+    )
+    urlpatterns.append(
+        re_path(
+            r"^static/chat/locales/(?P<path>.*)$",
+            static.serve,
+            {"document_root": os.path.join(settings.STATIC_ROOT, "chat", "locales")},
+            name="chat_locales",
+        ),
+    )
     # 暴露ui静态资源
     urlpatterns.append(
         re_path(
