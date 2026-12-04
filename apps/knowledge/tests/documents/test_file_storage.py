@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection, transaction
 from django.test import SimpleTestCase, TestCase
 
@@ -14,6 +15,7 @@ from common.storage.seaweedfs import get_bucket
 from common.utils.common import get_sha256_hash
 from knowledge.models import File, FileSourceType, Knowledge
 from knowledge.web_assets import _cache_web_image
+from oss.serializers.file import FileSerializer
 
 
 class FileStorageTests(SimpleTestCase):
@@ -23,8 +25,10 @@ class FileStorageTests(SimpleTestCase):
         self.configured = stack.enter_context(
             patch("knowledge.models.knowledge.is_seaweedfs_enabled", return_value=True)
         )
-        self.files = stack.enter_context(patch("knowledge.models.knowledge.QuerySet"))
-        self.files.return_value.filter.return_value.first.return_value = None
+        stack.enter_context(patch("knowledge.models.knowledge.transaction.atomic"))
+        queryset = stack.enter_context(patch("knowledge.models.knowledge.QuerySet"))
+        self.files = queryset.return_value.select_for_update.return_value
+        self.files.filter.return_value.first.return_value = None
         self.persist = stack.enter_context(patch("knowledge.models.knowledge.AppModelMixin.save"))
         self.client = stack.enter_context(patch("knowledge.models.knowledge.get_s3_client")).return_value
         stack.enter_context(patch("knowledge.models.knowledge.get_bucket", return_value="bucket"))
@@ -40,28 +44,26 @@ class FileStorageTests(SimpleTestCase):
                 self.assertIsNone(file.loid)
                 self.assertEqual(file.file_size, len(b"file bytes"))
                 self.assertFalse(file.meta["debug"])
-                self.client.put_object.assert_called_with(Bucket="bucket", Key=f"files/{file.id}", Body=b"file bytes")
+                self.assertTrue(file.oss_key.startswith(f"files/{get_sha256_hash(b'file bytes')}/"))
+                self.client.put_object.assert_called_with(Bucket="bucket", Key=file.oss_key, Body=b"file bytes")
                 self.pg.assert_not_called()
 
     def test_deduplication_only_uses_oss_rows_and_preserves_the_canonical_key(self):
-        for key in ("files/canonical", None):
-            with self.subTest(key=key):
-                existing = File(
-                    id=uuid4(), storage_type="seaweedfs", file_size=7, meta={"seaweedfs_key": key} if key else {}
-                )
-                self.files.return_value.filter.return_value.first.return_value = existing
-                file = File()
+        sha256_hash = get_sha256_hash(b"content")
+        key = f"files/{sha256_hash}/{uuid4()}"
+        self.files.filter.return_value.first.return_value = File(storage_type="seaweedfs", meta={"seaweedfs_key": key})
+        file = File()
 
-                file.save(b"content")
+        file.save(b"content")
 
-                self.files.return_value.filter.assert_called_with(
-                    sha256_hash=get_sha256_hash(b"content"), storage_type="seaweedfs"
-                )
-                self.assertEqual(file.storage_type, "seaweedfs")
-                self.assertIsNone(file.loid)
-                self.assertEqual(file.meta["seaweedfs_key"], key or f"files/{existing.id}")
-                self.client.put_object.assert_not_called()
-                self.pg.assert_not_called()
+        self.files.filter.assert_called_with(
+            sha256_hash=sha256_hash, storage_type="seaweedfs", meta__seaweedfs_key__startswith=f"files/{sha256_hash}/"
+        )
+        self.assertEqual(file.storage_type, "seaweedfs")
+        self.assertIsNone(file.loid)
+        self.assertEqual(file.oss_key, key)
+        self.client.put_object.assert_not_called()
+        self.pg.assert_not_called()
 
     def test_missing_oss_configuration_fails_without_falling_back_to_pg(self):
         self.configured.return_value = False
@@ -69,7 +71,7 @@ class FileStorageTests(SimpleTestCase):
         with self.assertRaises(AppApiException):
             File().save(b"content")
 
-        self.files.assert_not_called()
+        self.files.filter.assert_not_called()
         self.persist.assert_not_called()
         self.client.put_object.assert_not_called()
         self.pg.assert_not_called()
@@ -122,6 +124,77 @@ class FileStorageTests(SimpleTestCase):
                 self.assertEqual(get_bucket(), expected)
 
 
+class SharedImageStorageTests(TestCase):
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        stack.enter_context(patch("knowledge.models.knowledge.is_seaweedfs_enabled", return_value=True))
+        self.client = stack.enter_context(patch("knowledge.models.knowledge.get_s3_client")).return_value
+        stack.enter_context(patch("knowledge.services.file_cleanup.get_s3_client", return_value=self.client))
+        self.objects = {}
+        self.client.put_object.side_effect = lambda *, Bucket, Key, Body: self.objects.update({Key: Body})
+        self.client.get_object.side_effect = lambda *, Bucket, Key: {"Body": BytesIO(self.objects[Key])}
+        self.client.delete_object.side_effect = lambda *, Bucket, Key: self.objects.pop(Key, None)
+        self.chat_id = str(uuid4())
+
+    def upload_flower(self):
+        url = FileSerializer(
+            data={
+                "file": SimpleUploadedFile("flower.png", b"flower"),
+                "source_type": FileSourceType.CHAT,
+                "source_id": self.chat_id,
+            }
+        ).upload()
+        return File.objects.get(pk=url.rsplit("/", 1)[-1])
+
+    def test_replacing_shared_original_preserves_existing_and_future_chat_uploads(self):
+        original = File(file_name="flower.png", source_type=FileSourceType.DOCUMENT, source_id=str(uuid4()))
+        original.save(b"flower")
+        attachment = self.upload_flower()
+        self.assertEqual(attachment.meta["seaweedfs_key"], original.meta["seaweedfs_key"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            original.save(b"students")
+
+        self.assertEqual(original.get_bytes(), b"students")
+        self.assertEqual(attachment.get_bytes(), b"flower")
+        self.assertEqual(self.upload_flower().get_bytes(), b"flower")
+        self.assertEqual(self.client.put_object.call_count, 2)
+
+    def test_reupload_uses_supplied_bytes_when_a_legacy_key_contains_another_image(self):
+        students = File(storage_type="seaweedfs", sha256_hash=get_sha256_hash(b"students"), file_size=8)
+        old_key = f"files/{students.id}"
+        stale = File(
+            storage_type="seaweedfs",
+            sha256_hash=get_sha256_hash(b"flower"),
+            file_size=6,
+            meta={"seaweedfs_key": old_key},
+        )
+        File.objects.bulk_create([students, stale])
+        self.objects[old_key] = b"students"
+
+        self.assertEqual(self.upload_flower().get_bytes(), b"flower")
+        self.assertEqual(self.upload_flower().get_bytes(), b"flower")
+        self.assertEqual(students.get_bytes(), b"students")
+        self.assertEqual(self.client.put_object.call_count, 1)
+
+    def test_rollback_preserves_old_bytes_and_committed_replacement_releases_unused_object(self):
+        original = self.upload_flower()
+        old_key = original.meta["seaweedfs_key"]
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaises(RuntimeError), transaction.atomic():
+                original.save(b"rolled back")
+                raise RuntimeError("rollback")
+
+        original.refresh_from_db()
+        self.assertEqual(original.get_bytes(), b"flower")
+        with self.captureOnCommitCallbacks(execute=True):
+            original.save(b"students")
+            self.assertIn(old_key, self.objects)
+        self.assertNotIn(old_key, self.objects)
+        self.assertEqual(original.get_bytes(), b"students")
+
+
 class FileStorageDatabaseTests(TestCase):
     @patch("knowledge.models.knowledge.is_seaweedfs_enabled", return_value=True)
     @patch("knowledge.models.knowledge.get_s3_client")
@@ -144,7 +217,7 @@ class FileStorageDatabaseTests(TestCase):
         self.assertIsNone(image.loid)
         self.assertIsNone(duplicate.loid)
         self.assertEqual(image.meta["seaweedfs_key"], duplicate.meta["seaweedfs_key"])
-        client.return_value.put_object.assert_called_once_with(Bucket="bucket", Key=f"files/{image.id}", Body=content)
+        client.return_value.put_object.assert_called_once_with(Bucket="bucket", Key=image.oss_key, Body=content)
         self.assertEqual((legacy.storage_type, legacy.loid, legacy.meta), ("pg", 42, {"legacy": True}))
 
     @patch("knowledge.models.knowledge.is_seaweedfs_enabled", return_value=True)
@@ -208,8 +281,6 @@ class FileStorageDatabaseTests(TestCase):
     @patch("knowledge.models.knowledge.is_seaweedfs_enabled", return_value=False)
     @patch("knowledge.models.knowledge.get_s3_client")
     def test_v2_pg_files_read_and_download_after_rename_without_oss(self, client, _configured):
-        from oss.serializers.file import FileSerializer
-
         first, _last = self.create_legacy_pg_files()
         File.objects.filter(pk=first.pk).update(file_name="renamed.png")
         first.refresh_from_db()

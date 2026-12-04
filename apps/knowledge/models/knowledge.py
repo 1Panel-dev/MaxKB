@@ -590,41 +590,48 @@ class File(AppModelMixin):
     class Meta:
         db_table = "file"
 
+    @property
+    def oss_key(self):
+        return self.meta.get("seaweedfs_key", f"files/{self.id}")
+
     def save(self, bytea=None, force_insert=False, force_update=False, using=None, update_fields=None):
         if bytea is None:
             raise ValueError("bytea参数不能为空")
         if not is_seaweedfs_enabled():
             raise AppApiException(500, _("OSS storage is not configured"))
 
-        old_pg_loid = self.loid if not self._state.adding and self.storage_type == "pg" else None
+        using = using or self._state.db or "default"
         sha256_hash = get_sha256_hash(bytea)
-        self.sha256_hash = sha256_hash
-        # PG rows are retained for V2 reads; V3 writes can only reuse OSS objects.
-        existing_file = QuerySet(File).filter(sha256_hash=sha256_hash, storage_type="seaweedfs").first()
-        self.storage_type = "seaweedfs"
-        self.loid = None
-        if "original_size" in self.meta:
-            self.meta = {**self.meta, "original_size": len(bytea)}
-        if existing_file:
-            self.file_size = existing_file.file_size
-            canonical_key = existing_file.meta.get("seaweedfs_key", f"files/{existing_file.id}")
-            self.meta = {**self.meta, "seaweedfs_key": canonical_key}
-        else:
-            self.file_size = len(bytea)
-            self.meta = {**self.meta, "seaweedfs_key": f"files/{self.id}"}
-            get_s3_client().put_object(Bucket=get_bucket(), Key=f"files/{self.id}", Body=bytea)
+        # Legacy files/<file id> keys could be overwritten while other rows still referenced them.
+        key_prefix = f"files/{sha256_hash}/"
+        with transaction.atomic(using=using):
+            files = QuerySet(File, using=using).select_for_update()
+            previous = files.filter(pk=self.pk).first() if not self._state.adding else None
+            existing = files.filter(
+                storage_type="seaweedfs", sha256_hash=sha256_hash, meta__seaweedfs_key__startswith=key_prefix
+            ).first()
+            if existing:
+                key = existing.oss_key
+            else:
+                # Give each new object its own key, including concurrent uploads of the same bytes.
+                key = f"{key_prefix}{uuid.uuid7()}"
+                get_s3_client().put_object(Bucket=get_bucket(), Key=key, Body=bytea)
 
-        if old_pg_loid is not None:
-            using = self._state.db or "default"
-            with transaction.atomic(using=using):
-                result = super().save()
-                _unlink_unreferenced_pg_object(old_pg_loid, using)
+            self.sha256_hash = sha256_hash
+            self.storage_type = "seaweedfs"
+            self.loid = None
+            self.file_size = len(bytea)
+            self.meta = {**self.meta, "seaweedfs_key": key}
+            if "original_size" in self.meta:
+                self.meta["original_size"] = self.file_size
+            result = super().save(using=using)
+            if previous and (previous.storage_type != "seaweedfs" or previous.oss_key != key):
+                _release_file_storage(previous, using)
             return result
-        return super().save()
 
     def get_bytes(self):
         if self.storage_type == "seaweedfs":
-            key = self.meta.get("seaweedfs_key", f"files/{self.id}")
+            key = self.oss_key
             resp = get_s3_client().get_object(Bucket=get_bucket(), Key=key)
             return resp["Body"].read()
 
@@ -647,7 +654,7 @@ class File(AppModelMixin):
 
     def get_bytes_stream(self, start=0, end=None, chunk_size=64 * 1024):
         if self.storage_type == "seaweedfs":
-            key = self.meta.get("seaweedfs_key", f"files/{self.id}")
+            key = self.oss_key
             kwargs = {}
             byte_range = []
             if start:
@@ -706,11 +713,15 @@ def on_delete_paragraph(sender, instance, using, **kwargs):
 
 @receiver(post_delete, sender=File)
 def on_delete_file(sender, instance, using, **kwargs):
+    _release_file_storage(instance, using)
+
+
+def _release_file_storage(instance, using):
     if instance.storage_type == "seaweedfs":
         from knowledge.services.file_cleanup import delete_file_object
 
         bucket = get_bucket()
-        key = instance.meta.get("seaweedfs_key", f"files/{instance.id}")
+        key = instance.oss_key
         file_id = instance.id
         transaction.on_commit(lambda: delete_file_object(bucket, key, file_id, using), using=using, robust=True)
     elif instance.loid is not None:
