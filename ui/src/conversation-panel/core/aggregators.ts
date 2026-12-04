@@ -111,6 +111,16 @@ const HTML = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
     extra: chunk.extra ?? prev.extra,
   }
 }
+// 图表与 <echarts_rander> 标签内容一致，按顺序拼接
+const ECHARTS = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
+  return {
+    type: 'ECHARTS',
+    id: chunk.id ?? prev.id,
+    content: (prev.content || '') + (chunk.content || ''),
+    workflowRunId: chunk.workflowRunId ?? prev.workflowRunId,
+    extra: chunk.extra ?? prev.extra,
+  }
+}
 // 文件按 file_id（无则 url）去重，后到的覆盖先到的，其余按顺序追加
 const mergeFiles = (files: ChatFile[] = [], chunkFiles: ChatFile[] = []): ChatFile[] => {
   const mergedFiles = [...files]
@@ -143,4 +153,5 @@ export const aggregators = {
   GROUP,
   HTML,
   FILE,
+  ECHARTS,
 } as Record<string, ContentAggregator>

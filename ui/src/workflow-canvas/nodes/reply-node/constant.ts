@@ -7,4 +7,5 @@ export const REPLY_CONTENT_TYPE_LABELS: Readonly<Record<string, string>> = react
   HTML: 'HTML',
   TOOL: computed(() => t('workflow.reply.format.tool')),
   FILE: computed(() => t('workflow.reply.format.file')),
+  ECHARTS: computed(() => t('workflow.reply.format.chart')),
 })

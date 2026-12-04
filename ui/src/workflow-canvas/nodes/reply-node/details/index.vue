@@ -4,6 +4,7 @@ import DOMPurify from 'dompurify'
 import { useI18n } from 'vue-i18n'
 import type { ChatFile } from '@/api/types'
 import type { ExecutionNodeDetail } from '@/workflow-canvas/execution-details/types'
+import EchartsItem from '@/conversation-panel/components/content/items/echarts.vue'
 import FileItem from '@/conversation-panel/components/content/items/file.vue'
 import BaseHeader from '@/workflow-canvas/execution-details/BaseHeader.vue'
 import DetailContainer from '@/workflow-canvas/execution-details/DetailContainer.vue'
@@ -41,6 +42,7 @@ const toolAnswer = computed(() => (contentType.value === 'TOOL' ? JSON.stringify
           <template v-if="!data.answer || ((contentType === 'TOOL' || contentType === 'FILE') && !data.answer.length)">-</template>
           <!-- eslint-disable-next-line vue/no-v-html -- 内容已经 DOMPurify 净化 -->
           <div v-else-if="contentType === 'HTML'" v-html="sanitizedHtml" />
+          <EchartsItem v-else-if="contentType === 'ECHARTS'" :content="{ content: String(data.answer) }" />
           <FileItem v-else-if="contentType === 'FILE'" :content="{ file_list: fileList }" />
           <div v-else-if="contentType === 'TOOL'" class="whitespace-pre-wrap break-all">{{ toolAnswer }}</div>
           <MdPreview v-else :model-value="data.answer" noImgZoomIn />

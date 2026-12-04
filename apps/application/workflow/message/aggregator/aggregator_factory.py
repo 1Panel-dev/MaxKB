@@ -9,11 +9,17 @@
 from typing import Dict, Type, Optional
 
 from application.workflow.message.aggregator.content_aggregator import ContentAggregator
-from application.workflow.message.aggregator.impl import FileAggregator, FormAggregator, HtmlAggregator
+from application.workflow.message.aggregator.impl import (
+    EchartsAggregator,
+    FileAggregator,
+    FormAggregator,
+    HtmlAggregator,
+)
 from application.workflow.message.aggregator.impl.reasoning_aggregator import ReasoningAggregator
 from application.workflow.message.aggregator.impl.text_aggregator import TextAggregator
 from application.workflow.message.aggregator.impl.tool_aggregator import ToolAggregator
 from application.workflow.message.struct.content import Content
+from application.workflow.message.struct.echarts_content import EchartsContent
 from application.workflow.message.struct.file_content import FileContent
 from application.workflow.message.struct.form_content import FormContent
 from application.workflow.message.struct.html_content import HtmlContent
@@ -35,6 +41,7 @@ class AggregatorFactory:
         FormContent: FormAggregator(),
         HtmlContent: HtmlAggregator(),
         FileContent: FileAggregator(),
+        EchartsContent: EchartsAggregator(),
     }
 
     @classmethod
