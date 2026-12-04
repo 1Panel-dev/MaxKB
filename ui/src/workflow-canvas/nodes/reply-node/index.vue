@@ -17,7 +17,7 @@ const anchorGuard = createAnchorGuard(model)
 onBeforeUnmount(() => anchorGuard.reset())
 interface ReplyNodeForm {
   content: string
-  content_type: 'TEXT' | 'HTML' | 'TOOL'
+  content_type: 'TEXT' | 'HTML' | 'TOOL' | 'FILE'
   fields: string[]
   is_result: boolean
   reply_type: 'content' | 'referencing'
@@ -51,6 +51,9 @@ const formData = computed<ReplyNodeForm>({
 const contentPlaceholder = computed(() => {
   if (formData.value.content_type === 'TOOL') {
     return JSON.stringify([{ id: 'call_1', name: 'get_weather', arguments: '{}', content: t('workflow.reply.format.toolExampleContent') }])
+  }
+  if (formData.value.content_type === 'FILE') {
+    return t('workflow.reply.content.filePlaceholder', { reference: START_NODE_REFERENCES.question })
   }
   if (formData.value.content_type === 'HTML') {
     return `<p>${t('workflow.reply.content.htmlPlaceholder', { reference: START_NODE_REFERENCES.question })}</p>`
@@ -95,6 +98,14 @@ onMounted(() => {
               <div class="flex-align-center gap-1">
                 <span>{{ REPLY_CONTENT_TYPE_LABELS.TOOL }}</span>
                 <MkTooltip :content="t('workflow.reply.format.toolDescription')" placement="right">
+                  <MkIcon name="icon_info_outlined" class="text-N600!" />
+                </MkTooltip>
+              </div>
+            </el-option>
+            <el-option :label="REPLY_CONTENT_TYPE_LABELS.FILE" value="FILE">
+              <div class="flex-align-center gap-1">
+                <span>{{ REPLY_CONTENT_TYPE_LABELS.FILE }}</span>
+                <MkTooltip :content="t('workflow.reply.format.fileDescription')" placement="right">
                   <MkIcon name="icon_info_outlined" class="text-N600!" />
                 </MkTooltip>
               </div>

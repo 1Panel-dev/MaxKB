@@ -151,12 +151,15 @@
       "text": "文本",
       "tool": "工具",
       "toolDescription": "回復內容為 JSON 對象或數組，元素字段為 id、name、arguments、content",
-      "toolExampleContent": "晴"
+      "toolExampleContent": "晴",
+      "file": "文件",
+      "fileDescription": "回復內容為文件 file_id、文件地址或含 file_id 的文件對象，支持數組；僅可回復有權限訪問的文件"
     },
     "content": {
       "label": "回復內容",
       "placeholder": "回復內容，可以引用系統中變量，如 {reference}",
       "htmlPlaceholder": "HTML 內容，可以引用系統中變量，如 {reference}",
+      "filePlaceholder": "file_id，多個用逗號分隔，可以引用系統中變量，如 {reference}",
       "requiredMessage": "請輸入回復內容"
     }
   },

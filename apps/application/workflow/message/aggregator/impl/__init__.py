@@ -11,5 +11,13 @@ from application.workflow.message.aggregator.impl.reasoning_aggregator import Re
 from application.workflow.message.aggregator.impl.tool_aggregator import ToolAggregator
 from application.workflow.message.aggregator.impl.form_aggregator import FormAggregator
 from application.workflow.message.aggregator.impl.html_aggregator import HtmlAggregator
+from application.workflow.message.aggregator.impl.file_aggregator import FileAggregator
 
-__all__ = ["TextAggregator", "ReasoningAggregator", "ToolAggregator", "FormAggregator", "HtmlAggregator"]
+__all__ = [
+    "TextAggregator",
+    "ReasoningAggregator",
+    "ToolAggregator",
+    "FormAggregator",
+    "HtmlAggregator",
+    "FileAggregator",
+]

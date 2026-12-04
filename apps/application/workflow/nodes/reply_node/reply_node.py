@@ -7,10 +7,8 @@
 @desc:
 """
 
-import json
 from typing import List
 
-import uuid_utils.compat as uuid
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
@@ -18,66 +16,31 @@ from application.workflow.common import WorkflowType
 from application.workflow.content_type import ContentType
 from application.workflow.i_node import INode
 from application.workflow.message.struct.content import Content, NodeInfo, Position
-from application.workflow.message.struct.html_content import HtmlContent
-from application.workflow.message.struct.text_content import TextContent
-from application.workflow.message.struct.tool_content import ToolContent
+from application.workflow.nodes.reply_node.handle.impl.file_reply import FileReply
+from application.workflow.nodes.reply_node.handle.impl.html_reply import HtmlReply
+from application.workflow.nodes.reply_node.handle.impl.text_reply import TextReply
+from application.workflow.nodes.reply_node.handle.impl.tool_reply import ToolReply
+from application.workflow.nodes.reply_node.handle.reply_base_handle import ReplyBaseHandle
 from application.workflow.status import Status
+
+# 回复格式处理器,未匹配时按文本回复
+reply_handles: List[ReplyBaseHandle] = [TextReply(), HtmlReply(), ToolReply(), FileReply()]
+default_reply_handle = reply_handles[0]
+
+
+def get_reply_handle(content_type: str) -> ReplyBaseHandle:
+    return next((handle for handle in reply_handles if handle.support(content_type)), default_reply_handle)
 
 
 class ReplyNodeSerializer(serializers.Serializer):
     reply_type = serializers.CharField(required=True, label=_("Response Type"))
-    # 输出内容类型:TEXT 文本(默认) / HTML / TOOL 工具调用
+    # 输出内容类型:TEXT 文本(默认) / HTML / TOOL 工具调用 / FILE 文件
     content_type = serializers.ChoiceField(
-        required=False, default="TEXT", choices=["TEXT", "HTML", "TOOL"], label=_("Content Type")
+        required=False, default="TEXT", choices=["TEXT", "HTML", "TOOL", "FILE"], label=_("Content Type")
     )
     fields = serializers.ListField(required=False, label=_("Reference Field"))
     content = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Direct answer content"))
     is_result = serializers.BooleanField(required=False, label=_("Whether to return content"))
-
-
-def _to_text(value):
-    return "" if value is None else str(value)
-
-
-def _to_json_text(value):
-    if value is None:
-        return ""
-    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-
-
-def _first(item: dict, *keys):
-    for key in keys:
-        if item.get(key) is not None:
-            return item.get(key)
-    return None
-
-
-def _to_tool_list(value):
-    """
-    把工具回复内容归一化为工具调用列表。
-    支持对象或对象数组(或其 JSON 字符串),元素字段:
-    id 调用id(缺省自动生成) / name 函数名 / arguments 参数 / content 工具结果;
-    同时兼容 toolName、functionArguments、function_name、function_arguments、result 写法。
-    """
-    if isinstance(value, str):
-        try:
-            value = json.loads(value) if value.strip() else []
-        except ValueError:
-            raise Exception(_("Tool reply content must be a JSON object or array"))
-    if isinstance(value, dict):
-        value = [value]
-    if not isinstance(value, list):
-        raise Exception(_("Tool reply content must be a JSON object or array"))
-    return [
-        {
-            "id": _to_text(item.get("id")) or str(uuid.uuid7()),
-            "name": _to_text(_first(item, "name", "toolName", "tool_name", "function_name")),
-            "arguments": _to_json_text(_first(item, "arguments", "functionArguments", "function_arguments")),
-            "content": _to_json_text(_first(item, "content", "result")),
-        }
-        for item in value
-        if isinstance(item, dict)
-    ]
 
 
 class ReplyNode(INode):
@@ -86,16 +49,18 @@ class ReplyNode(INode):
     type = "reply-node"
 
     def write(self, message: Content):
-        """is_result 关闭时不向用户输出回复内容(文本/HTML/工具)"""
-        if message.type in (ContentType.TEXT, ContentType.HTML, ContentType.TOOL) and not self.get_parameters().get(
-            "is_result", False
-        ):
+        """is_result 关闭时不向用户输出回复内容(文本/HTML/工具/文件)"""
+        if message.type in (
+            ContentType.TEXT,
+            ContentType.HTML,
+            ContentType.TOOL,
+            ContentType.FILE,
+        ) and not self.get_parameters().get("is_result", False):
             return
         super().write(message)
 
     def execute(self):
         node_params = self.get_parameters()
-        chunk_id = uuid.uuid7()
 
         reply_type = node_params.get("reply_type")
         fields = node_params.get("fields")
@@ -110,27 +75,11 @@ class ReplyNode(INode):
 
         node_info = NodeInfo(self.get_node_id(), self.get_node_name(), Status.SUCCESS)
         position = Position(self.get_node_id())
-        if content_type == "TOOL":
-            tool_list = _to_tool_list(value)
-            self.write_context("answer", tool_list)
-            for tool in tool_list:
-                self.write(
-                    ToolContent(
-                        tool["id"],
-                        tool["name"],
-                        tool["arguments"],
-                        tool["content"],
-                        Status.SUCCESS,
-                        node_info,
-                        position,
-                    )
-                )
-            return
-
-        result = _to_text(value)
-        self.write_context("answer", result)
-        content_class = HtmlContent if content_type == "HTML" else TextContent
-        self.write(content_class(str(chunk_id), result, Status.SUCCESS, node_info, position))
+        reply_handle = get_reply_handle(content_type)
+        answer = reply_handle.get_answer(self, value)
+        self.write_context("answer", answer)
+        for content_item in reply_handle.to_content_list(answer, node_info, position):
+            self.write(content_item)
 
     def _generate_reply_content(self, prompt):
         if prompt is None:

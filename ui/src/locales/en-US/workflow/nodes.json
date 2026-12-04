@@ -151,12 +151,15 @@
       "text": "Text",
       "tool": "Tool",
       "toolDescription": "Reply content must be a JSON object or array with the fields id, name, arguments, and content",
-      "toolExampleContent": "Sunny"
+      "toolExampleContent": "Sunny",
+      "file": "File",
+      "fileDescription": "Reply content must be file IDs, file URLs, or file objects containing file_id (arrays supported); only accessible files can be replied"
     },
     "content": {
       "label": "Reply content",
       "placeholder": "Reply content can reference system variables, such as {reference}",
       "htmlPlaceholder": "HTML content can reference system variables, such as {reference}",
+      "filePlaceholder": "File IDs separated by commas; can reference system variables, such as {reference}",
       "requiredMessage": "Reply content is required"
     }
   },

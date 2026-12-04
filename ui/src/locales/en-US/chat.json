@@ -98,6 +98,11 @@
     "loadFailedMessage": "Failed to load PDF",
     "renderFailedMessage": "PDF rendering failed"
   },
+  "filePreview": {
+    "loading": "Loading file...",
+    "loadFailedMessage": "Failed to load file",
+    "truncatedMessage": "Only the first {rows} rows and {columns} columns are shown. Download the file to view all content."
+  },
   "share": {
     "label": "Share",
     "title": "Shared chat",

@@ -32,8 +32,10 @@ const config: JsonObjectSchema = {
     reply_type: { type: 'string', enum: ['content', 'referencing'], description: 'content 输出文本，referencing 直接输出入参 value' },
     content_type: {
       type: 'string',
-      enum: ['TEXT', 'HTML', 'TOOL'],
-      description: '回复内容格式：TEXT 文本，HTML 富文本，TOOL 工具调用列表（把入参 value 当 [{ id, name, arguments, content }] 输出成工具卡片）',
+      enum: ['TEXT', 'HTML', 'TOOL', 'FILE'],
+      description:
+        '回复内容格式：TEXT 文本，HTML 富文本，TOOL 工具调用列表（把入参 value 当 [{ id, name, arguments, content }] 输出成工具卡片），' +
+        'FILE 文件（引用上游的文件变量，如 image_list / audio_list / document_list，按 file_id 鉴权后输出文件卡片）',
     },
     content: { type: 'string', description: 'reply_type=content 时的回复文本，可内嵌入参 materials 的 {{节点名称.字段}}' },
     is_result: { type: 'boolean', description: '是否输出给用户，默认 true' },
@@ -44,7 +46,7 @@ const config: JsonObjectSchema = {
 const returns: JsonObjectSchema = {
   type: 'object',
   properties: {
-    answer: { type: 'any', description: '输出的内容：文本（TEXT/HTML）或工具调用列表（TOOL）' },
+    answer: { type: 'any', description: '输出的内容：文本（TEXT/HTML）、工具调用列表（TOOL）或文件列表 [{ file_id, name, url, size }]（FILE）' },
   },
   additionalProperties: false,
 }
@@ -52,13 +54,13 @@ const returns: JsonObjectSchema = {
 function useAgent(context: NodeAgentContext) {
   return useNodeAgent(context, {
     prompt: [
-      'reply-node（指定回复）：不调用模型，把固定文本（content）或上游变量（referencing）直接输出给用户；内容类型可选文本 / 富文本 / 工具卡片（TOOL，引用工具调用列表 [{ id, name, arguments, content }] 输出工具卡片）。',
+      'reply-node（指定回复）：不调用模型，把固定文本（content）或上游变量（referencing）直接输出给用户；内容类型可选文本 / 富文本 / 工具卡片（TOOL，引用工具调用列表 [{ id, name, arguments, content }] 输出工具卡片）/ 文件（FILE，引用上游文件变量输出文件卡片）。',
     ].join('\n'),
     tools: [
       {
         name: 'update',
         description:
-          '配置当前指定回复节点：直接输出文本（content）或上游变量（referencing）、回复内容格式（TEXT/HTML/TOOL），以及是否输出给用户。只传要设置的字段，其余保持不变。' +
+          '配置当前指定回复节点：直接输出文本（content）或上游变量（referencing）、回复内容格式（TEXT/HTML/TOOL/FILE），以及是否输出给用户。只传要设置的字段，其余保持不变。' +
           '写入后自动校验，通过即配置完成并交付本节点的输出字段；不通过返回 error 继续修。',
         parameters: config,
         apply: async (args) => {
@@ -74,8 +76,7 @@ function useAgent(context: NodeAgentContext) {
             if (error) return new ErrorResult(error)
           }
           const nodeData = readNodeData<Record<string, unknown>>(node)
-          const content_type =
-            args.content_type === 'HTML' || args.content_type === 'TOOL' ? args.content_type : (nodeData.content_type ?? 'TEXT')
+          const content_type = ['HTML', 'TOOL', 'FILE'].includes(String(args.content_type)) ? args.content_type : (nodeData.content_type ?? 'TEXT')
           writeNodeProperties(node, {
             node_data: {
               ...nodeData,
