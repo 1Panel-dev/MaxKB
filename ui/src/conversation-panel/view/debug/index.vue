@@ -12,7 +12,7 @@ import ConversationLayout from '../../core/layout/index.vue'
 import { CONVERSATION_LIST_KEY } from '../../left-sidebar/conversation-list/index'
 import ConversationList from '../../left-sidebar/conversation-list/index.vue'
 import ChatPanel from '../../main/chat-panel/index.vue'
-import { RIGHT_SIDEBAR_KEY } from '../../right-sidebar/index'
+import { RIGHT_SIDEBAR_KEY, bindFilePreviewLeftSide } from '../../right-sidebar/index'
 import RightSidebar from '../../right-sidebar/index.vue'
 import { DEVICE_KEY, VIEW_KEY, VIEW_TYPE, createDeviceType } from '../index.ts'
 import { createDebugConversation } from './index'
@@ -56,6 +56,8 @@ const leftMode = computed(() => (debug.expanded.value ? 'push' : 'drawer'))
 const rightMode = computed(() => (debug.expanded.value ? 'push' : 'drawer'))
 // 左栏为抽屉即手机端
 provide(DEVICE_KEY, createDeviceType(leftMode))
+// 挤压态下文件预览与左侧栏互相让位
+bindFilePreviewLeftSide(bundle.rightSidebar, bundle.list.leftSideOpen, () => leftMode.value === 'push')
 
 // 抽屉态:遮罩点击 / 切换会话 → 收起
 const closeDrawers = () => {
@@ -85,9 +87,13 @@ watch([() => bundle.list.currentChatId.value, () => bundle.list.composerResetSig
         <ConversationLayout
           :left-open="bundle.list.leftSideOpen.value"
           :right-open="bundle.rightSidebar.rightSideOpen.value"
+          :right-width="bundle.rightSidebar.rightWidth.value"
+          :right-resizable="bundle.rightSidebar.rightResizable.value"
           :left-mode="leftMode"
           :right-mode="rightMode"
           @mask-click="closeDrawers"
+          @right-resize="bundle.rightSidebar.resizeRight"
+          @right-resize-reset="bundle.rightSidebar.resetRightWidth"
         >
           <template #left><ConversationList /></template>
           <template #main>
