@@ -53,15 +53,13 @@ THUMBNAIL_SIZE = 64
 
 
 def get_image_document_thumbnail(file: File) -> bytes:
-    if (
-        file.source_type not in (FileSourceType.DOCUMENT, FileSourceType.PARAGRAPH, FileSourceType.KNOWLEDGE)
-        or Path(file.file_name).suffix.lower() not in SUPPORTED_IMAGE_EXTENSIONS
-    ):
+    if file.source_type not in (FileSourceType.DOCUMENT, FileSourceType.PARAGRAPH, FileSourceType.KNOWLEDGE):
         raise NotFound404(404, _("File not found"))
 
     def render() -> bytes:
         source = file.get_bytes()
         try:
+            # Stored filenames may have legacy or misspelled extensions. Identify the format from the image bytes.
             with Image.open(BytesIO(source), formats=tuple(IMAGE_FORMAT_EXTENSIONS)) as image:
                 image.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE))
                 thumbnail = ImageOps.exif_transpose(image).convert("RGBA")

@@ -136,3 +136,15 @@ class ImageThumbnailTests(SimpleTestCase):
         self.read_bytes.return_value = b"invalid image"
         with self.assertRaises(NotFound404):
             FileSerializer.Operate(data={"id": self.file.id}).get(thumbnail=True)
+
+    def test_stored_jpeg_with_misspelled_extension_has_a_thumbnail(self):
+        self.file.file_name = "photo.ipg"
+        source = BytesIO()
+        Image.new("RGB", (160, 80)).save(source, "JPEG")
+        self.read_bytes.return_value = source.getvalue()
+
+        response = self.get_thumbnail()
+
+        self.assertEqual(response.status_code, 200)
+        with Image.open(BytesIO(response.content)) as image:
+            self.assertEqual((image.format, image.size), ("PNG", (64, 32)))
