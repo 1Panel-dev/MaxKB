@@ -180,21 +180,14 @@ CSS 自定义属性同样按变量名排序。嵌套选择器、伪类和媒体�
 | `flex-column`       | Flex 布局，纵向排列，等价于 `flex flex-col`       |
 | `flex-wrap`         | 横向排列，自动换行，行间距为 8px                  |
 
-普通布局中的 `flex items-center` 统一使用 `flex-align-center`；间距、尺寸继续组合原子类。
-该工具类仅设置 `display: flex` 和 `align-items: center`，不设置方向、主轴对齐或间距；
-`inline-flex items-center` 保留原写法，不替换为块级 Flex 布局。
-仅在布局语义与工具类完全一致时使用。需要覆盖排列方向或对齐方式的响应式布局继续组合 Tailwind
-原子类，不为少量差异继续增加相似工具类。
+静态横向居中用 flex-align-center（仅设置 display、align-items），静态纵向布局用 flex-column
+（仅设置 display、flex-direction）；尺寸、间距和剩余空间另行组合。inline-flex 保留原写法，
+响应式或动态切换方向／对齐时继续使用原子类，双轴居中的纵向布局用 flex-col-center。
+不为少量差异新增相似工具类。
 
-静态纵向 Flex 布局中的 `flex flex-col` 统一使用 `flex-column`，仅设置 `display: flex`
-和 `flex-direction: column`；`gap-*`、`flex-1`、`min-h-0` 等按实际需要单独组合。
-动态或响应式切换方向继续使用内置 `flex-col`，不改变该类仅设置排列方向的含义；
-双轴居中的纵向布局继续使用 `flex-col-center`。
-
-子元素自然按块级纵向排列、仅需要上下间距时，优先使用 `space-y-*`，不额外引入 Flex。
-`space-y-*` 通过直接子元素的外边距提供间距，不负责换行、拉伸或剩余高度分配；
-有 `flex-1`、`self-*`、滚动高度约束、行内子元素或子元素外边距依赖时，不直接替换
-`flex-column gap-*`。条件显隐和第三方组件场景需检查实际渲染结构及间距。
+自然块级排列仅需上下间距时用 space-y-_；它只通过直属子元素的 margin 提供间距，不负责
+换行、拉伸或剩余高度。有 flex-1、self-_、滚动高度、行内元素或子项 margin 依赖时，
+不直接替换 flex-column gap-\*；条件显隐和第三方组件须检查实际 DOM。
 
 ## 常用卡片样式
 

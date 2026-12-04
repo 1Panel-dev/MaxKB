@@ -62,26 +62,9 @@ MkTable 的服务端排序列声明 `sortable` 即可，由组件统一转换为
 不要在业务代码中直接初始化 SortableJS 或重复实现 DOM 还原和数组移动。目录树继续使用
 `@he-tree/vue` 的树形拖拽协议。
 
-```ts
-import { ref } from 'vue'
-import { useSortable } from '@/utils/use-sortable'
-
-const rowContainer = ref<HTMLElement>()
-const taskRows = ref([
-  { id: 'a', name: '任务 A' },
-  { id: 'b', name: '任务 B' },
-])
-const sortDisabled = ref(false)
-
-useSortable(rowContainer, taskRows, () => ({
-  handle: '.task-drag-handle',
-  draggable: '> .task-row',
-  disabled: sortDisabled.value,
-  onReorder: ({ oldIndex, newIndex, data }) => {
-    // data 已经完成排序，可在这里保存新顺序，不要再次 splice。
-  },
-}))
-```
+调用 useSortable(container, rows, options)：container 为容器 Ref 或 getter，rows 为列表 Ref，
+options 中用 handle／draggable 指定手柄和行，disabled 控制禁用，onReorder 保存新顺序。
+库已更新数组，回调不得再次 splice。
 
 容器的直属可拖动元素应与数组逐项对应，Vue 渲染使用稳定业务 ID 作为 `key`；添加按钮等
 操作元素放在行容器之外。容器参数支持模板 Ref 或返回 HTMLElement 的 getter，适配 `v-if`
