@@ -9,7 +9,7 @@ import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, ProxyOptions, ViteDevServer } from 'vite'
 
 const envDir = './env'
-const defaultBackendTarget = 'https://mkv3-ee.fit2cloud.cn/'
+const defaultBackendTarget = 'http://127.0.0.1:8080/'
 const projectRoot = fileURLToPath(new URL('.', import.meta.url))
 
 const renameHtmlPlugin = (outDir: string, entry: string) => {
