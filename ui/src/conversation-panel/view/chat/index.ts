@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { ShareLinkStore } from '../../components/message-list/share/index'
 import type { ConversationApiAdapter, ConversationAppInfo } from '../../core/types'
-import type { GetChatUserProfile } from '../index'
+import type { GetChatUserProfile, GetFileRequestHeaders } from '../index'
 import type { ConversationBundle } from '../types'
 import type { LocationQuery } from 'vue-router'
 import { FILE_SOURCE_TYPE } from '@/api/enums'
@@ -63,6 +63,12 @@ export function createChatUserProfileGetter(): GetChatUserProfile {
     const profile = user.chatUserProfile ?? (await user.loadCurrentUser().catch(() => null))
     return profile?.username ? profile : null
   }
+}
+
+/** 文件请求头取当前对话用户 token，与 Chat API 请求一致。 */
+export function createChatFileRequestHeaders(): GetFileRequestHeaders {
+  const { auth } = useStore()
+  return (): Record<string, string> => (auth.token ? { Authorization: `Bearer ${auth.token}` } : {})
 }
 
 /**

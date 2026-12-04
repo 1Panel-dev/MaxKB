@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import type { PreviewFile } from '../../index'
-import { fetchPreviewFile, usePreviewLoader } from '../../loader'
+import { usePreviewLoader } from '../../loader'
 import FilePreviewStatus from '../../status.vue'
 import { WORD_PREVIEW_SRCDOC, fitWordPages, renderWordDocument } from './word'
 
@@ -9,13 +9,7 @@ defineOptions({ name: 'FilePreviewWord' })
 
 const props = defineProps<{ file: PreviewFile }>()
 
-const {
-  data: wordDocument,
-  loading,
-  error,
-  fail,
-  signal,
-} = usePreviewLoader(async (signal) => (await fetchPreviewFile(props.file.url, signal)).arrayBuffer())
+const { data: wordDocument, loading, error, fail, signal } = usePreviewLoader(async (fetchFile) => (await fetchFile(props.file.url)).arrayBuffer())
 // 下载完成后 iframe 加载并绘制，绘制期间保持加载状态
 const rendering = ref(true)
 // 页面随 iframe 宽度缩放（面板拖拽、全屏切换时重新计算）

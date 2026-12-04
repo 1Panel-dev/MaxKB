@@ -57,8 +57,8 @@ onBeforeUnmount(() => {
             <MkIcon name="icon_download_outlined" size="18" />
           </el-button>
         </MkTooltip>
-        <!-- 全屏预览 -->
-        <MkTooltip :content="t('common.actions.fullscreen')">
+        <!-- 全屏预览；浏览器不允许全屏时不显示 -->
+        <MkTooltip v-if="fullscreen.enabled" :content="t('common.actions.fullscreen')">
           <el-button text @click="fullscreen.toggle()" class="ml-0!">
             <MkIcon name="icon_window-new_outlined" size="18" />
           </el-button>

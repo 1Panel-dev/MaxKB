@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import type { PreviewFile } from '../../index'
 import SheetTable from '../../components/sheet-table/index.vue'
-import { fetchPreviewFile, usePreviewLoader } from '../../loader'
+import { usePreviewLoader } from '../../loader'
 import FilePreviewStatus from '../../status.vue'
 
 defineOptions({ name: 'FilePreviewExcel' })
@@ -13,9 +13,9 @@ const {
   data: sheets,
   loading,
   error,
-} = usePreviewLoader(async (signal) => {
+} = usePreviewLoader(async (fetchFile) => {
   // xlsx 解析模块（exceljs、图表）首次预览时才加载
-  const [response, { loadXlsxSheets }] = await Promise.all([fetchPreviewFile(props.file.url, signal), import('./xlsx')])
+  const [response, { loadXlsxSheets }] = await Promise.all([fetchFile(props.file.url), import('./xlsx')])
   return loadXlsxSheets(await response.arrayBuffer())
 })
 const activeSheet = ref('')

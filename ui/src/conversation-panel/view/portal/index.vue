@@ -15,8 +15,8 @@ import PortalApplicationPanel from '../../main/portal-application-panel/index.vu
 import PortalChatPanel from '../../main/portal-chat-panel/index.vue'
 import { RIGHT_SIDEBAR_KEY, bindFilePreviewLeftSide } from '../../right-sidebar/index'
 import RightSidebar from '../../right-sidebar/index.vue'
-import { createChatUserProfileGetter } from '../chat/index'
-import { CHAT_USER_PROFILE_KEY, DEVICE_KEY, SHOW_SHARE_KEY, VIEW_KEY, VIEW_TYPE, createDeviceType } from '../index.ts'
+import { createChatFileRequestHeaders, createChatUserProfileGetter } from '../chat/index'
+import { CHAT_USER_PROFILE_KEY, DEVICE_KEY, FILE_REQUEST_HEADERS_KEY, SHOW_SHARE_KEY, VIEW_KEY, VIEW_TYPE, createDeviceType } from '../index.ts'
 import { createPortalConversation } from './index'
 
 const applicationSelectorRef = ref<InstanceType<typeof SelectApplicationDrawer>>()
@@ -51,6 +51,8 @@ provide(
 )
 // HTML 内容 iframe 内 chatUserProfile() 取当前对话用户
 provide(CHAT_USER_PROFILE_KEY, createChatUserProfileGetter())
+// 预览、下载回答中的文件时用请求头携带 token，iframe 嵌入第三方页面时不依赖跨站 cookie
+provide(FILE_REQUEST_HEADERS_KEY, createChatFileRequestHeaders())
 // 响应式:窄屏 drawer,宽屏 push
 const BREAKPOINT = 768
 const isMobile = ref(window.innerWidth < BREAKPOINT)

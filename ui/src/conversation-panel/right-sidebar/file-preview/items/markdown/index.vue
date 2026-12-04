@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type { PreviewFile } from '../../index'
-import { fetchPreviewFile, usePreviewLoader } from '../../loader'
+import { usePreviewLoader } from '../../loader'
 import FilePreviewStatus from '../../status.vue'
 
 defineOptions({ name: 'FilePreviewMarkdown' })
 
 const props = defineProps<{ file: PreviewFile }>()
 
-const { data: text, loading, error } = usePreviewLoader(async (signal) => (await fetchPreviewFile(props.file.url, signal)).text())
+const { data: text, loading, error } = usePreviewLoader(async (fetchFile) => (await fetchFile(props.file.url)).text())
 </script>
 
 <template>

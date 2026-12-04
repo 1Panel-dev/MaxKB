@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PreviewFile } from '../../index'
 import SheetTable from '../../components/sheet-table/index.vue'
-import { fetchPreviewFile, usePreviewLoader } from '../../loader'
+import { usePreviewLoader } from '../../loader'
 import FilePreviewStatus from '../../status.vue'
 import { loadCsvSheet } from './csv'
 
@@ -13,7 +13,7 @@ const {
   data: sheet,
   loading,
   error,
-} = usePreviewLoader(async (signal) => loadCsvSheet(props.file.name, await (await fetchPreviewFile(props.file.url, signal)).arrayBuffer()))
+} = usePreviewLoader(async (fetchFile) => loadCsvSheet(props.file.name, await (await fetchFile(props.file.url)).arrayBuffer()))
 </script>
 
 <template>

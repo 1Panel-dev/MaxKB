@@ -121,8 +121,8 @@ export function createPdfRenderer() {
     resizeTimer = window.setTimeout(redraw, 200)
   })
 
-  /** target 为放置页面的容器，scrollTarget 为其滚动容器，用于重绘后保持滚动位置。 */
-  async function render(target: HTMLElement, scrollTarget: HTMLElement, url: string) {
+  /** target 为放置页面的容器，scrollTarget 为其滚动容器，用于重绘后保持滚动位置；httpHeaders 随文件请求发送。 */
+  async function render(target: HTMLElement, scrollTarget: HTMLElement, url: string, httpHeaders?: Record<string, string>) {
     const current = ++token
     resizeObserver.disconnect()
     await releaseDocument()
@@ -135,7 +135,7 @@ export function createPdfRenderer() {
     try {
       const pdfJs = await loadPdfJs()
       if (current !== token) return
-      const task = pdfJs.getDocument({ url, enableXfa: false })
+      const task = pdfJs.getDocument({ url, httpHeaders, enableXfa: false })
       loadingTask = task
       pdfDocument = await task.promise
       if (current !== token) return
@@ -162,6 +162,8 @@ export function createPdfRenderer() {
 /** 全屏切换：仅作用于预览区域，退出全屏后由渲染器按新宽度重绘。 */
 export function createFullscreenToggle() {
   const isFullscreen = ref(false)
+  /** 页面允许全屏；以 iframe 嵌入且未授权 fullscreen、或 iOS Safari 等不支持元素全屏时为 false，调用方据此隐藏全屏入口 */
+  const enabled = document.fullscreenEnabled
   let element: HTMLElement | null = null
 
   const sync = () => {
@@ -189,5 +191,5 @@ export function createFullscreenToggle() {
     }
   }
 
-  return { isFullscreen, bind, unbind, toggle }
+  return { isFullscreen, enabled, bind, unbind, toggle }
 }

@@ -53,6 +53,18 @@ export function useChatUserProfileGetter(): GetChatUserProfile {
   return inject(CHAT_USER_PROFILE_KEY, () => Promise.resolve(null))
 }
 
+/**
+ * 读取对话中文件（预览、下载）时附带的请求头。对话页以 iframe 嵌入第三方页面时，浏览器可能不发送跨站的文件凭证 cookie，
+ * 由 Chat 入口提供当前 token；Admin 调试、日志不嵌入第三方页面，不提供，只依赖 cookie。
+ */
+export type GetFileRequestHeaders = () => Record<string, string>
+
+export const FILE_REQUEST_HEADERS_KEY: InjectionKey<GetFileRequestHeaders> = Symbol('conversation-file-request-headers')
+
+export function useFileRequestHeaders(): GetFileRequestHeaders {
+  return inject(FILE_REQUEST_HEADERS_KEY, () => () => ({}), true)
+}
+
 /** 是否显示进入分享选择的入口；Chat、Portal 视图按智能体的 show_share 提供，调试、日志等视图不提供即不显示。 */
 export const SHOW_SHARE_KEY: InjectionKey<Readonly<Ref<boolean>>> = Symbol('conversation-show-share')
 
