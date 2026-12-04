@@ -66,6 +66,7 @@ OSS 文件接口。前端业务接口需要可用的后端服务。
 默认构建分别输出 `dist/admin/index.html` 和 `dist/chat/index.html`，HTML 由构建插件统一重命名。
 静态资源使用相对路径（`base: './'`）；部署时仍需为 History 路由配置对应入口回退，
 并由部署服务转发 API 和文件请求。Vite 的开发代理不会随静态构建产物部署。
+外置语言包由部署服务提供，目录和索引格式见[外置语言包](src/locales/LOCALE_README.md#外置语言包)。
 
 ## 界面语言
 

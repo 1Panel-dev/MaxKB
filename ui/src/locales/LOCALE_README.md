@@ -228,24 +228,25 @@ Vue 组件显式导入 `useI18n`，使用 `useI18n({ useScope: 'global' })`；�
 
 ## 语言状态
 
-Admin 和 Chat 各自在独立页面调用 `createAppI18n` 创建实例并连接自己的 User Store。模块导出的 `t` 来自当前页面创建的实例。
-Store 是语言状态来源，通过 setLanguage 更新，不能直接修改 Vue I18n 的 locale。
-App.vue 通过当前 locale 配置 Element Plus，并注册 Day.js 的 zh-cn、zh-tw 日期语言包；
-英文使用内置 en。日期组件按当前 Element Plus 语言读取日期文案，不修改时区及原始值。
-初始化同时维护 html.lang。Markdown 编辑器与预览读取当前应用的 locale，繁体映射为 zh-TW，
-语言包在入口通过 configureMarkdownEditor 注册，不跟随语言切换重复初始化或重建编辑器。
+每个入口以自己的 User Store 创建 createAppI18n 实例，模块导出的 t 属于当前入口。
+语言只通过 Store.setLanguage 更新，不直接修改 Vue I18n.locale；初始化和切换同时更新 html.lang。
 
-Admin 使用 MaxKB-locale，初始化按本地缓存、浏览器语言、默认中文选择，加载账号后继续采用账号语言。
-Chat（单应用与门户）不读写浏览器语言缓存，初始化使用浏览器语言。
-加载当前对话用户档案后，优先应用账号 language；档案未提供语言时保留当前语言。
-Chat 入口调用 `createAppI18n(user, null)`，不监听浏览器语言缓存变化。
-英语变体归一为 en-US；zh-Hant、zh-TW、zh-HK、zh-MO 归一为 zh-Hant，
-显式 zh-Hans 优先使用简体；其他语言按上述外置包注册与回退规则解析。Element Plus 的繁体映射为 zh-tw。
-Admin 跨标签页同步 MaxKB-locale 的变化。请求头复用原请求层的 user.language。
-登录前的语言选择在 Admin 保存到浏览器缓存，在 Chat 仅更新当前内存状态；头部菜单调用当前账号语言接口，
-成功后同步 Store 和用户档案，Admin 同时更新本地偏好，不刷新页面。Admin 和 Chat 后续加载账号时继续采用已保存的账号语言。
+| 行为         | Admin                                | Chat（单应用／门户）                      |
+| ------------ | ------------------------------------ | ----------------------------------------- |
+| 初始语言     | MaxKB-locale → 浏览器语言 → 默认中文 | 浏览器语言，不读写语言缓存                |
+| 加载用户档案 | 使用账号 language                    | 有 language 则使用，否则保留当前语言      |
+| 登录前选择   | 写入本地缓存                         | 只更新内存                                |
+| 账号菜单保存 | 接口成功后同步 Store、档案和缓存     | 接口成功后同步 Store 和档案               |
+| 跨标签页     | 监听 MaxKB-locale                    | createAppI18n(user, null)，不监听语言缓存 |
 
-`src/main.ts`、`src/chat.ts` 的 import、样式、初始化和插件注册顺序始终保持，新增国际化内容也不得重排。
+保存语言不刷新页面，后续档案加载继续采用账号语言；请求头沿用 user.language。
+英语变体归 en-US，zh-Hant／TW／HK／MO 归 zh-Hant，显式 zh-Hans 优先简体；
+其余语言按[外置包规则](#外置语言包)解析和回退。
+
+App.vue 按 locale 配置 Element Plus；Day.js 使用 zh-cn／zh-tw 和内置 en，不改变时区或数据值。
+Markdown 语言包由入口 configureMarkdownEditor 注册，繁体映射 zh-TW；切换语言只更新属性，不重建编辑器。
+外置语言缺少编辑器语言包时回退默认语言。
+入口 import、样式、初始化和插件注册顺序遵循 [AGENTS.md](../../AGENTS.md#import-顺序)，不得因国际化重排。
 
 ## 公共能力与资源组件
 
