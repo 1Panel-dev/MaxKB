@@ -32,8 +32,8 @@ export function createPptRenderer() {
     viewer = null
   }
 
-  /** target 为放置幻灯片的容器，scrollTarget 为其滚动容器，用于按可见区域挂载幻灯片。 */
-  async function render(target: HTMLElement, scrollTarget: HTMLElement, url: string) {
+  /** target 为放置幻灯片的容器，scrollTarget 为其滚动容器，用于按可见区域挂载幻灯片；headers 随文件请求发送。 */
+  async function render(target: HTMLElement, scrollTarget: HTMLElement, url: string, headers?: Record<string, string>) {
     const current = ++token
     release()
     target.replaceChildren()
@@ -43,7 +43,7 @@ export function createPptRenderer() {
     const controller = new AbortController()
     abortController = controller
     try {
-      const response = await fetch(url, { signal: controller.signal })
+      const response = await fetch(url, { headers, signal: controller.signal })
       if (!response.ok) throw new Error(String(response.status))
       const [data, { PptxViewer, RECOMMENDED_ZIP_LIMITS }] = await Promise.all([response.arrayBuffer(), loadPptxRenderer()])
       if (current !== token) return

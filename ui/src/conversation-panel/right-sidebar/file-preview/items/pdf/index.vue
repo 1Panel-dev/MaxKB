@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { PreviewFile } from '../../index'
+import { useFileRequestHeaders } from '../../../../view/index'
 import { createPdfRenderer } from '../../../knowledge-source/document-preview/index'
 import FilePreviewStatus from '../../status.vue'
 
@@ -9,13 +10,14 @@ defineOptions({ name: 'FilePreviewPdf' })
 const props = defineProps<{ file: PreviewFile }>()
 
 const pdfRenderer = createPdfRenderer()
+const getFileRequestHeaders = useFileRequestHeaders()
 const { loading, error } = pdfRenderer
 const scrollRef = useTemplateRef<HTMLElement>('scrollRef')
 const pagesRef = useTemplateRef<HTMLElement>('pagesRef')
 
 // 挂载后逐页绘制；滚动容器用于按可见区域绘制及宽度变化时重绘
 onMounted(() => {
-  if (pagesRef.value && scrollRef.value) void pdfRenderer.render(pagesRef.value, scrollRef.value, props.file.url)
+  if (pagesRef.value && scrollRef.value) void pdfRenderer.render(pagesRef.value, scrollRef.value, props.file.url, getFileRequestHeaders())
 })
 onBeforeUnmount(() => void pdfRenderer.destroy())
 </script>

@@ -21,6 +21,20 @@ from maxkb.const import CONFIG
 from oss.serializers.file import FileSerializer, get_url_content
 
 
+FILE_AUTH_COOKIE = "mk_file_auth"
+
+
+def get_file_auth(request: Request):
+    """
+    读取文件凭证：优先使用 Authorization 请求头中的 Bearer token，没有时使用 cookie。
+    对话页以 iframe 嵌入第三方页面时，浏览器可能不发送跨站 cookie，前端改用请求头携带同一个 token。
+    """
+    scheme, _separator, token = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() == "bearer" and token.strip():
+        return token.strip()
+    return request.COOKIES.get(FILE_AUTH_COOKIE)
+
+
 class FileRetrievalView(APIView):
     @extend_schema(
         methods=["GET"],
@@ -41,7 +55,7 @@ class FileRetrievalView(APIView):
                 "http_range": request.headers.get("Range", ""),
             }
         ).get(
-            mk_file_auth=request.COOKIES.get("mk_file_auth"),
+            mk_file_auth=get_file_auth(request),
             thumbnail=request.query_params.get("variant") == "thumbnail",
         )
 

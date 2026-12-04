@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { FilePreviewType } from './index'
 import type { Component } from 'vue'
-import { useViewType } from '@/conversation-panel/view/index'
+import { useFileRequestHeaders, useViewType } from '@/conversation-panel/view/index'
 import { useRightSidebarStore } from '../index'
 import { createFullscreenToggle } from '../knowledge-source/document-preview/index'
 import CsvItem from './items/csv/index.vue'
@@ -14,12 +14,13 @@ import PdfItem from './items/pdf/index.vue'
 import PptItem from './items/ppt/index.vue'
 import TextItem from './items/text/index.vue'
 import WordItem from './items/word/index.vue'
-import { downloadByURL } from '@/utils/common'
+import { downloadChatFile } from './loader'
 
 defineOptions({ name: 'FilePreview' })
 
 const { t } = useI18n({ useScope: 'global' })
 const viewType = useViewType()
+const getFileRequestHeaders = useFileRequestHeaders()
 const { filePreview, closeRightSide } = useRightSidebarStore()
 const { previewFile, previewType } = filePreview
 const fullscreen = createFullscreenToggle()
@@ -42,7 +43,7 @@ const previewRenderer = computed(() => (previewType.value ? previewRenderers[pre
 // 下载当前预览的原文件
 const downloadFile = () => {
   const file = previewFile.value
-  if (file?.url) downloadByURL(file.url, file.name)
+  if (file?.url) void downloadChatFile(file.url, file.name, getFileRequestHeaders())
 }
 
 // 全屏只作用于预览区域
@@ -69,8 +70,8 @@ onBeforeUnmount(() => fullscreen.unbind())
             <MkIcon name="icon_download_outlined" size="18" />
           </el-button>
         </MkTooltip>
-        <!-- 全屏预览 -->
-        <MkTooltip :content="t('common.actions.fullscreen')">
+        <!-- 全屏预览；浏览器不允许全屏时不显示 -->
+        <MkTooltip v-if="fullscreen.enabled" :content="t('common.actions.fullscreen')">
           <el-button text class="ml-0!" @click="fullscreen.toggle()">
             <MkIcon name="icon_window-new_outlined" size="18" />
           </el-button>

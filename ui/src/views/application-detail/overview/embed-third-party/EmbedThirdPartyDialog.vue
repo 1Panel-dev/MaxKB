@@ -49,7 +49,7 @@ src="${escape(embedUrl.href)}">
 src="${escape(chatUrl.href)}"
 style="width: 100%; height: 100%;"
 frameborder="0"
-allow="microphone">
+allow="microphone; fullscreen">
 </iframe>`
 })
 

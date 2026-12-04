@@ -6,8 +6,9 @@ import MkAudio from '@/components/global/mk-media-preview/MkAudio.vue'
 import MkVideo from '@/components/global/mk-media-preview/MkVideo.vue'
 import FileUploadCard from '@/components/mk-drag-upload/FileUploadCard.vue'
 import { getFilePreviewType } from '../../../right-sidebar/file-preview/index'
+import { downloadChatFile } from '../../../right-sidebar/file-preview/loader'
 import { useRightSidebarStoreOptional } from '../../../right-sidebar/index'
-import { downloadByURL } from '@/utils/common'
+import { useFileRequestHeaders } from '../../../view/index'
 import { getFileExtension, isAudio, isImage, isVideo } from '@/utils/icon'
 import { formatFileSize } from '@/utils/number'
 
@@ -20,6 +21,7 @@ const props = defineProps<{
 const { t } = useI18n({ useScope: 'global' })
 // 对话视图内可在右侧预览，工作流执行详情等无右侧栏时直接下载
 const rightSidebar = useRightSidebarStoreOptional()
+const getFileRequestHeaders = useFileRequestHeaders()
 
 type FileKind = 'image' | 'audio' | 'video' | 'file'
 
@@ -48,7 +50,7 @@ const imageSources = computed(() => imageFiles.value.map((file) => file.src))
 function openFile(file: ChatFile) {
   if (!file.url) return
   if (rightSidebar && getFilePreviewType(file.name)) rightSidebar.showFilePreview({ name: file.name, url: file.url })
-  else downloadByURL(file.url, file.name)
+  else void downloadChatFile(file.url, file.name, getFileRequestHeaders())
 }
 
 function getFileDescription(file: ChatFile) {
