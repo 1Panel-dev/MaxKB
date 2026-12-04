@@ -14,6 +14,7 @@ import ProblemApi from '@/api/admin/workspace/knowledge/problem'
 import SharedDocumentApi from '@/api/admin/workspace/shared/knowledge/document'
 import SharedParagraphApi from '@/api/admin/workspace/shared/knowledge/paragraph'
 import SharedProblemApi from '@/api/admin/workspace/shared/knowledge/problem'
+import { getDocumentListReturnLocation } from '@/views/knowledge-detail/library/document/pagination-return'
 
 const resourceConfigs = {
   workspace: { document: DocumentApi, paragraph: ParagraphApi, problem: ProblemApi },
@@ -53,7 +54,7 @@ function createDocumentDetailContext() {
   function handleBack() {
     const scope = route.meta.resourceScope
     if (!scope) throw new Error('Document detail resource scope is unavailable')
-    void router.push({
+    const documentList = {
       name: `${scope}-knowledge-document-list`,
       params: {
         ...(scope === 'workspace' || scope === 'workspace-shared' ? { workspaceId: route.params.workspaceId } : {}),
@@ -61,7 +62,8 @@ function createDocumentDetailContext() {
         type: route.params.type,
       },
       query: route.query,
-    })
+    }
+    void router.push(getDocumentListReturnLocation(router) ?? documentList)
   }
 
   return { resourceApi, handleBack }
