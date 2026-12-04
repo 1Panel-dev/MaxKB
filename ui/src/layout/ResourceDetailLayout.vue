@@ -46,7 +46,7 @@ function navigateToDetailMenu(detailMenuItem: LayoutMenuItem) {
 </script>
 
 <template>
-  <MkViewLayout :loading="props.loading" title="">
+  <MkViewLayout class="resource-detail-layout" :loading="props.loading" title="">
     <template #aside="{ Header }">
       <component :is="Header">
         <div class="flex-align-center min-w-0 gap-2">
@@ -74,3 +74,10 @@ function navigateToDetailMenu(detailMenuItem: LayoutMenuItem) {
     </template>
   </MkViewLayout>
 </template>
+
+<style scoped>
+/* 让有独立滚动区的详情子页使用正文滚动容器的可用高度。 */
+.resource-detail-layout :deep(main > .el-scrollbar > .el-scrollbar__wrap > .el-scrollbar__view:has(> .mk-scrollbar-fill-height)) {
+  height: 100%;
+}
+</style>

@@ -35,6 +35,7 @@ import ButtonExecutionRecord from './components/ButtonExecutionRecord.vue'
 import DocumentStatus from './components/DocumentStatus.vue'
 import DocumentTags from './components/DocumentTags.vue'
 import ButtonImportDocument from './import-document/ButtonImportDocument.vue'
+import { saveDocumentPagination, takeDocumentPagination } from './pagination-return'
 import { DOCUMENT_STATUS_FILTER_OPTIONS, DOCUMENT_STATUS_OPTIONS } from './status'
 import ButtonUploadDocument from './upload-document/ButtonUploadDocument.vue'
 import { DOCUMENT_HIT_HANDLING_LABELS } from '@/constants/document'
@@ -85,10 +86,15 @@ const { knowledge, resourceApi, routeNames, routeParams } = useKnowledgeDetailCo
 /* 文档分段入口：选择列与行内操作继续处理自身交互。 */
 function handleOpenParagraph(document: DocumentItem, column?: TableColumnCtx<DocumentItem> | null) {
   if (loading.value || operationLoading.value || column?.type === 'selection') return
-  void router.push({
+  const listLocation = route.fullPath
+  const { currentPage, pageSize } = paginationConfig.value
+  const detailLocation = {
     name: routeNames.value.paragraph,
     params: { ...routeParams.value, type: knowledgeType.value, documentId: document.id },
     query: route.query,
+  }
+  void router.push(detailLocation).then((failure) => {
+    if (!failure) saveDocumentPagination(router, listLocation, detailLocation, { currentPage, pageSize })
   })
 }
 
@@ -146,7 +152,13 @@ function handleCreateDocument(name: string) {
 /* 文档筛选与分页查询 */
 const loading = ref(false)
 const documentData = ref<DocumentItem[]>([])
-const paginationConfig = ref({ currentPage: 1, pageSize: 20, total: 0 })
+const savedPagination = takeDocumentPagination(router)
+const paginationConfig = ref({
+  currentPage: savedPagination?.currentPage ?? 1,
+  pageSize: savedPagination?.pageSize ?? 20,
+  total: 0,
+})
+
 const documentQuery = ref<Dict<unknown>>({})
 const orderBy = ref<string>()
 const creatorOptions = ref<OptionItem<string>[]>([])

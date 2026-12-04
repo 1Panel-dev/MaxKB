@@ -298,7 +298,9 @@ Workspace 共享覆盖 resourceScope，保留 Workspace scope 及知识库 activ
 设置只用 detailMenuVisible 控制菜单类型，不添加类型访问守卫。资料库 View 的目录是 library/tags，URL 仍为 tag。
 
 分段地址在各来源详情后追加 `/document/:documentId`，路由名为 `<resourceScope>-knowledge-paragraph`。
-与详情容器同级挂载，使用自身分段目录；配置 hidden 和 resourceDetailRoot，返回对应文档列表并保留 query。
+与详情容器同级挂载，使用自身分段目录，并配置 hidden 和 resourceDetailRoot。
+文档列表打开分段成功后临时保存分页。分段页返回时优先使用原列表地址，直接打开分段页时按资源范围进入对应列表并透传业务 query。
+列表在首次查询前一次性读取并清空从分段返回的分页快照。刷新或从其他页面进入时使用默认分页。
 全屏画布直接访问时检查真实知识库类型，非工作流返回转换页；返回导航集中在 workflow/knowledge/navigation.ts。
 菜单与路由存在不代表该范围全部 API 已支持，真实接口边界见 API 文档。
 
