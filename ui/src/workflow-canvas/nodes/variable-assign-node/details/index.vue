@@ -21,23 +21,27 @@ defineProps<{
     <!-- 输入参数 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('execution.details.inputParams') }}</h6>
-      <div class="space-y-2">
-        <p v-for="(assignment, assignmentIndex) in data.result_list" :key="assignmentIndex">
-          <span class="text-N600">{{ assignment.name }} ({{ assignment.input_type }})：</span>
-          {{ assignment.input_value }}
-        </p>
-      </div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        <div class="space-y-2">
+          <p v-for="(assignment, assignmentIndex) in data.result_list" :key="assignmentIndex">
+            <span class="text-N600">{{ assignment.name }} ({{ assignment.input_type }})：</span>
+            {{ assignment.input_value }}
+          </p>
+        </div>
+      </el-scrollbar>
     </div>
 
     <!-- 输出参数 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('execution.details.outputParams') }}</h6>
-      <div class="space-y-2">
-        <p v-for="(assignment, assignmentIndex) in data.result_list" :key="assignmentIndex">
-          <span class="text-N600">{{ assignment.name }} ({{ assignment.output_type }})：</span>
-          {{ assignment.output_value }}
-        </p>
-      </div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        <div class="space-y-2">
+          <p v-for="(assignment, assignmentIndex) in data.result_list" :key="assignmentIndex">
+            <span class="text-N600">{{ assignment.name }} ({{ assignment.output_type }})：</span>
+            {{ assignment.output_value }}
+          </p>
+        </div>
+      </el-scrollbar>
     </div>
   </DetailContainer>
 </template>

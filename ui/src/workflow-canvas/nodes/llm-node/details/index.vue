@@ -24,26 +24,32 @@ function formatJson(value: unknown) {
     <!-- 系统提示词 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.systemPrompt.label') }}</h6>
-      <div>{{ data.system || '-' }}</div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        {{ data.system || '-' }}
+      </el-scrollbar>
     </div>
     <!-- 用户提示词 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.userPrompt.label') }}</h6>
-      <div>{{ data.prompt || '-' }}</div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        {{ data.prompt || '-' }}
+      </el-scrollbar>
     </div>
 
-    <!-- 消息列表 -->
+    <!-- 上下文 -->
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.llm.context.label') }}</h6>
-      <div class="space-y-2">
-        <template v-if="data.message_list?.length > 0">
-          <p v-for="(message, messageIndex) in data.message_list" :key="messageIndex" class="whitespace-pre-wrap">
-            <span class="text-N600">{{ message.role }}：</span>
-            <span>{{ message.content }}</span>
-          </p>
-        </template>
-        <template v-else>-</template>
-      </div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        <div class="space-y-2">
+          <template v-if="data.message_list?.length > 0">
+            <p v-for="(message, messageIndex) in data.message_list" :key="messageIndex" class="whitespace-pre-wrap">
+              <span class="text-N600">{{ message.role }}：</span>
+              <span>{{ message.content }}</span>
+            </p>
+          </template>
+          <template v-else>-</template>
+        </div>
+      </el-scrollbar>
     </div>
     <!-- 结束原因 -->
     <div class="mk-gray-card-sm">
