@@ -33,22 +33,26 @@ const strategyLabel = (strategy?: string) => {
 
     <div v-for="(group, groupI) in data.group_list" :key="groupI" class="mk-gray-card-sm">
       <h6 class="mb-2">{{ group.label }} {{ t('execution.details.inputParams') }}</h6>
-      <div class="space-y-2">
-        <p v-for="(f, i) in group.variable_list" :key="i">
-          <span class="text-N600">{{ `${f.node_name}.${f.field}` }}：</span>
-          {{ f.value }}
-        </p>
-      </div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        <div class="space-y-2">
+          <p v-for="(f, i) in group.variable_list" :key="i">
+            <span class="text-N600">{{ `${f.node_name}.${f.field}` }}：</span>
+            {{ f.value }}
+          </p>
+        </div>
+      </el-scrollbar>
     </div>
 
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('execution.details.outputParams') }}</h6>
-      <div class="space-y-2">
-        <p v-for="(f, i) in data.result" :key="i">
-          <span class="text-N600">{{ i }}：</span>
-          {{ f }}
-        </p>
-      </div>
+      <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
+        <div class="space-y-2">
+          <p v-for="(f, i) in data.result" :key="i">
+            <span class="text-N600">{{ i }}：</span>
+            {{ f }}
+          </p>
+        </div>
+      </el-scrollbar>
     </div>
   </DetailContainer>
 </template>
