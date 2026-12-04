@@ -20,12 +20,12 @@ const tokenCount = computed(() => (props.data?.message_tokens || 0) + (props.dat
 </script>
 
 <template>
-  <div class="flex-between w-full">
-    <div class="flex-align-center gap-2">
-      <component :is="nodeIconComponent" v-if="nodeIconComponent" :size="24" />
-      <h6>{{ data.name }}</h6>
+  <div class="flex-between min-w-0 w-full gap-2">
+    <div class="flex-align-center min-w-0 gap-2">
+      <component :is="nodeIconComponent" v-if="nodeIconComponent" class="shrink-0" :size="24" />
+      <h6 class="truncate" :title="data.name">{{ data.name }}</h6>
     </div>
-    <div class="flex-align-center gap-3 text-N600">
+    <div class="flex-align-center shrink-0 gap-3 text-N600">
       <span v-if="showTokens">{{ formatTokenNumber(tokenCount) }} tokens</span>
       <span v-if="!isRunning">{{ data?.run_time?.toFixed(2) || '0.00' }} s</span>
 
