@@ -276,6 +276,9 @@ CSS 自定义属性同样按变量名排序。嵌套选择器、伪类和媒体�
 
 组件内需要展示滚动条时优先使用 Element Plus 的 `el-scrollbar`，保持滚动条样式和交互一致。
 
+页面有独立的内部滚动区时，可在 `MkViewLayout` 正文的根元素上添加 `mk-scrollbar-fill-height`。
+该元素须是 `el-scrollbar` 内容层的直接子元素，由 `app.scss` 将内容层高度约束为可用高度。
+
 `el-textarea` 保留原生文本域滚动，由 `element-plus.scss` 统一对齐 `el-scrollbar` 的外观：
 Chromium/Safari 使用 6px 滚动条、4px 圆角滑块和透明轨道，滑块复用 Element Plus 滚动条
 颜色与透明度变量，默认 30%、悬停 50%。Firefox 使用 `scrollbar-width: thin` 和
