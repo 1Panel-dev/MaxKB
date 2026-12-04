@@ -493,6 +493,11 @@ h6 {
 }
 
 /* scrollbar */
+// 让内部有独立滚动区的页面使用外层滚动容器的可用高度。
+.el-scrollbar__view:has(> .mk-scrollbar-fill-height) {
+  height: 100%;
+}
+
 // 让一些组件内部滚动条 不会限制在padding内，滚动条贴在最右侧
 .mk-scrollbar-right {
   &.el-scrollbar {

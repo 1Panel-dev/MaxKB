@@ -184,7 +184,7 @@ onMounted(() => loadChatUserGroups())
 </script>
 
 <template>
-  <div v-loading="loading" :inert="loading" class="-mx-6 -mb-6 flex min-h-0 flex-1">
+  <div v-loading="loading" :inert="loading" class="mk-scrollbar-fill-height -mx-6 -mb-6 flex min-h-0 flex-1">
     <aside class="flex-column w-sidebar-expanded shrink-0 border-r">
       <div class="shrink-0 p-4">
         <h4>{{ t('authorization.byGroup') }}</h4>
