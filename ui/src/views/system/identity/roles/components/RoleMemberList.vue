@@ -150,6 +150,7 @@ watch(
         v-if="currentRole.type !== ROLE_TYPE.ADMIN"
         prop="workspace_name"
         :label="t('workspace.title')"
+        class-name="border-l!"
         min-width="180"
         show-overflow-tooltip
       />
