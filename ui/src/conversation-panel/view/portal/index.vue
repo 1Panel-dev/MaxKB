@@ -13,7 +13,7 @@ import { PORTAL_CONVERSATION_LIST_KEY } from '../../left-sidebar/portal-conversa
 import PortalConversationList from '../../left-sidebar/portal-conversation-list/index.vue'
 import PortalApplicationPanel from '../../main/portal-application-panel/index.vue'
 import PortalChatPanel from '../../main/portal-chat-panel/index.vue'
-import { RIGHT_SIDEBAR_KEY } from '../../right-sidebar/index'
+import { RIGHT_SIDEBAR_KEY, bindFilePreviewLeftSide } from '../../right-sidebar/index'
 import RightSidebar from '../../right-sidebar/index.vue'
 import { createChatUserProfileGetter } from '../chat/index'
 import { CHAT_USER_PROFILE_KEY, DEVICE_KEY, SHOW_SHARE_KEY, VIEW_KEY, VIEW_TYPE, createDeviceType } from '../index.ts'
@@ -60,6 +60,8 @@ bundle.list.bindLeftSideMode(leftMode)
 const rightMode = computed(() => (isMobile.value ? 'drawer' : 'push'))
 // 左栏为抽屉即手机端
 provide(DEVICE_KEY, createDeviceType(leftMode))
+// 挤压态下文件预览与左侧栏互相让位
+bindFilePreviewLeftSide(bundle.rightSidebar, bundle.list.leftSideOpen, () => leftMode.value === 'push')
 
 const closeDrawers = () => {
   if (leftMode.value === 'drawer') bundle.list.leftSideOpen.value = false
@@ -89,9 +91,13 @@ watch([() => bundle.list.currentChatId.value, () => bundle.list.composerResetSig
   <ConversationLayout
     :left-open="bundle.list.leftSideOpen.value"
     :right-open="bundle.rightSidebar.rightSideOpen.value"
+    :right-width="bundle.rightSidebar.rightWidth.value"
+    :right-resizable="bundle.rightSidebar.rightResizable.value"
     :left-mode="leftMode"
     :right-mode="rightMode"
     @mask-click="closeDrawers"
+    @right-resize="bundle.rightSidebar.resizeRight"
+    @right-resize-reset="bundle.rightSidebar.resetRightWidth"
     class="portal"
   >
     <template #left><PortalConversationList /></template>
