@@ -115,6 +115,15 @@ def _in_root_resource(file, workflow_params):
             and str(file.source_id) == str(resource_id)
             and (file.meta or {}).get("chat_id") in (None, root_chat_id)
         )
+    if file.source_type == FileSourceType.CHAT:
+        # 根对话的文件(含工具等以其他身份上传到该对话的文件):入口已校验根对话归属发起者,
+        # 与 OSS 下载「能访问该对话即可访问其文件」一致
+        root_chat_id = workflow_params.get("root_chat_id")
+        return (
+            resource_type == ResourceType.APPLICATION
+            and bool(root_chat_id)
+            and str(file.source_id) == str(root_chat_id)
+        )
     if file.source_type == FileSourceType.TOOL:
         return resource_type == ResourceType.TOOL and str(file.source_id) == str(resource_id)
     knowledge_id = _get_file_knowledge_id(file)
@@ -129,7 +138,7 @@ def get_authorized_file(file_id, workflow_params):
     """
     工作流节点读取文件的唯一入口。允许:
     1. 发起者本人上传的文件,或本次运行(含嵌套子工作流)生成的文件
-    2. 根资源的文件(应用当前对话的文件、知识库文件、根应用/工具关联知识库的文件),
+    2. 根资源的文件(应用当前对话的文件,含他人身份上传到该对话的文件、知识库文件、根应用/工具关联知识库的文件),
        但他人运行时生成的工具/应用文件除外
     """
     workflow_params = workflow_params or {}

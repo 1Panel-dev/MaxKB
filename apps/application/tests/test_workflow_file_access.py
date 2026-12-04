@@ -53,8 +53,19 @@ class WorkflowFileAccessTests(SimpleTestCase):
         file = _file(FileSourceType.CHAT, CHAT, user_id=USER)
         self.assertIs(self._get(file, _app_root()), file)
 
-    def test_another_users_upload_is_denied(self):
-        self.assertDenied(_file(FileSourceType.CHAT, CHAT, user_id=OTHER_USER), _app_root())
+    def test_another_users_upload_to_root_chat_is_allowed(self):
+        # 工具等以其他身份上传到根对话的文件:与 OSS 下载一致,能访问该对话即可读取
+        file = _file(FileSourceType.CHAT, CHAT, user_id=OTHER_USER)
+        self.assertIs(self._get(file, _app_root()), file)
+        self.assertIs(self._get(file, _sub_tool(_app_root(), TOOL_A)), file)
+
+    def test_another_users_upload_to_other_chat_is_denied(self):
+        self.assertDenied(_file(FileSourceType.CHAT, OTHER_CHAT, user_id=OTHER_USER), _app_root())
+
+    def test_chat_file_is_denied_outside_application_root(self):
+        file = _file(FileSourceType.CHAT, CHAT, user_id=OTHER_USER)
+        self.assertDenied(file, root_context("SYSTEM_USER", USER, WorkflowType.TOOL, TOOL_A))
+        self.assertDenied(file, root_context("SYSTEM_USER", USER, WorkflowType.KNOWLEDGE, KNOWLEDGE))
 
     @patch("application.workflow.file_access._is_knowledge_bound", return_value=False)
     def test_unbound_knowledge_source_file_is_denied(self, _bound):

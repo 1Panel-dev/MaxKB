@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { Component } from 'vue'
 import EchartsItem from './items/echarts.vue'
 import FailureItem from './items/failure.vue'
+import FileItem from './items/file.vue'
 import FormItem from './items/form.vue'
 import GroupToolItem from './items/group-tool/index.vue'
 import GroupItem from './items/group/index.vue'
@@ -21,6 +22,7 @@ const props = defineProps<{
 const typeRenderers: Partial<Record<string, Component>> = {
   TEXT: TextItem,
   HTML: HtmlItem,
+  FILE: FileItem,
   ECHARTS: EchartsItem,
   REASONING: ReasoningItem,
   TOOL: ToolItem,

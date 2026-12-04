@@ -14,11 +14,12 @@ interface ContentItem {
 
 const props = defineProps<{ contentList: ContentItem[] }>()
 
-// 隐藏审批和空正文；sort 为稳定排序，相同 id 的内容保留原始顺序。
+// 隐藏审批、空正文和空文件列表；sort 为稳定排序，相同 id 的内容保留原始顺序。
 const displayContents = computed(() => {
   const sortedContents = props.contentList
     .filter((content) => {
       if (content.type === 'APPROVAL') return false
+      if (content.type === 'FILE') return Array.isArray(content.file_list) && content.file_list.length > 0
       return !((content.type === 'TEXT' || content.type === 'HTML') && !content.content)
     })
     .sort((leftContent, rightContent) => (leftContent.id || '').localeCompare(rightContent.id || ''))

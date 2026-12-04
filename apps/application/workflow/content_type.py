@@ -13,6 +13,7 @@ from enum import Enum
 class ContentType(Enum):
     TEXT = "TEXT"
     HTML = "HTML"
+    FILE = "FILE"
     REASONING = "REASONING"
     FAILURE = "FAILURE"
     TOOL = "TOOL"

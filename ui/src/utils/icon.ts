@@ -46,6 +46,8 @@ export function getFileIconUrl(fileName: string, knowledgeType?: KnowledgeType |
   if (isDocument(fileName) || extension === 'DOC' || extension === 'ZIP') {
     // 保留历史文件图标支持，不扩展消息附件的文档类型白名单。
     iconName = extension.toLowerCase()
+  } else if (extension === 'PPT' || extension === 'PPTX') {
+    iconName = 'pptx'
   } else if (isAudio(fileName)) {
     iconName = 'file-audio'
   } else if (isVideo(fileName)) {

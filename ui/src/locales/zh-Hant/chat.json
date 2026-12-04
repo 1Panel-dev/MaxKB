@@ -98,6 +98,11 @@
     "loadFailedMessage": "PDF 加載失敗",
     "renderFailedMessage": "PDF 渲染失敗"
   },
+  "filePreview": {
+    "loading": "文件加載中...",
+    "loadFailedMessage": "文件加載失敗",
+    "truncatedMessage": "僅顯示前 {rows} 行、{columns} 列，完整內容請下載查看"
+  },
   "share": {
     "label": "分享",
     "title": "分享對話",

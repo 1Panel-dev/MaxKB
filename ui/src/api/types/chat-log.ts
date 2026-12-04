@@ -26,6 +26,14 @@ export interface ChatLog {
   update_time: string
 }
 
+/** FILE 内容项中的单个文件，渲染方式由文件名扩展名决定。 */
+export interface ChatFile {
+  file_id?: string
+  name: string
+  url?: string
+  size?: number
+}
+
 /** 历史消息与流式分片共用的内容项，未约定的扩展字段保留为 unknown。 */
 export interface ChatContent {
   type: string
@@ -43,6 +51,7 @@ export interface ChatContent {
   is_submit?: boolean
   position?: unknown
   chat_record_id?: string
+  file_list?: ChatFile[]
   [key: string]: unknown
 }
 

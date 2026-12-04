@@ -83,3 +83,14 @@ def to_ai_message_list(messages):
             )
         ]
     return ai_message_list
+
+
+def filter_tool_messages(messages, tool_name="upload"):
+    """
+    过滤出 messages 中函数名为 tool_name 的工具调用内容块(type=TOOL),保持原顺序。
+    """
+    return [
+        message
+        for message in messages or []
+        if isinstance(message, dict) and message.get("type") == "TOOL" and message.get("name") == tool_name
+    ]

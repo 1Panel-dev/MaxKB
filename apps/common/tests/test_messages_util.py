@@ -3,7 +3,7 @@ import json
 from django.test import SimpleTestCase
 from langchain_core.messages import AIMessage, ToolMessage
 
-from common.utils.messages_util import to_ai_message_list
+from common.utils.messages_util import filter_tool_messages, to_ai_message_list
 
 
 class ToAiMessageListTests(SimpleTestCase):
@@ -57,3 +57,22 @@ class ToAiMessageListTests(SimpleTestCase):
         self.assertEqual(len(result), 1)
         self.assertIsInstance(result[0], AIMessage)
         self.assertTrue(result[0].content)
+
+
+class FilterToolMessagesTests(SimpleTestCase):
+    def test_keeps_only_upload_tool_calls_in_order(self):
+        upload_a = {"type": "TOOL", "id": "a", "name": "upload", "arguments": "{}", "content": "ok"}
+        upload_b = {"type": "TOOL", "id": "b", "name": "upload", "arguments": "{}", "content": "ok"}
+        messages = [
+            {"type": "TEXT", "content": "upload"},
+            upload_a,
+            {"type": "TOOL", "id": "c", "name": "search", "arguments": "{}", "content": ""},
+            "not a dict",
+            upload_b,
+        ]
+        self.assertEqual(filter_tool_messages(messages), [upload_a, upload_b])
+
+    def test_custom_name_and_empty_messages(self):
+        search = {"type": "TOOL", "name": "search"}
+        self.assertEqual(filter_tool_messages([search], "search"), [search])
+        self.assertEqual(filter_tool_messages(None), [])

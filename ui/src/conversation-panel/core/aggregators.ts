@@ -1,4 +1,4 @@
-import type { ChatContent } from '@/api/types'
+import type { ChatContent, ChatFile } from '@/api/types'
 
 interface ContentAggregator {
   // 分片提供 id 时，所有聚合器均优先保留该 id，供调用方继续使用稳定消息键。
@@ -6,7 +6,7 @@ interface ContentAggregator {
   (previous: Partial<ChatContent> | undefined, chunk: Partial<ChatContent>): ChatContent
 }
 
-// 流式分片聚合:按 id+type 把分片累积成一条内容项(TEXT/REASONING/FAILURE/TOOL/FORM/PROGRESS/GROUP)。
+// 流式分片聚合:按 id+type 把分片累积成一条内容项(TEXT/REASONING/FAILURE/TOOL/FORM/PROGRESS/GROUP/HTML/FILE)。
 // GROUP 为通用分组容器,分片以嵌套 children 携带组内内容,组内同样按 id+type 合并(可再嵌套 GROUP)。
 const TEXT = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
   return {
@@ -111,6 +111,28 @@ const HTML = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
     extra: chunk.extra ?? prev.extra,
   }
 }
+// 文件按 file_id（无则 url）去重，后到的覆盖先到的，其余按顺序追加
+const mergeFiles = (files: ChatFile[] = [], chunkFiles: ChatFile[] = []): ChatFile[] => {
+  const mergedFiles = [...files]
+  chunkFiles.forEach((file) => {
+    const fileKey = file.file_id ?? file.url
+    const index = fileKey ? mergedFiles.findIndex((mergedFile) => (mergedFile.file_id ?? mergedFile.url) === fileKey) : -1
+    if (index >= 0) mergedFiles[index] = file
+    else mergedFiles.push(file)
+  })
+  return mergedFiles
+}
+
+const FILE = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
+  return {
+    type: 'FILE',
+    id: chunk.id ?? prev.id,
+    file_list: mergeFiles(prev.file_list, chunk.file_list),
+    status: chunk.status ?? prev.status,
+    workflowRunId: chunk.workflowRunId ?? prev.workflowRunId,
+    extra: chunk.extra ?? prev.extra,
+  }
+}
 export const aggregators = {
   TEXT,
   REASONING,
@@ -119,5 +141,6 @@ export const aggregators = {
   FORM,
   PROGRESS,
   GROUP,
-  HTML
+  HTML,
+  FILE,
 } as Record<string, ContentAggregator>
