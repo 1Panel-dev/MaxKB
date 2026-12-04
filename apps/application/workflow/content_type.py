@@ -14,6 +14,7 @@ class ContentType(Enum):
     TEXT = "TEXT"
     HTML = "HTML"
     FILE = "FILE"
+    ECHARTS = "ECHARTS"
     REASONING = "REASONING"
     FAILURE = "FAILURE"
     TOOL = "TOOL"

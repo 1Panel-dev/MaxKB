@@ -17,7 +17,7 @@ const anchorGuard = createAnchorGuard(model)
 onBeforeUnmount(() => anchorGuard.reset())
 interface ReplyNodeForm {
   content: string
-  content_type: 'TEXT' | 'HTML' | 'TOOL' | 'FILE'
+  content_type: 'TEXT' | 'HTML' | 'TOOL' | 'FILE' | 'ECHARTS'
   fields: string[]
   is_result: boolean
   reply_type: 'content' | 'referencing'
@@ -54,6 +54,9 @@ const contentPlaceholder = computed(() => {
   }
   if (formData.value.content_type === 'FILE') {
     return t('workflow.reply.content.filePlaceholder', { reference: START_NODE_REFERENCES.question })
+  }
+  if (formData.value.content_type === 'ECHARTS') {
+    return JSON.stringify({ xAxis: { type: 'category', data: ['A', 'B'] }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: [1, 2] }] })
   }
   if (formData.value.content_type === 'HTML') {
     return `<p>${t('workflow.reply.content.htmlPlaceholder', { reference: START_NODE_REFERENCES.question })}</p>`
@@ -110,6 +113,7 @@ onMounted(() => {
                 </MkTooltip>
               </div>
             </el-option>
+            <el-option :label="REPLY_CONTENT_TYPE_LABELS.ECHARTS" value="ECHARTS" />
           </el-select>
         </el-form-item>
 

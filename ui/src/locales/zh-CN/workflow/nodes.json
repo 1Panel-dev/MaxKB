@@ -153,7 +153,8 @@
       "toolDescription": "回复内容为 JSON 对象或数组，元素字段为 id、name、arguments、content",
       "toolExampleContent": "晴",
       "file": "文件",
-      "fileDescription": "回复内容为文件 file_id、文件地址或含 file_id 的文件对象，支持数组；仅可回复有权限访问的文件"
+      "fileDescription": "回复内容为文件 file_id、文件地址或含 file_id 的文件对象，支持数组；仅可回复有权限访问的文件",
+      "chart": "图表"
     },
     "content": {
       "label": "回复内容",

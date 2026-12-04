@@ -153,7 +153,8 @@
       "toolDescription": "Reply content must be a JSON object or array with the fields id, name, arguments, and content",
       "toolExampleContent": "Sunny",
       "file": "File",
-      "fileDescription": "Reply content must be file IDs, file URLs, or file objects containing file_id (arrays supported); only accessible files can be replied"
+      "fileDescription": "Reply content must be file IDs, file URLs, or file objects containing file_id (arrays supported); only accessible files can be replied",
+      "chart": "Chart"
     },
     "content": {
       "label": "Reply content",

@@ -153,7 +153,8 @@
       "toolDescription": "回復內容為 JSON 對象或數組，元素字段為 id、name、arguments、content",
       "toolExampleContent": "晴",
       "file": "文件",
-      "fileDescription": "回復內容為文件 file_id、文件地址或含 file_id 的文件對象，支持數組；僅可回復有權限訪問的文件"
+      "fileDescription": "回復內容為文件 file_id、文件地址或含 file_id 的文件對象，支持數組；僅可回復有權限訪問的文件",
+      "chart": "圖表"
     },
     "content": {
       "label": "回復內容",
