@@ -1,7 +1,7 @@
 # coding=utf-8
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.parsers import MultiPartParser
 from rest_framework.views import APIView, Request
 
@@ -27,7 +27,10 @@ class FileRetrievalView(APIView):
         summary=_("Get file"),
         description=_("Get file"),
         operation_id=_("Get file"),  # type: ignore
-        parameters=FileGetAPI.get_parameters(),
+        parameters=[
+            *FileGetAPI.get_parameters(),
+            OpenApiParameter("variant", str, enum=["thumbnail"], description="图片文档的列表缩略图"),
+        ],
         responses=FileGetAPI.get_response(),
         tags=[_("File")],  # type: ignore
     )
@@ -37,7 +40,10 @@ class FileRetrievalView(APIView):
                 "id": file_id,
                 "http_range": request.headers.get("Range", ""),
             }
-        ).get(mk_file_auth=request.COOKIES.get("mk_file_auth"))
+        ).get(
+            mk_file_auth=request.COOKIES.get("mk_file_auth"),
+            thumbnail=request.query_params.get("variant") == "thumbnail",
+        )
 
 
 class FileView(APIView):

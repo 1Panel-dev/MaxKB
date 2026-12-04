@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRaw } from 'vue'
 import { useRoute } from 'vue-router'
+import { isEqual } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { Dict, DocumentHitHandling, DocumentItem, KnowledgeTagGroup, OptionItem, ParagraphItem } from '@/api/types'
 import type { ResourceDetailPageProps } from '@/layout/ResourceDetailLayout.vue'
@@ -44,32 +45,39 @@ const { t } = useI18n({ useScope: 'global' })
 defineProps<ResourceDetailPageProps>()
 defineExpose({ customHeader: true })
 
-/**
- * 知识库「图片」权限判断
- */
-type KnowledgeImagePermissionMethod =
-  | 'read'
-  | 'create'
-  | 'edit'
-  | 'delete'
-  | 'download'
-  | 'generate'
-  | 'vector'
-  | 'migrate'
-  | 'tag'
-  | 'replace'
-  | 'token'
-
-function canImage(method: KnowledgeImagePermissionMethod): boolean {
-  if (isSystemResource()) return Boolean(perm.knowledge.system.image[method]())
-  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.image[method]())
-  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
-  return Boolean(perm.knowledge.workspace.image[method](knowledgeId.value))
-}
-
 const route = useRoute()
 const knowledgeId = computed(() => String(route.params.knowledgeId ?? ''))
 const { knowledge, resourceApi } = useKnowledgeDetailContext()
+
+/* 同一知识库的图片行共享操作权限。 */
+const imageActions = ['create', 'edit', 'delete', 'download', 'generate', 'vector', 'migrate', 'tag', 'replace', 'token'] as const
+const allowedImageActions = computed(() => {
+  const allowed = imageActions.filter((method) => {
+    if (isSystemResource()) return perm.knowledge.system.image[method]()
+    if (isSystemSharedResource()) return perm.knowledge.share.image[method]()
+    if (isWorkspaceSharedResource()) return false
+    return perm.knowledge.workspace.image[method](knowledgeId.value)
+  })
+  return new Set(allowed)
+})
+
+function canImage(method: (typeof imageActions)[number]): boolean {
+  return allowedImageActions.value.has(method)
+}
+
+const thumbnailRevisions = ref(new Map<string, number>())
+
+function getThumbnailUrl(document: DocumentItem) {
+  const fileId = document.meta?.source_file_id
+  if (!fileId || typeof fileId !== 'string') return undefined
+  const revision = thumbnailRevisions.value.get(document.id) ?? 0
+  return `${getFileUrl(fileId)}?variant=thumbnail&v=${revision}`
+}
+
+function refreshAfterImageReplace(documentId: string) {
+  thumbnailRevisions.value.set(documentId, (thumbnailRevisions.value.get(documentId) ?? 0) + 1)
+  return refreshAfterOperation()
+}
 
 /* 图片分段详情：取首个分段，弹窗关闭后卸载。 */
 const paragraphDialogRef = ref<InstanceType<typeof ParagraphDialog>>()
@@ -227,7 +235,7 @@ function loadDocuments(showLoading = true): Promise<void> {
     })
     .then((page) => {
       if (!pollingActive) return
-      documentData.value = page.records
+      if (!isEqual(toRaw(documentData.value), page.records)) documentData.value = page.records
       paginationConfig.value.total = page.total
       // 删除或迁移最后一页文档后，回到仍有数据的最后一页。
       const lastPage = Math.max(1, Math.ceil(page.total / paginationConfig.value.pageSize))
@@ -352,7 +360,7 @@ onBeforeUnmount(() => {
         >
           <template #prefix>
             <!-- 图片 -->
-            <el-image class="size-7.5" :src="getFileUrl(row.meta?.source_file_id as string | undefined)" :alt="row.name" fit="cover" loading="lazy" />
+            <el-image class="size-7.5" :src="getThumbnailUrl(row)" :alt="row.name" fit="cover" loading="lazy" decoding="async" />
           </template>
         </MkEditName>
       </template>
@@ -517,7 +525,7 @@ onBeforeUnmount(() => {
                 :knowledge-id="knowledgeId"
                 :document="row"
                 v-model:loading="operationLoading"
-                @refresh="refreshAfterOperation"
+                @refresh="refreshAfterImageReplace(row.id)"
               />
               <!-- 迁移文档 -->
               <MigrateDocumentAction

@@ -41,6 +41,7 @@ from knowledge.models import (
     PublicFileAccess,
 )
 from knowledge.services import validate_knowledge_file_size
+from knowledge.services.image_documents import get_image_document_thumbnail
 from maxkb.const import CONFIG
 from rest_framework import serializers
 from system_manage.models import ChatUserApiKey, WorkspaceUserGroupResourcePermission, WorkspaceUserResourcePermission
@@ -636,7 +637,7 @@ class FileSerializer(serializers.Serializer):
             help_text=_('HTTP Range header for partial content requests, e.g., "bytes=0-1023"'),
         )
 
-        def get(self, mk_file_auth=None, with_valid=True, *, with_file_auth=True):
+        def get(self, mk_file_auth=None, with_valid=True, *, with_file_auth=True, thumbnail=False):
             """File auth is required unless the caller already authorized this download."""
             if with_valid:
                 self.is_valid(raise_exception=True)
@@ -646,6 +647,12 @@ class FileSerializer(serializers.Serializer):
                 raise NotFound404(404, _("File not found"))
             if with_file_auth:
                 auth(file, mk_file_auth)
+            if thumbnail:
+                return HttpResponse(
+                    get_image_document_thumbnail(file),
+                    content_type="image/png",
+                    headers={"Cache-Control": "private, no-cache"},
+                )
             file_type = file.file_name.split(".")[-1].lower()
             content_type = mime_types.get(file_type, "application/octet-stream")
             encoded_filename = urllib.parse.quote(file.file_name)

@@ -227,7 +227,8 @@ System 资源管理或 System 共享 Knowledge API 的 `postKnowledgeHitTest`；
 查询与操作沿用 Document API；图片列表的查询参数差异见 [API 文档](../api/API_README.md#文档与分段)。
 文本、表格、QA 与图片上传抽屉的数量提示和控件限制均使用知识库 `file_count_limit`，未配置时默认 50，
 不额外设置 50 张上限；预览和导入均按知识库配置校验数量。
-点击图片行通过 `resourceApi.paragraph.getParagraphPage` 查询首个分段，使用 `ParagraphDialog` 展示详情；弹窗按需挂载，关闭动画结束后卸载。
+图片列表按需加载最长边 64 像素的缩略图。点击图片行通过 `resourceApi.paragraph.getParagraphPage` 查询首个分段，
+使用 `ParagraphDialog` 展示原图与分段详情。弹窗按需挂载，关闭动画结束后卸载。
 图片上传独立放在 `image/upload-image/`，`ButtonUploadImage` 管理入口与按需挂载，
 `UploadImageDrawer` 分为上传图片、图片处理两步，复用 `MkDragUpload` 的多文件图片模式暂存文件；
 `ImageProcessingForm` 管理视觉增强策略及模型／工具选项，不展示文档分段与索引设置。

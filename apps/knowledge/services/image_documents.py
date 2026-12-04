@@ -1,18 +1,20 @@
 """Standalone image resources for general and workflow knowledge bases."""
 
 from functools import partial
+from io import BytesIO
 from pathlib import Path
 from typing import Dict, Iterable, List
 
 import uuid_utils.compat as uuid
 from common.chunk import text_to_chunk
-from common.exception.app_exception import AppApiException
+from common.exception.app_exception import AppApiException, NotFound404
+from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from knowledge.models import (
     AssetProcessStatus,
@@ -47,6 +49,32 @@ IMAGE_FORMAT_EXTENSIONS = {
     "WEBP": (".webp",),
     "BMP": (".bmp",),
 }
+THUMBNAIL_SIZE = 64
+
+
+def get_image_document_thumbnail(file: File) -> bytes:
+    if (
+        file.source_type not in (FileSourceType.DOCUMENT, FileSourceType.PARAGRAPH, FileSourceType.KNOWLEDGE)
+        or Path(file.file_name).suffix.lower() not in SUPPORTED_IMAGE_EXTENSIONS
+    ):
+        raise NotFound404(404, _("File not found"))
+
+    def render() -> bytes:
+        source = file.get_bytes()
+        try:
+            with Image.open(BytesIO(source), formats=tuple(IMAGE_FORMAT_EXTENSIONS)) as image:
+                image.thumbnail((THUMBNAIL_SIZE, THUMBNAIL_SIZE))
+                thumbnail = ImageOps.exif_transpose(image).convert("RGBA")
+                thumbnail.info.clear()
+                buffer = BytesIO()
+                thumbnail.save(buffer, format="PNG")
+                return buffer.getvalue()
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+            raise NotFound404(404, _("The uploaded file is not a valid image")) from exc
+
+    # Replacing the source can keep its file ID. Key the cache by the stored content version.
+    version = file.sha256_hash or file.update_time.isoformat()
+    return cache.get_or_set(f"document-thumbnail:{THUMBNAIL_SIZE}:{file.id}:{version}", render, timeout=86400)
 
 
 def _preview_meta(file: File) -> Dict:

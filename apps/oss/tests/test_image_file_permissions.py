@@ -1,14 +1,16 @@
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
+from PIL import Image
 from rest_framework.test import APIRequestFactory
 
 from common.auth.constants.permission_constants import PermissionConstants
 from common.constants.authentication_type import AuthenticationType
-from common.exception.app_exception import AppUnauthorizedFailed
-from knowledge.models import Document, DocumentResourceType, File, FileSourceType, Knowledge, Paragraph
-from oss.serializers.file import _auth_system
+from common.exception.app_exception import AppUnauthorizedFailed, NotFound404
+from knowledge.models import Document, DocumentResourceType, File, FileSourceType, Knowledge, KnowledgeFolder, Paragraph
+from oss.serializers.file import FileSerializer, _auth_system
 from oss.views.file import FileRetrievalView
 from system_manage.models import WorkspaceUserResourcePermission
 from users.models import User
@@ -17,7 +19,10 @@ from users.models import User
 class ImageFilePermissionTests(TestCase):
     def setUp(self):
         self.user = User.objects.create(username="image-file-reader", password="!", role="USER")
-        self.knowledge = Knowledge.objects.create(name="Image permissions", workspace_id="image-workspace")
+        folder = KnowledgeFolder.objects.create(id="image-workspace", name="Images", workspace_id="image-workspace")
+        self.knowledge = Knowledge.objects.create(
+            name="Image permissions", workspace_id=folder.workspace_id, folder=folder
+        )
         self.document = Document.objects.create(
             knowledge=self.knowledge, name="image.png", char_length=0, resource_type=DocumentResourceType.IMAGE
         )
@@ -36,7 +41,7 @@ class ImageFilePermissionTests(TestCase):
             with self.subTest(source_type=file.source_type):
                 _auth_system(file, str(self.user.id))
 
-    def test_thumbnail_http_response_returns_image_content(self):
+    def test_original_http_response_returns_image_content(self):
         # Store only metadata; isolate object storage while keeping HTTP and permission evaluation real.
         File.objects.bulk_create([self.file])
         request = APIRequestFactory().get(f"/oss/file/{self.file.id}")
@@ -83,3 +88,51 @@ class ImageFilePermissionTests(TestCase):
             permission_list=["ROLE"],
         )
         _auth_system(self.file, str(self.user.id))
+
+
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class ImageThumbnailTests(SimpleTestCase):
+    def setUp(self):
+        self.file = File(file_name="image.png", source_type=FileSourceType.DOCUMENT, sha256_hash="first")
+        query = self.enterContext(patch("oss.serializers.file.QuerySet"))
+        query.return_value.filter.return_value.first.return_value = self.file
+        self.authorize = self.enterContext(patch("oss.serializers.file.auth"))
+        self.read_bytes = self.enterContext(patch.object(File, "get_bytes"))
+
+    def get_thumbnail(self):
+        request = APIRequestFactory().get(f"/oss/file/{self.file.id}", {"variant": "thumbnail"})
+        request.COOKIES["mk_file_auth"] = "test-file-session"
+        return FileRetrievalView.as_view()(request, file_id=str(self.file.id))
+
+    def test_large_transparent_image_is_resized_and_reused_until_source_changes(self):
+        source = BytesIO()
+        Image.new("RGBA", (4096, 2048), (1, 2, 3, 80)).save(source, "PNG")
+        self.read_bytes.return_value = source.getvalue()
+        response = self.get_thumbnail()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertLess(len(response.content), len(source.getvalue()))
+        with Image.open(BytesIO(response.content)) as image:
+            self.assertEqual(image.size, (64, 32))
+            self.assertEqual(image.getpixel((0, 0))[3], 80)
+        self.assertEqual(self.get_thumbnail().content, response.content)
+        self.read_bytes.assert_called_once()
+        self.assertEqual(self.authorize.call_count, 2)
+        self.authorize.assert_called_with(self.file, "test-file-session")
+
+        replacement = BytesIO()
+        Image.new("RGB", (80, 160)).save(replacement, "JPEG")
+        self.file.sha256_hash = "second"
+        self.read_bytes.return_value = replacement.getvalue()
+        with Image.open(BytesIO(self.get_thumbnail().content)) as image:
+            self.assertEqual(image.size, (32, 64))
+
+        self.authorize.side_effect = AppUnauthorizedFailed(403, "denied")
+        with self.assertRaises(AppUnauthorizedFailed):
+            FileSerializer.Operate(data={"id": self.file.id}).get(thumbnail=True)
+        self.assertEqual(self.read_bytes.call_count, 2)
+
+    def test_invalid_image_does_not_return_original_bytes_as_a_thumbnail(self):
+        self.read_bytes.return_value = b"invalid image"
+        with self.assertRaises(NotFound404):
+            FileSerializer.Operate(data={"id": self.file.id}).get(thumbnail=True)
