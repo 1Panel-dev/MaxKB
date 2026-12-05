@@ -5,6 +5,7 @@ from models_provider.impl.aliyun_bai_lian_model_provider.aliyun_bai_lian_model_p
     AliyunBaiLianModelProvider
 from models_provider.impl.anthropic_model_provider.anthropic_model_provider import AnthropicModelProvider
 from models_provider.impl.aws_bedrock_model_provider.aws_bedrock_model_provider import BedrockModelProvider
+from models_provider.impl.assetfeed_model_provider.assetfeed_model_provider import AssetFeedModelProvider
 from models_provider.impl.azure_model_provider.azure_model_provider import AzureModelProvider
 from models_provider.impl.deepseek_model_provider.deepseek_model_provider import DeepSeekModelProvider
 from models_provider.impl.docker_ai_model_provider.docker_ai_model_provider import DockerModelProvider
@@ -48,3 +49,4 @@ class ModelProvideConstants(Enum):
     model_siliconCloud_provider = SiliconCloudModelProvider()
     model_regolo_provider = RegoloModelProvider()
     model_minimax_provider = MiniMaxModelProvider()
+    model_assetfeed_provider = AssetFeedModelProvider()
