@@ -1,7 +1,9 @@
-import type { JsonObjectSchema, NodeAgentContext, NodeAgentModule } from '@/workflow-canvas/ai-generate/type'
+import type { AgentTool, JsonObjectSchema, NodeAgentContext, NodeAgentModule } from '@/workflow-canvas/ai-generate/type'
 import { getNode, readNodeData, writeNodeProperties } from '@/workflow-canvas/ai-generate/tools/canvas'
-import { argReference, finishWithValidate, useNodeAgent } from '@/workflow-canvas/ai-generate/tools/node'
+import { argReference, finishWithValidate, loadKnowledge, useNodeAgent } from '@/workflow-canvas/ai-generate/tools/node'
 import { ErrorResult } from '@/workflow-canvas/ai-generate/tools/result'
+import { useWorkflowStore } from '@/workflow-canvas/store'
+import { MODEL_TYPE_LABELS } from '@/constants/model'
 
 /** tool-custom-node（自定义工具）的 AI 生成配置：生成 Python 代码与输入参数 */
 
@@ -60,35 +62,51 @@ const returns: JsonObjectSchema = {
   additionalProperties: false,
 }
 
+/** 按模型类型列出真实模型 */
+function getModelsTool(context: NodeAgentContext): AgentTool {
+  const modelTypes = Object.keys(MODEL_TYPE_LABELS)
+  return {
+    name: 'get_models',
+    description: '按模型类型列出可用模型 [{id,name,provider,model_name}]；为表单生成「模型」字段前先查，使用的 id 必须是真实模型 id。',
+    parameters: {
+      type: 'object',
+      properties: { model_type: { type: 'string', enum: modelTypes, description: '模型类型，如 LLM / EMBEDDING' } },
+      required: ['model_type'],
+    },
+    apply: async (args) => {
+      const modelType = String(args.model_type ?? '')
+      if (!modelTypes.includes(modelType)) return new ErrorResult(`model_type 不支持：${modelType}`)
+      const models = await useWorkflowStore(context.bindings.resourceScope).getModelListWithShared({ model_type: modelType })
+      return models.map((model) => ({ id: model.id, name: model.name, provider: model.provider, model_name: model.model_name }))
+    },
+  }
+}
+
+/** 列出当前工作空间知识库 */
+function getKnowledgeTool(): AgentTool {
+  return {
+    name: 'get_knowledge_list',
+    description: '列出当前工作空间知识库 [{id,name,type,embedding_model_id}]；为表单生成「知识库」字段前先查，使用的 id 必须是真实知识库 id。',
+    parameters: { type: 'object', properties: {} },
+    apply: async () =>
+      (await loadKnowledge()).map((knowledge) => ({
+        id: knowledge.id,
+        name: knowledge.name,
+        type: knowledge.type,
+        embedding_model_id: knowledge.embedding_model_id,
+      })),
+  }
+}
+
 function useAgent(context: NodeAgentContext) {
   return useNodeAgent(context, {
-    prompt: [
-      'tool-custom-node（自定义工具）配置要点：',
-      '- code：按需求写一段可直接运行的 Python，只定义一个函数，形参与 inputs 的 name 一一对应，return 结果；只用标准库。',
-      '- inputs：source=reference 的参数由同名入参绑定，无需给 value；source=custom 的参数给常量 value。',
-      '- 入参 type 决定运行时强校验：source=reference 时框架先按该 type 校验引用值，类型不符会直接报 `Type error`，代码里再 str()/转换都来不及。'
-        + '所以 type 必须与实际上游值一致：对象→dict、列表→array、字符串→string；工具节点返回的 result 常是 dict/list，引用它时用 dict/array，不要写 string。'
-        + '确实需要字符串（如工具卡片的 content）时，把入参声明成 dict/array，在代码里 json.dumps(值, ensure_ascii=False)。',
-      '- 组装工具卡片示例（content 是上游工具的 dict 返回）：\\n'
-        + 'def main(id: str, name: str, arguments: str, content: dict):\\n    import json\\n'
-        + '    return [{"id": id, "name": name, "arguments": arguments, "content": json.dumps(content, ensure_ascii=False)}]',
-      '- is_required 只对 source=reference 的参数有效：引用的上游值运行时为空会直接报错中断节点，不是「代码里判断一下」就能接住的。引用的字段本身可能为空（可选的提取结果、模型可能不输出、循环变量初始为空等）就必须设 is_required=false，代码里按空值正常处理；只有确定上游一定有值才设 true。',
-      '- 示例：def main(text: str, limit: int):\\n    return text[:limit]',
-      '- 解析模型输出的 JSON 时先去掉 ```json 代码块标记并做容错（解析失败时返回原数据或空结果），不要让代码直接抛错。',
-      '- 返回值结构以「下游要求」为准：有下游要求时按它逐字段构造返回值；顶层是数组就 return 一个 list，哪怕只有一条也不能返回单个 dict，也不能返回 {名称: 内容} 这样的字典。',
-      '- 结果要给知识库写入（如补标签 tags、关联问题 problem_list、元数据 meta）时：遍历上游文档分段的 paragraph_list（list），逐篇复制后补字段，原字段一律保留，最后 return 整个 list；'
-        + 'AI 输出是 {文档名: [...]} 这样的字典时，只用它按 name 查找，不要把它当返回值；'
-        + 'tags 为 [{"key": str, "value": str}]（key ≤64 字、value ≤128 字，均不能为空），problem_list 写在每个分段上，为 list[str]。',
-      '- 知识库写入的示例：\\ndef main(documents: list, ai_output: str):\\n    import json, re\\n    text = re.sub(r"^```(json)?|```$", "", (ai_output or "").strip(), flags=re.M).strip()\\n'
-        + '    try:\\n        tags_by_name = json.loads(text)\\n    except Exception:\\n        tags_by_name = {}\\n    if not isinstance(tags_by_name, dict):\\n        tags_by_name = {}\\n'
-        + '    result = []\\n    for document in documents or []:\\n        tags = [t for t in tags_by_name.get(document.get("name"), []) if isinstance(t, dict) and t.get("key") and t.get("value")]\\n'
-        + '        result.append({**document, "tags": (document.get("tags") or []) + tags})\\n    return result',
-    ].join('\n'),
+    prompt: 'tool-custom-node（自定义工具）：用 Python 按需求处理上游数据并返回结果；需要模型或知识库时用 get_models / get_knowledge_list 查询真实资源。',
     tools: [
       {
         name: 'update',
         description:
           '配置当前自定义工具节点：Python 代码与输入参数、是否输出给用户。只传要设置的字段，其余保持不变。' +
+          '若本工具用于为表单收集节点生成字段配置：每项必须是完整字段对象（field / label / input_type / required / attrs / props_info / default_value / visibility_rules / show_default_value）；选项类还要 option_list:[{value,label}]、text_field:"label"、value_field:"value"、assignment_method:"custom"；Model / Knowledge 的真实 id 分别用 get_models / get_knowledge_list 查，TreeSelect 的 data 按需求生成；显隐条件用 field:[节点ID,字段名]，上游 depends_on 要映射成 field，不能丢条件。' +
           '写入后自动校验，通过即配置完成并交付本节点的输出字段；不通过返回 error 继续修。',
         parameters: config,
         apply: async (args) => {
@@ -128,6 +146,8 @@ function useAgent(context: NodeAgentContext) {
           return finishWithValidate(context)
         },
       },
+      getModelsTool(context),
+      getKnowledgeTool(),
     ],
   })
 }
