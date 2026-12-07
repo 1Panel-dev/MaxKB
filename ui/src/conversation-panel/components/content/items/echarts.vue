@@ -1,162 +1,78 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import * as echarts from 'echarts'
-import { randomId } from '@/utils/common'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useIframeBridge } from '../../markdown-renderer/iframe-bridge'
 
 defineOptions({ name: 'ContentEchartsItem' })
 
 const props = defineProps<{
-  // content 为图表配置 JSON 字符串
+  // content 为 ECharts 官方示例式脚本：给 option 赋值，或自行调用 myChart.setOption
   content: { content?: string | null }
 }>()
-const optionSource = computed(() => props.content.content ?? '')
 
-// 后端下发的图表配置：actionType 为 EVAL 时 option 是一段脚本，需在沙箱 iframe 中执行得到真实 option
-type ChartStyle = Record<string, string>
-interface ChartOptionPayload {
-  actionType?: string
-  option?: unknown
-  style?: ChartStyle
-}
-interface EvalResult {
-  option: echarts.EChartsOption
-  style: ChartStyle | null
-}
-
-const chartsRef = ref<HTMLDivElement>()
+// 图表脚本在沙箱 iframe 中执行并直接渲染，函数、echarts.graphic、registerMap 等均在 iframe 内生效
 const iframeRef = ref<HTMLIFrameElement>()
-const style = ref<ChartStyle>({ height: '220px', width: '100%' })
+const { buildSrcdoc } = useIframeBridge(iframeRef, { extended: false })
 
-const iframeHtml = /* html */ `
-<!DOCTYPE html><html><head><meta charset="UTF-8"/></head><body><script>
-  window.addEventListener('message', ({ data, source, origin }) => {
-    if (data?.type !== 'EVAL_OPTION') return
-    try {
-      const option_json = JSON.parse(data.option_str)
-      const style = { value: null }
-      if (option_json.style) style.value = option_json.style
-      let option = {}
-      eval(option_json.option)
-      source.postMessage(
-        { type: 'EVAL_RESULT', id: data.id, result_str: JSON.stringify({ option, style: style.value }) },
-        origin || '*'
-      )
-    } catch (e) {
-      source.postMessage({ type: 'EVAL_ERROR', id: data.id, error: e.message }, origin || '*')
-    }
-  })
-<\/script></body></html>`
+// 沙箱 iframe 为不透明源，浏览器会拦截其向本机、内网地址加载脚本，echarts 源码由父页面按需加载后内联（模块只加载一次）
+const echartsSource = ref('')
+import('echarts/dist/echarts.min.js?raw').then((module) => (echartsSource.value = module.default))
 
-// ── 沙箱执行 ───────────────────────────────────────────────────────────────
-const EVAL_TIMEOUT_MS = 5000
-let iframeReady = false
-let pendingPayload: ChartOptionPayload | null = null
-
-function evalInSandbox(payload: ChartOptionPayload): Promise<EvalResult> {
-  return new Promise((resolve, reject) => {
-    const id = randomId()
-    const timer = setTimeout(() => {
-      window.removeEventListener('message', handler)
-      reject(new Error(`evalInSandbox timeout (id=${id})`))
-    }, EVAL_TIMEOUT_MS)
-
-    function handler(event: MessageEvent) {
-      // 只接收本实例沙箱对本次请求的回复
-      if (event.source !== iframeRef.value?.contentWindow) return
-      const { type, id: responseId, result_str, error } = event.data || {}
-      if (responseId !== id || (type !== 'EVAL_RESULT' && type !== 'EVAL_ERROR')) return
-      clearTimeout(timer)
-      window.removeEventListener('message', handler)
-      if (type === 'EVAL_ERROR') return reject(new Error(error))
-      try {
-        resolve(JSON.parse(result_str))
-      } catch (e) {
-        reject(e)
-      }
-    }
-
-    window.addEventListener('message', handler)
-    iframeRef.value?.contentWindow?.postMessage({ type: 'EVAL_OPTION', id, option_str: JSON.stringify(payload) }, '*')
-  })
-}
-
-function onIframeLoad() {
-  iframeReady = true
-  if (pendingPayload) {
-    runEval(pendingPayload)
-    pendingPayload = null
+// 沙箱未开放 allow-downloads，ECharts 保存图片（a[download] 点击）会被拦截；
+// iframe 内截获图片下载交给父页面执行，只放行图片 data URL，不开放任意文件下载
+const IMAGE_DATA_URL = /^data:image\/(png|jpeg|webp|svg\+xml)[;,]/
+const FORWARD_DOWNLOAD_SCRIPT = `
+(function () {
+  var IMAGE_DATA_URL = ${IMAGE_DATA_URL};
+  function forwardDownload(anchor) {
+    if (!anchor.download || !IMAGE_DATA_URL.test(anchor.href)) return false;
+    parent.postMessage({ type: 'chartDownload', name: anchor.download, url: anchor.href }, '*');
+    return true;
   }
+  var dispatchEvent = HTMLAnchorElement.prototype.dispatchEvent;
+  HTMLAnchorElement.prototype.dispatchEvent = function (event) {
+    if (event.type === 'click' && forwardDownload(this)) return true;
+    return dispatchEvent.call(this, event);
+  };
+  var click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (!forwardDownload(this)) click.call(this);
+  };
+})();`
+
+function onChartDownload(event: MessageEvent) {
+  if (!iframeRef.value || event.source !== iframeRef.value.contentWindow || event.data?.type !== 'chartDownload') return
+  const { name, url } = event.data
+  if (typeof url !== 'string' || !IMAGE_DATA_URL.test(url)) return
+  const link = document.createElement('a')
+  link.href = url
+  // 文件名去掉路径与非法字符
+  link.download = String(name || 'echarts.png').replace(/[\\/:*?"<>|]/g, '_').slice(0, 100)
+  link.click()
 }
+onMounted(() => window.addEventListener('message', onChartDownload))
+onBeforeUnmount(() => window.removeEventListener('message', onChartDownload))
 
-// ── 渲染 ───────────────────────────────────────────────────────────────────
-function ensureChart() {
-  if (!chartsRef.value) return null
-  return echarts.getInstanceByDom(chartsRef.value) ?? echarts.init(chartsRef.value)
-}
+// 脚本中的 script 结束标签会提前结束标签，转义后语义不变
+const escapeScript = (script: string) => script.replace(/<\/script/gi, '<\\/script')
 
-function runEval(payload: ChartOptionPayload) {
-  const chart = ensureChart()
-  if (!chart) return
-  evalInSandbox(payload)
-    .then(({ option, style: evalStyle }) => {
-      if (evalStyle) style.value = evalStyle
-      chart.setOption(option, true)
-    })
-    .catch((e) => console.error('[ECharts EVAL error]', e))
-}
-
-function applyOption(payload: ChartOptionPayload & echarts.EChartsOption) {
-  if (payload.actionType === 'EVAL') {
-    if (iframeReady) runEval(payload)
-    else pendingPayload = payload
-    return
-  }
-  const chart = ensureChart()
-  if (!chart) return
-  if (payload.style) style.value = payload.style
-  chart.setOption((payload.option ?? payload) as echarts.EChartsOption, true)
-}
-
-function initChart() {
-  if (!chartsRef.value || !optionSource.value) return
-  try {
-    applyOption(JSON.parse(optionSource.value))
-  } catch (e) {
-    console.error('[ECharts] invalid option JSON', e)
-  }
-}
-
-// ── 尺寸与生命周期 ─────────────────────────────────────────────────────────
-let resizeTimer: ReturnType<typeof setTimeout> | undefined
-let resizeObserver: ResizeObserver | undefined
-function onResize() {
-  clearTimeout(resizeTimer)
-  resizeTimer = setTimeout(() => {
-    if (chartsRef.value) echarts.getInstanceByDom(chartsRef.value)?.resize()
-  }, 100)
-}
-
-watch(optionSource, (value) => {
-  if (value) nextTick(initChart)
-})
-
-onMounted(() => {
-  nextTick(initChart)
-  if (!chartsRef.value) return
-  resizeObserver = new ResizeObserver(onResize)
-  resizeObserver.observe(chartsRef.value)
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(resizeTimer)
-  resizeObserver?.disconnect()
-  if (chartsRef.value) echarts.getInstanceByDom(chartsRef.value)?.dispose()
+const srcdoc = computed(() => {
+  const script = props.content.content ?? ''
+  if (!script.trim() || !echartsSource.value) return ''
+  return buildSrcdoc(`<div id="main" style="width: 100%; height: 300px"></div>
+<script>${escapeScript(echartsSource.value)}<\/script>
+<script>${FORWARD_DOWNLOAD_SCRIPT}
+var myChart = echarts.init(document.getElementById('main'));
+new ResizeObserver(function () { myChart.resize(); }).observe(document.getElementById('main'));
+<\/script>
+<script>
+${escapeScript(script)}
+<\/script>
+<script>
+if (typeof option !== 'undefined' && option && typeof option === 'object') myChart.setOption(option);
+<\/script>`)
 })
 </script>
 
 <template>
-  <div class="overflow-x-auto">
-    <iframe v-show="false" ref="iframeRef" sandbox="allow-scripts" :srcdoc="iframeHtml" @load="onIframeLoad" />
-    <div ref="chartsRef" :style="style" />
-  </div>
+  <iframe v-if="srcdoc" ref="iframeRef" class="w-full border-0" :srcdoc="srcdoc" sandbox="allow-scripts" />
 </template>

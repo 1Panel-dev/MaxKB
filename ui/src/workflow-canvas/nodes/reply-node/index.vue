@@ -56,7 +56,7 @@ const contentPlaceholder = computed(() => {
     return t('workflow.reply.content.filePlaceholder', { reference: START_NODE_REFERENCES.question })
   }
   if (formData.value.content_type === 'ECHARTS') {
-    return JSON.stringify({ xAxis: { type: 'category', data: ['A', 'B'] }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: [1, 2] }] })
+    return "option = { xAxis: { type: 'category', data: ['A', 'B'] }, yAxis: { type: 'value' }, series: [{ type: 'bar', data: [1, 2] }] }"
   }
   if (formData.value.content_type === 'HTML') {
     return `<p>${t('workflow.reply.content.htmlPlaceholder', { reference: START_NODE_REFERENCES.question })}</p>`

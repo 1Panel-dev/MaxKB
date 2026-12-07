@@ -3,7 +3,7 @@
 @project: MaxKB
 @file： echarts_content.py
 @date：2026/12/4
-@desc: ECharts 图表内容,content 即 <echarts_rander> 标签内的内容,前端用 ECharts 渲染
+@desc: ECharts 图表内容,content 为 ECharts 官方示例式脚本,前端在沙箱 iframe 中执行并渲染
 """
 
 from application.workflow.content_type import ContentType

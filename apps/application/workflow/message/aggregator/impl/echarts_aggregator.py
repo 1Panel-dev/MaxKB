@@ -13,7 +13,7 @@ from application.workflow.message.struct.echarts_content import EchartsContent
 class EchartsAggregator(ContentAggregator[EchartsContent]):
     """
     图表内容聚合器
-    与 <echarts_rander> 标签内容一致,按顺序拼接内容块
+    内容为图表脚本,按顺序拼接内容块
     """
 
     def aggregate(self, prev: EchartsContent, chunk: EchartsContent) -> EchartsContent:

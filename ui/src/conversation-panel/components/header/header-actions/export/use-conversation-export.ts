@@ -21,7 +21,7 @@ function contentToMarkdown(content: ChatContent): string {
   if (content.children) return content.children.map(contentToMarkdown).filter(Boolean).join('\n\n')
   const text = content.content ?? ''
   if (content.type === 'HTML') return `\`\`\`html\n${text}\n\`\`\``
-  if (content.type === 'ECHARTS') return `\`\`\`json\n${text}\n\`\`\``
+  if (content.type === 'ECHARTS') return `\`\`\`javascript\n${text}\n\`\`\``
   const attachments = ['image_list', 'document_list', 'audio_list', 'video_list', 'other_list'].flatMap((field) => {
     const files = content[field]
     if (!Array.isArray(files)) return []

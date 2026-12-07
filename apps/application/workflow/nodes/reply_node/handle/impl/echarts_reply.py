@@ -4,7 +4,7 @@
 @Author：虎虎
 @file： echarts_reply.py
 @date：2026/12/4
-@desc: ECharts 图表回复,与 <echarts_rander> 标签渲染一致:内容即标签内的内容,前端用 ECharts 渲染
+@desc: ECharts 图表回复,内容为 ECharts 官方示例式脚本(给 option 赋值),前端在沙箱 iframe 中执行并渲染
 """
 
 import json
@@ -23,9 +23,9 @@ class EchartsReply(ReplyBaseHandle):
         return content_type == "ECHARTS"
 
     def get_answer(self, node, value):
-        # 文本原样输出;引用的对象变量序列化为 JSON,与标签内容格式一致
-        if isinstance(value, (dict, list)):
-            return json.dumps(value, ensure_ascii=False)
+        # 脚本原样输出;引用的对象变量视为图表配置,转为 option 赋值脚本
+        if isinstance(value, dict):
+            return f"option = {json.dumps(value, ensure_ascii=False)};"
         return to_text(value)
 
     def to_content_list(self, answer, node_info: NodeInfo, position: Position) -> List[Content]:
