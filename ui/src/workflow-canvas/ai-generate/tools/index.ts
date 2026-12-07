@@ -33,8 +33,11 @@ import {
   writeNodeProperties,
 } from './canvas'
 import { EXECUTION_CONDITION_SCHEMA, parseExecutionCondition, writeExecutionCondition } from './execution-condition'
-import { formatValidationError, isReference, isStructuredSchema, schemaType } from './node'
+import { formatValidationError, getKnowledgeListTool, isReference, isStructuredSchema, schemaType } from './node'
 import { ErrorResult } from './result'
+import { MODEL_TYPE_LABELS } from '@/constants/model'
+
+export { getKnowledgeListTool } from './node'
 
 
 /** 节点配置 agent 取自各节点 index.ts 默认导出的 agent 字段；未提供的节点可新增、连线，但不能 AI 配置 */
@@ -406,6 +409,26 @@ export function getToolsTool(bindings: AgentBindings): AgentTool {
           type: tool.tool_type === TOOL_TYPE.WORKFLOW ? 'workflow' : 'custom',
           ...(tool.tool_type === TOOL_TYPE.WORKFLOW ? {} : { inputs: toolInputsOf(tool.input_field_list) }),
         }))
+    },
+  }
+}
+
+/** 按模型类型列出真实模型（父 agent 自查资源用）：表单的模型字段 / 节点选模型时确认工作空间确有对应模型 */
+export function getModelsTool(bindings: AgentBindings): AgentTool {
+  const modelTypes = Object.keys(MODEL_TYPE_LABELS)
+  return {
+    name: 'get_models',
+    description: `列出当前工作空间可用模型 [{id,name,provider,model_name}]，按模型类型筛选。用于规划/搭建前确认确实有可用模型；模型字段、AI 对话等节点的模型配置也据此给出真实意图。`,
+    parameters: {
+      type: 'object',
+      properties: { model_type: { type: 'string', enum: modelTypes, description: '模型类型，如 LLM / EMBEDDING / IMAGE 等' } },
+      required: ['model_type'],
+    },
+    apply: async (args) => {
+      const modelType = String(args.model_type ?? '')
+      if (!modelTypes.includes(modelType)) return new ErrorResult(`model_type 不支持：${modelType}`)
+      const models = await useWorkflowStore(bindings.resourceScope).getModelListWithShared({ model_type: modelType })
+      return models.map((model) => ({ id: model.id, name: model.name, provider: model.provider, model_name: model.model_name }))
     },
   }
 }

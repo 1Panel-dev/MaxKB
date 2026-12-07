@@ -7,6 +7,8 @@ import {
   deleteEdgeTool,
   deleteNodeTool,
   getCanvasDetailTool,
+  getKnowledgeListTool,
+  getModelsTool,
   getNodeAnchorsTool,
   getNodeDetailTool,
   getToolsTool,
@@ -44,6 +46,11 @@ ${callerGuide()}
 - 画布用 lf_id 标识：主画布 "main"（或省略）；循环体 = 该循环节点 id。每个循环体固定有 loop-start-node（输出 index、item）。
 - 循环变量：要跨轮次累积 / 传递数据，或循环结束后还要用循环内算出的值时，configure_node 循环节点时在 requirement 写明要声明哪些循环变量、returns 列出变量名。循环体内用 ["loop", 变量名] 引用；循环变量初始为空，修改它只能在循环体内加变量赋值节点（variable-assign-node，target=["loop", 变量名]），其他节点的输出不会自动写入，所以每个要更新的循环变量都要在产出数据的节点之后接一个变量赋值节点；循环结束后下游用 [循环节点ID, 变量名] 引用最终值。
 - 目录里标注「暂不支持 AI 配置」的节点可以新增和连线，但不能 configure_node：有可配置的节点能满足需求时优先用后者；确实要用时建好接好，并在最后总结里提示用户手动配置。
+- 表单收集节点的字段默认用自定义模式（form_field_type=custom）：模型 / 知识库字段会由节点配置 agent 自动调用 get_models / get_knowledge_list 查询并选择真实资源，父 agent 只写意图（如「模型字段：用 LLM」「知识库字段：选相关知识库」），不要因为需要真实资源 id 而跳过；树形选择器的数据由 AI 根据需求直接生成（data 节点 id 自动补全），不需要本地资源。只有明确走「引用变量」时，才要求上游变量自带真实 provider_list / knowledge_list 快照。规划或搭建涉及模型 / 知识库表单字段时，可先调用 get_models / get_knowledge_list 确认工作空间确有资源再 configure_node；没有资源时向用户说明，不要编造 id。
+- 表单收集节点（form-node）字段想来自上游变量时：configure_node 时把 form_fields 绑定到上游产出字段配置数组的变量即可，表单节点会切到引用模式；不要为表单新建把字段写死的自定义工具节点。要求上游工具/节点按完整协议产出字段（否则表单渲染为空，input_type 不能写成 field_type）：
+- 每项字段必须是完整表单字段对象（键为 field / label / input_type / required / attrs / props_info / default_value / visibility_rules / show_default_value，缺任一键表单会渲染为空），示例：{"field":"name","label":"姓名","input_type":"TextInput","required":true,"attrs":{"maxlength":200,"minlength":0,"show-word-limit":true},"props_info":{"rules":[{"min":0,"max":200,"message":"长度应在 0-200 个字符","trigger":"blur"}]},"default_value":"","visibility_rules":{"action":"show","condition":"and","conditions":[]},"show_default_value":true}。
+  input_type 取值 TextInput / TextareaInput / JsonInput / PasswordInput / SingleSelect / MultiSelect / RadioCard / RadioRow / MultiRow / Slider / SwitchInput / DatePicker / UploadInput / Model / Knowledge / TreeSelect；控件映射（不要用 field_type）：text→TextInput、textarea→TextareaInput、select/dropdown→SingleSelect、multi_select→MultiSelect、radio→RadioCard、switch/boolean→SwitchInput、slider/number→Slider、date→DatePicker、json→JsonInput、file→UploadInput、model→Model、knowledge→Knowledge、tree→TreeSelect。文件上传需要 attrs.accept/limit 与 max_file_size，模型需要 model_type 与 attrs.provider_list，知识库需要 attrs.knowledge_list。选项类（SingleSelect / MultiSelect / RadioCard / RadioRow / MultiRow）必须给非空 option_list:[{"value":"<提交值>","label":"<显示文本>"}]、text_field:"label"、value_field:"value"、assignment_method:"custom"；选项来自上游变量时 assignment_method:"ref_variables"、option_list:["节点ID","字段"]。模型必须有 model_type 与 attrs.provider_list:[{"model_id","model_name","provider","model_params_setting","model_form_field"}]（id 用真实模型 id）；知识库必须有 attrs.knowledge_list:[{"id","name","type","embedding_model_id"}]（id 用真实知识库 id）；树形选择器必须有 attrs:{multiple,filterable:true,data:[{"id","label","value","children"?}]}（按需求直接生成，id 可省略，不需要本地资源），这三类缺对应 attrs 会导致控件无数据。
+  显隐条件标准：visibility_rules.conditions 每项为 {"id":"<自动生成>","field":["<节点ID>","<字段名>"],"self":false,"compare":"contain","value":"<比较值>"}；开关用 is_true / is_not_true 且 value 为 true，选项多选用 contain / not_contain，数字 / 日期用 gt / ge / lt / le 并给对应类型值。上游若用 depends_on 等“依赖字段名”表达显隐，必须映射为标准 field：{"field":["<本表单节点ID>","<depends_on>"],"self":true,"compare":"...","value":"..."}，不能因为输入没有 field 数组就丢弃条件。
 
 【从零搭建】
 1. 先调 plan：规划器据需求定出工具的签名（输入 / 输出参数）并组合节点函数，写出文字方案 { plan }（用户已在「规划流程」中看到全文）。拿到方案后先不要建图：不复述全文，用两三句概括工具的调用方、输入输出参数、主链路与关键假设，请用户确认或提出修改，然后直接结束本轮回复（不调用任何工具）。
@@ -93,11 +100,17 @@ export function useToolAgent(bindings: AgentBindings): RunnableAgent {
     {
       prompt: buildParentPrompt(guide(), bindings),
       tools: [
-        createPlanTool(bindings, { guide: `${planGuide()}\n\n======== 可用节点 ========\n${renderCatalog(bindings)}`, task: PLAN_TASK, tools: [getToolsTool(bindings)] }),
+        createPlanTool(bindings, {
+          guide: `${planGuide()}\n\n======== 可用节点 ========\n${renderCatalog(bindings)}`,
+          task: PLAN_TASK,
+          tools: [getToolsTool(bindings), getModelsTool(bindings), getKnowledgeListTool],
+        }),
         getCanvasDetailTool(bindings),
         getNodeDetailTool(bindings),
         getNodeAnchorsTool(bindings),
         getToolsTool(bindings),
+        getModelsTool(bindings),
+        getKnowledgeListTool,
         addNodeTool(bindings),
         addEdgeTool(bindings),
         deleteNodeTool(bindings),
