@@ -6301,10 +6301,18 @@ msgstr "文档文档详情"
 msgid "Modify document"
 msgstr "修改文档"
 
+#: apps/knowledge/views/document.py:210
+msgid "Modify image"
+msgstr "修改图片"
+
 #: apps/knowledge/views/document.py:200 apps/knowledge/views/document.py:201
 #: apps/knowledge/views/document.py:202
 msgid "Delete document"
 msgstr "删除文档"
+
+#: apps/knowledge/views/document.py:239
+msgid "Delete image"
+msgstr "删除图片"
 
 #: apps/knowledge/views/document.py:234 apps/knowledge/views/document.py:235
 #: apps/knowledge/views/document.py:236
@@ -6370,6 +6378,10 @@ msgstr "批量同步文档"
 #: apps/knowledge/views/document.py:620
 msgid "Delete documents in batches"
 msgstr "批量删除文档"
+
+#: apps/knowledge/views/document.py:638
+msgid "Delete images in batches"
+msgstr "批量删除图片"
 
 #: apps/knowledge/views/document.py:652 apps/knowledge/views/document.py:653
 msgid "Batch refresh document vector library"
