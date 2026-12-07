@@ -51,7 +51,7 @@ async function loadSkillResources(context: NodeAgentContext): Promise<SkillResou
     store.getSkillToolList(),
     store.getSharedSkillToolList(),
     store.getToolListWithShared({ tool_type: TOOL_TYPE.MCP }),
-    store.getApplicationList(),
+    store.getAllApplication(),
   ])
   const { applicationId, toolId } = currentResourceIds(context)
   const activeOf = (resources: ToolItem[], toolTypes: string[]) =>
