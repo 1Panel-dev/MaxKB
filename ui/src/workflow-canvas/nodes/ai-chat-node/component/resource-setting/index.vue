@@ -257,6 +257,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
   <SelectApplicationDialog
     v-if="canSelectApplications"
     ref="applicationDialogRef"
+    :workspace-id="resourceWorkspaceId"
     :excluded-ids="excludedApplicationIds"
     @submit="submitApplications"
   />

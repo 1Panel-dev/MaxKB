@@ -141,7 +141,7 @@ function handleNodeDragStart(event: PointerEvent, node: NodeMenuItem) {
 }
 
 watch(resourceWorkspaceId, () => {
-  if (resourceScope === 'system-resource' && isToolMenu.value) void loadResources()
+  if (resourceScope === 'system-resource') void loadResources()
 })
 
 onMounted(() => {

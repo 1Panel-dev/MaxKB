@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationDetail, FolderItem } from '@/api/types'
@@ -15,7 +15,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 defineOptions({ name: 'SelectApplicationDialog' })
 
-const props = withDefaults(defineProps<{ excludedIds?: string[] }>(), { excludedIds: () => [] })
+const props = withDefaults(defineProps<{ excludedIds?: string[]; workspaceId?: string | null }>(), { excludedIds: () => [] })
 
 const emit = defineEmits<{ submit: [application: (Partial<ApplicationDetail> & { id: string })[]] }>()
 const visible = ref(false)
@@ -41,13 +41,16 @@ function toggleApplication(application: ApplicationDetail) {
 
 // 每次查询一次加载全部结果。
 function refreshApplication() {
-  loading.value = true
   applicationOptions.value = []
+  // System 资源管理按资源所属空间查询，未加载所属空间时不查询。
+  if (isSystemResource() && !props.workspaceId) return Promise.resolve()
+  loading.value = true
   appliedSearchKeyword.value = searchKeyword.value.trim()
   const requestApi = isSystemResource() ? SystemApplicationApi : ApplicationApi
   return requestApi
     .getAllApplication({
       ...(isWorkspaceScope.value ? { folder_id: currentFolder.value.id } : {}),
+      ...(isSystemResource() ? { workspace_id: props.workspaceId } : {}),
       publish_status: 'published',
       ...(appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}),
     })
@@ -81,6 +84,13 @@ function open(application: (Partial<ApplicationDetail> & { id: string })[]) {
   visible.value = true
   void refreshApplication()
 }
+
+watch(
+  () => props.workspaceId,
+  () => {
+    if (visible.value && isSystemResource()) void refreshApplication()
+  },
+)
 
 function submit() {
   emit('submit', cloneDeep(selectedApplication.value))
