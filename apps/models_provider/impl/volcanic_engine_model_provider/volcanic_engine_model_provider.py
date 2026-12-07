@@ -24,6 +24,13 @@ from models_provider.impl.volcanic_engine_model_provider.credential.bigModel_stt
 )
 from models_provider.impl.volcanic_engine_model_provider.credential.embedding import VolcanicEmbeddingCredential
 from models_provider.impl.volcanic_engine_model_provider.credential.image import VolcanicEngineImageModelCredential
+from models_provider.impl.volcanic_engine_model_provider.credential.one_sentence_stt import (
+    VolcanicEngineOneSentenceSTTModelCredential,
+)
+from models_provider.impl.volcanic_engine_model_provider.credential.realtime_stt import (
+    VolcanicEngineRealtimeSTTModelCredential,
+)
+from models_provider.impl.volcanic_engine_model_provider.credential.stt import VolcanicEngineSTTModelCredential
 from models_provider.impl.volcanic_engine_model_provider.credential.tti import VolcanicEngineTTIModelCredential
 from models_provider.impl.volcanic_engine_model_provider.credential.tts import VolcanicEngineTTSModelCredential
 from models_provider.impl.volcanic_engine_model_provider.credential.ttv import VolcanicEngineTTVModelCredential
@@ -31,7 +38,10 @@ from models_provider.impl.volcanic_engine_model_provider.model.bigModel_stt impo
 from models_provider.impl.volcanic_engine_model_provider.model.embedding import VolcanicEngineEmbeddingModel
 from models_provider.impl.volcanic_engine_model_provider.model.image import VolcanicEngineImage
 from models_provider.impl.volcanic_engine_model_provider.model.llm import VolcanicEngineChatModel
-from models_provider.impl.volcanic_engine_model_provider.credential.stt import VolcanicEngineSTTModelCredential
+from models_provider.impl.volcanic_engine_model_provider.model.one_sentence_stt import (
+    VolcanicEngineOneSentenceSpeechToText,
+)
+from models_provider.impl.volcanic_engine_model_provider.model.realtime_stt import VolcanicEngineRealtimeSpeechToText
 from models_provider.impl.volcanic_engine_model_provider.model.stt import VolcanicEngineSpeechToText
 from models_provider.impl.volcanic_engine_model_provider.model.tti import VolcanicEngineTextToImage
 from models_provider.impl.volcanic_engine_model_provider.model.tts import VolcanicEngineTextToSpeech
@@ -44,6 +54,8 @@ from models_provider.impl.volcanic_engine_model_provider.model.ttv import Genera
 volcanic_engine_llm_model_credential = OpenAILLMModelCredential()
 volcanic_engine_stt_model_credential = VolcanicEngineSTTModelCredential()
 volcanic_engine_big_stt_model_credential = VolcanicEngineBigModelSTTModelCredential()
+volcanic_engine_one_sentence_stt_model_credential = VolcanicEngineOneSentenceSTTModelCredential()
+volcanic_engine_realtime_stt_model_credential = VolcanicEngineRealtimeSTTModelCredential()
 volcanic_engine_tts_model_credential = VolcanicEngineTTSModelCredential()
 volcanic_engine_image_model_credential = VolcanicEngineImageModelCredential()
 volcanic_engine_tti_model_credential = VolcanicEngineTTIModelCredential()
@@ -67,16 +79,43 @@ model_info_list = [
         volcanic_engine_image_model_credential,
         VolcanicEngineImage,
     ),
-    ModelInfo("asr", "", ModelTypeConst.STT, volcanic_engine_stt_model_credential, VolcanicEngineSpeechToText),
-    ModelInfo(
-        "bigmodel", "", ModelTypeConst.STT, volcanic_engine_big_stt_model_credential, VolcanicEngineBigModelSpeechToText
-    ),
     ModelInfo(
         "doubao-seedream-3-0-t2i-250415",
         _(""),
         ModelTypeConst.TTI,
         volcanic_engine_tti_model_credential,
         VolcanicEngineTextToImage,
+    ),
+]
+
+model_info_stt_list = [
+    ModelInfo(
+        "bigmodel-nostream",
+        _("One-sentence transcription"),
+        ModelTypeConst.STT,
+        volcanic_engine_one_sentence_stt_model_credential,
+        VolcanicEngineOneSentenceSpeechToText,
+    ),
+    ModelInfo(
+        "seed-asr-realtime-2.0",
+        _("Real-time transcription"),
+        ModelTypeConst.STT,
+        volcanic_engine_realtime_stt_model_credential,
+        VolcanicEngineRealtimeSpeechToText,
+    ),
+    ModelInfo(
+        "bigmodel",
+        _("Recording file transcription"),
+        ModelTypeConst.STT,
+        volcanic_engine_big_stt_model_credential,
+        VolcanicEngineBigModelSpeechToText,
+    ),
+    ModelInfo(
+        "asr",
+        "",
+        ModelTypeConst.STT,
+        volcanic_engine_stt_model_credential,
+        VolcanicEngineSpeechToText,
     ),
 ]
 
@@ -129,8 +168,8 @@ model_info_manage = (
     .append_default_model_info(model_info_list[0])
     .append_default_model_info(model_info_list[1])
     .append_default_model_info(model_info_list[2])
-    .append_default_model_info(model_info_list[3])
-    .append_default_model_info(model_info_list[4])
+    .append_model_info_list(model_info_stt_list)
+    .append_default_model_info(model_info_stt_list[1])
     .append_model_info_list(model_info_tts_list)
     .append_default_model_info(model_info_tts_list[0])
     .append_model_info_list(model_info_embedding_list)

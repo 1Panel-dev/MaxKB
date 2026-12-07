@@ -15654,3 +15654,719 @@ msgstr "用户同步"
 
 msgid "Set User Group"
 msgstr "设置用户组"
+
+#: apps/resource_manage/views/model.py:219
+#: apps/resource_manage/views/model.py:221
+msgid "System resource chat completion"
+msgstr "系统资源对话补全"
+
+
+#: apps/resource_manage/views/model.py:220
+msgid "Stream chat completion with function calling by system resource model"
+msgstr "使用系统资源模型进行支持函数调用的流式对话补全"
+
+
+#: apps/shared/api/shared_model.py:19
+#: community/apps/models_provider/api/model.py:23
+#: community/apps/models_provider/api/model.py:37
+#: community/apps/models_provider/api/model.py:48
+#: xpack/community/apps/models_provider/api/model.py:23
+#: xpack/community/apps/models_provider/api/model.py:37
+#: xpack/community/apps/models_provider/api/model.py:48
+msgid "model meta"
+msgstr "模型元数据"
+
+
+#: apps/shared/api/shared_model.py:22
+#: community/apps/models_provider/api/model.py:26
+#: community/apps/models_provider/api/model.py:52
+#: xpack/community/apps/models_provider/api/model.py:26
+#: xpack/community/apps/models_provider/api/model.py:52
+msgid "nick name"
+msgstr "昵称"
+
+
+#: apps/shared/api/shared_model.py:23
+#: community/apps/models_provider/api/model.py:59
+#: xpack/community/apps/models_provider/api/model.py:59
+msgid "resource count"
+msgstr "资源数量"
+
+
+#: apps/shared/serializers/shared_model.py:86
+msgid "Invalid model authorization parameters"
+msgstr "模型授权参数无效"
+
+
+#: apps/shared/serializers/shared_model.py:102
+msgid "Invalid model id"
+msgstr "模型 ID 无效"
+
+
+#: apps/shared/views/shared_model.py:163 apps/shared/views/shared_model.py:184
+#: apps/shared/views/shared_model.py:228
+msgid "Model not found"
+msgstr "模型不存在"
+
+
+#: apps/shared/views/shared_model.py:350 apps/shared/views/shared_model.py:352
+msgid "System shared chat completion"
+msgstr "系统共享对话补全"
+
+
+#: apps/shared/views/shared_model.py:351
+msgid "Stream chat completion with function calling by system shared model"
+msgstr "使用系统共享模型进行支持函数调用的流式对话补全"
+
+
+#: apps/shared/views/shared_termbase.py:210
+msgid "Get the list of shared workspace termbase by page"
+msgstr "分页获取共享工作空间术语库列表"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:314
+#: community/apps/homepage/api/home_page_api.py:314
+#: xpack/community/apps/homepage/api/home_page_api.py:314
+msgid "Total image count"
+msgstr "图片总数"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:349
+msgid "Custom tool count"
+msgstr "自定义工具数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:350
+msgid "Skill tool count"
+msgstr "技能工具数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:351
+msgid "MCP tool count"
+msgstr "MCP 工具数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:352
+msgid "Workflow tool count"
+msgstr "工作流工具数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:353
+msgid "Data source tool count"
+msgstr "数据源工具数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:388
+msgid "Embedding model count"
+msgstr "向量模型数量"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:389
+msgid "LLM model count"
+msgstr "大语言模型数量"
+
+
+#: apps/system_homepage/views/system_homepage.py:163
+#: apps/system_homepage/views/system_homepage.py:200
+#: apps/system_homepage/views/system_homepage.py:333
+#: apps/system_homepage/views/system_homepage.py:369
+#: apps/system_homepage/views/system_homepage.py:405
+#: apps/system_homepage/views/system_homepage.py:441
+#: community/apps/homepage/views/homepage.py:52
+#: community/apps/homepage/views/homepage.py:87
+#: community/apps/homepage/views/homepage.py:122
+#: community/apps/homepage/views/homepage.py:186
+#: community/apps/homepage/views/homepage.py:250
+#: community/apps/homepage/views/homepage.py:314
+#: xpack/community/apps/homepage/views/homepage.py:52
+#: xpack/community/apps/homepage/views/homepage.py:87
+#: xpack/community/apps/homepage/views/homepage.py:122
+#: xpack/community/apps/homepage/views/homepage.py:186
+#: xpack/community/apps/homepage/views/homepage.py:250
+#: xpack/community/apps/homepage/views/homepage.py:314
+msgid "Invalid or missing time range parameters"
+msgstr "时间范围参数无效或缺失"
+
+
+#: community/apps/application/serializers/application_chat_link.py:43
+#: xpack/community/apps/application/serializers/application_chat_link.py:43
+msgid "Application sharing is not enabled"
+msgstr "应用分享未启用"
+
+
+#: community/apps/application/views/application_chat.py:314
+#: community/apps/chat/views/v3/chat_record.py:255
+#: xpack/community/apps/application/views/application_chat.py:314
+#: xpack/community/apps/chat/views/v3/chat_record.py:255
+msgid "Delete the conversation record and all subsequent records"
+msgstr "删除该对话记录及其后的所有记录"
+
+
+#: community/apps/application/views/application_chat.py:315
+#: community/apps/application/views/application_chat.py:316
+#: community/apps/chat/views/v3/chat_record.py:256
+#: xpack/community/apps/application/views/application_chat.py:315
+#: xpack/community/apps/application/views/application_chat.py:316
+#: xpack/community/apps/chat/views/v3/chat_record.py:256
+msgid "Truncate conversation records"
+msgstr "截断对话记录"
+
+
+#: community/apps/application/workflow/nodes/loop_node/loop_node.py:59
+#: xpack/community/apps/application/workflow/nodes/loop_node/loop_node.py:59
+#, python-brace-format
+msgid "Loop variable name is reserved: {field}"
+msgstr "循环变量名已被占用：{field}"
+
+
+#: community/apps/chat/views/v2/chat.py:172
+#: community/apps/chat/views/v3/chat.py:182
+#: xpack/community/apps/chat/views/v2/chat.py:172
+#: xpack/community/apps/chat/views/v3/chat.py:182
+msgid "access_token is required"
+msgstr "access_token 是必填项"
+
+
+#: community/apps/chat/views/v2/chat.py:228
+#: community/apps/chat/views/v2/chat_record.py:73
+#: community/apps/chat/views/v2/chat_record.py:167
+#: community/apps/chat/views/v3/chat.py:463
+#: community/apps/chat/views/v3/chat_user_api_key.py:27
+#: community/apps/chat/views/v3/chat_user_api_key.py:45
+#: xpack/community/apps/chat/views/v2/chat.py:228
+#: xpack/community/apps/chat/views/v2/chat_record.py:73
+#: xpack/community/apps/chat/views/v2/chat_record.py:167
+#: xpack/community/apps/chat/views/v3/chat.py:463
+#: xpack/community/apps/chat/views/v3/chat_user_api_key.py:27
+#: xpack/community/apps/chat/views/v3/chat_user_api_key.py:45
+msgid "Authentication required"
+msgstr "需要认证"
+
+
+#: community/apps/chat/views/v3/chat.py:481
+#: community/apps/chat/views/v3/chat.py:482
+#: xpack/community/apps/chat/views/v3/chat.py:481
+#: xpack/community/apps/chat/views/v3/chat.py:482
+msgid "Switch current user language"
+msgstr "切换当前用户语言"
+
+
+#: community/apps/chat/views/v3/chat.py:483
+#: xpack/community/apps/chat/views/v3/chat.py:483
+msgid "V3 Switch current user language"
+msgstr "V3 切换当前用户语言"
+
+
+#: community/apps/chat/views/v3/chat_record.py:257
+#: xpack/community/apps/chat/views/v3/chat_record.py:257
+msgid "V3 Truncate conversation records"
+msgstr "V3 截断对话记录"
+
+
+#: community/apps/knowledge/serializers/document.py:497
+#: xpack/community/apps/knowledge/serializers/document.py:497
+msgid ""
+"Image documents can only be migrated to a general or workflow knowledge base"
+msgstr "图片文档只能迁移到通用或工作流知识库"
+
+
+#: community/apps/knowledge/services/image_documents.py:99
+#: xpack/community/apps/knowledge/services/image_documents.py:99
+msgid "Image files are only supported by general and workflow knowledge bases"
+msgstr "仅通用和工作流知识库支持图片文件"
+
+
+#: community/apps/knowledge/services/image_documents.py:423
+#: xpack/community/apps/knowledge/services/image_documents.py:423
+msgid "Image preview drafts must match the imported files"
+msgstr "图片预览草稿必须与已导入文件匹配"
+
+
+#: community/apps/models_provider/api/model.py:56
+#: xpack/community/apps/models_provider/api/model.py:56
+msgid "workspace name"
+msgstr "工作空间名称"
+
+
+#: community/apps/models_provider/api/model.py:57
+#: xpack/community/apps/models_provider/api/model.py:57
+msgid "create time"
+msgstr "创建时间"
+
+
+#: community/apps/models_provider/api/model.py:58
+#: xpack/community/apps/models_provider/api/model.py:58
+msgid "update time"
+msgstr "更新时间"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/bigModel_stt.py:15
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:27
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:18
+msgid "Audio format"
+msgstr "音频格式"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/bigModel_stt.py:15
+msgid "Format of the audio file submitted for recognition"
+msgstr "提交识别的音频文件格式"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:16
+msgid "Resource ID"
+msgstr "资源 ID"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:16
+msgid "Use concurrent for higher concurrency and separate billing"
+msgstr "使用并发可提高并发能力并单独计费"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:39
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:31
+msgid "Sample rate"
+msgstr "采样率"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:48
+msgid "Sample bits"
+msgstr "采样位数"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:57
+msgid "Channels"
+msgstr "声道数"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:67
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:61
+msgid "Chunk size"
+msgstr "分块大小"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:67
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:61
+msgid "Audio bytes sent in each WebSocket frame"
+msgstr "每个 WebSocket 帧发送的音频字节数"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:75
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:69
+msgid "Inverse text normalization"
+msgstr "文本逆归一化"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:76
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:70
+msgid "Punctuation"
+msgstr "标点符号"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:77
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:71
+msgid "Semantic smoothing"
+msgstr "语义顺滑"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:40
+msgid "Latency mode"
+msgstr "延迟模式"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:52
+msgid "VAD silence duration"
+msgstr "VAD 静音时长"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:52
+msgid "Milliseconds of silence before ending a sentence"
+msgstr "结束一句话前的静音时长（毫秒）"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:72
+msgid "Speaker separation"
+msgstr "说话人分离"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:91
+msgid "Recording file transcription"
+msgstr "录音文件识别"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:98
+msgid "One-sentence transcription"
+msgstr "一句话识别"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:105
+msgid "Real-time transcription"
+msgstr "实时语音识别"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:317
+#: community/apps/models_provider/serializers/model_serializer.py:382
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:361
+#, python-brace-format
+msgid "The field and default_value fields are required for the {index}th item"
+msgstr "第 {index} 项必须提供 field 和 default_value 字段"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:324
+#: community/apps/models_provider/serializers/model_serializer.py:365
+#: community/apps/models_provider/views/provide.py:29
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:303
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:344
+#: xpack/community/apps/models_provider/views/provide.py:29
+msgid "provider is invalid"
+msgstr "provider 无效"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:329
+#: community/apps/models_provider/serializers/model_serializer.py:369
+#: community/apps/models_provider/views/provide.py:42
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:308
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:348
+#: xpack/community/apps/models_provider/views/provide.py:42
+msgid "model_type is invalid"
+msgstr "model_type 无效"
+
+
+#: community/apps/models_provider/views/provide.py:27
+#: community/apps/models_provider/views/provide.py:108
+#: community/apps/models_provider/views/provide.py:130
+#: community/apps/models_provider/views/provide.py:263
+#: community/apps/models_provider/views/provide.py:290
+#: xpack/community/apps/models_provider/views/provide.py:27
+#: xpack/community/apps/models_provider/views/provide.py:108
+#: xpack/community/apps/models_provider/views/provide.py:130
+#: xpack/community/apps/models_provider/views/provide.py:263
+#: xpack/community/apps/models_provider/views/provide.py:290
+msgid "provider is required"
+msgstr "provider 是必填项"
+
+
+#: community/apps/models_provider/views/provide.py:39
+#: xpack/community/apps/models_provider/views/provide.py:39
+msgid "model_type is required"
+msgstr "model_type 是必填项"
+
+
+#: community/apps/portal/serializers/portal.py:48
+#: xpack/community/apps/portal/serializers/portal.py:48
+msgid "enable agent mcp service"
+msgstr "启用智能体 MCP 服务"
+
+
+#: community/apps/system_manage/api/chat_user.py:107
+#: community/apps/system_manage/api/chat_user.py:124
+#: community/apps/system_manage/api/chat_user.py:144
+#: community/apps/system_manage/api/chat_user.py:168
+#: xpack/community/apps/system_manage/api/chat_user.py:107
+#: xpack/community/apps/system_manage/api/chat_user.py:124
+#: xpack/community/apps/system_manage/api/chat_user.py:144
+#: xpack/community/apps/system_manage/api/chat_user.py:168
+msgid "Create Time"
+msgstr "创建时间"
+
+
+#: community/apps/system_manage/api/chat_user.py:108
+#: community/apps/system_manage/api/chat_user.py:125
+#: community/apps/system_manage/api/chat_user.py:145
+#: community/apps/system_manage/api/chat_user.py:169
+#: xpack/community/apps/system_manage/api/chat_user.py:108
+#: xpack/community/apps/system_manage/api/chat_user.py:125
+#: xpack/community/apps/system_manage/api/chat_user.py:145
+#: xpack/community/apps/system_manage/api/chat_user.py:169
+msgid "Update Time"
+msgstr "更新时间"
+
+
+#: community/apps/system_manage/api/chat_user.py:153
+#: xpack/community/apps/system_manage/api/chat_user.py:153
+msgid "Token Quota"
+msgstr "Token 配额"
+
+
+#: community/apps/system_manage/api/chat_user.py:171
+#: xpack/community/apps/system_manage/api/chat_user.py:171
+msgid "User Group Relation ID"
+msgstr "用户组关系 ID"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:123
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:123
+msgid "role name"
+msgstr "角色名称"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:124
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:124
+msgid "role info"
+msgstr "角色信息"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:290
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:290
+msgid "用户组id"
+msgstr "用户组 ID"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:291
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:291
+msgid "用户组名称"
+msgstr "用户组名称"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:292
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:292
+msgid "用户数"
+msgstr "用户数"
+
+
+#: community/apps/system_manage/serializers/chat_user.py:39
+#: community/apps/users/serializers/user.py:75
+#: xpack/community/apps/system_manage/serializers/chat_user.py:39
+#: xpack/community/apps/users/serializers/user.py:75
+msgid "Third-party users cannot change passwords"
+msgstr "第三方用户无法修改密码"
+
+
+#: community/apps/tools/views/tool.py:96
+#: community/apps/tools/views/tool.py:352
+#: xpack/community/apps/tools/views/tool.py:96
+#: xpack/community/apps/tools/views/tool.py:352
+msgid "Invalid or missing parameter"
+msgstr "参数无效或缺失"
+
+
+#: community/apps/users/api/user.py:94
+#: xpack/community/apps/users/api/user.py:94
+msgid "roles"
+msgstr "角色"
+
+
+#: community/apps/users/api/user.py:95
+#: community/apps/users/serializers/user.py:146
+#: xpack/community/apps/users/api/user.py:95
+#: xpack/community/apps/users/serializers/user.py:146
+msgid "Role info"
+msgstr "角色信息"
+
+
+#: community/apps/users/api/user_group.py:78
+#: xpack/community/apps/users/api/user_group.py:78
+msgid "Relation ID"
+msgstr "关系 ID"
+
+
+#: community/apps/users/api/user_group.py:80
+#: xpack/community/apps/users/api/user_group.py:80
+msgid "Roles"
+msgstr "角色"
+
+
+#: community/apps/users/serializers/user.py:697
+#: xpack/community/apps/users/serializers/user.py:697
+msgid "Cannot delete current user"
+msgstr "无法删除当前用户"
+
+
+#: xpack/apps/role_setting/serializers/role_setting_serializers.py:472
+#, python-format
+msgid "Permissions are not allowed for this role: %(permission_ids)s"
+msgstr "该角色不允许使用以下权限：%(permission_ids)s"
+
+
+#: xpack/apps/xpack/api/auth_config.py:30
+msgid "Label"
+msgstr "标签"
+
+
+#: xpack/apps/xpack/api/auth_config.py:31
+msgid "Value"
+msgstr "值"
+
+
+#: xpack/apps/xpack/api/auth_config.py:94
+msgid "主键id"
+msgstr "主键 ID"
+
+
+#: xpack/apps/xpack/api/auth_config.py:95
+#: xpack/apps/xpack/api/auth_config.py:97
+msgid "认证类型"
+msgstr "认证类型"
+
+
+#: xpack/apps/xpack/api/auth_config.py:96
+msgid "配置"
+msgstr "配置"
+
+
+#: xpack/apps/xpack/api/auth_config.py:98
+msgid "是否开启"
+msgstr "是否开启"
+
+
+#: xpack/apps/xpack/api/auth_config.py:99
+msgid "是否有效"
+msgstr "是否有效"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:216
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:241
+msgid "Media download failed, check network"
+msgstr "媒体下载失败，请检查网络"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:317
+msgid "[视频内容]"
+msgstr "[视频内容]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:328
+msgid "[语音内容]"
+msgstr "[语音内容]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:339
+msgid "[文件内容]"
+msgstr "[文件内容]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:593
+msgid ""
+"[视频内容]\n"
+"\n"
+msgstr ""
+"[视频内容]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:595
+msgid ""
+"[语音内容]\n"
+"\n"
+msgstr ""
+"[语音内容]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:597
+msgid ""
+"[文件内容]\n"
+"\n"
+msgstr ""
+"[文件内容]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/tools.py:396
+#, python-brace-format
+msgid ""
+"Multiple media results are available. Reply \"{trigger_message}\" to receive"
+" them one by one"
+msgstr "有多个媒体结果可用。回复“{trigger_message}”以逐个接收"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:340
+#: xpack/apps/xpack/serializers/channel/wechat.py:341
+msgid "Video download failed, check network"
+msgstr "视频下载失败，请检查网络"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:385
+msgid "Image upload failed, check network"
+msgstr "图片上传失败，请检查网络"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:589
+#: xpack/apps/xpack/serializers/channel/wechat.py:680
+#: xpack/apps/xpack/serializers/channel/wechat.py:689
+#: xpack/apps/xpack/serializers/channel/wechat.py:700
+msgid "Invalid signature"
+msgstr "签名无效"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:678
+#: xpack/apps/xpack/serializers/channel/wechat.py:692
+#: xpack/apps/xpack/serializers/channel/wechat.py:707
+#: xpack/apps/xpack/serializers/channel/wechat.py:709
+msgid "Invalid message"
+msgstr "消息无效"
+
+
+#: xpack/apps/xpack/serializers/channel/wecom.py:480
+#, python-brace-format
+msgid "Failed to send {media_type}, please try again later"
+msgstr "发送 {media_type} 失败，请稍后再试"
+
+
+#: xpack/apps/xpack/serializers/operate_log_serializer.py:325
+msgid "Log Row"
+msgstr "日志行"
+
+
+#: xpack/apps/xpack/serializers/operate_log_serializer.py:325
+msgid "Part"
+msgstr "部分"
+
+
+#: xpack/apps/xpack/serializers/platform_serializer.py:69
+#, python-brace-format
+msgid "The following fields are required in callback mode: {fields}"
+msgstr "回调模式下必填以下字段：{fields}"
+
+
+#: xpack/apps/xpack/serializers/platform_serializer.py:83
+msgid "Callback URL is required in callback mode"
+msgstr "回调模式下必须提供 Callback URL"
+
+
+#: xpack/apps/xpack/serializers/system_api_key.py:89
+msgid "System API key does not exist"
+msgstr "系统 API 密钥不存在"
+
+
+#: xpack/apps/xpack/views/auth.py:197 xpack/apps/xpack/views/auth.py:224
+#: xpack/apps/xpack/views/auth.py:249 xpack/apps/xpack/views/auth.py:395
+#: xpack/apps/xpack/views/auth.py:425 xpack/apps/xpack/views/auth.py:452
+#: xpack/apps/xpack/views/auth.py:478 xpack/apps/xpack/views/auth.py:505
+#: xpack/apps/xpack/views/auth.py:531
+#: xpack/apps/xpack/views/chat_user_auth.py:196
+#: xpack/apps/xpack/views/chat_user_auth.py:225
+#: xpack/apps/xpack/views/chat_user_auth.py:256
+#: xpack/apps/xpack/views/chat_user_auth.py:357
+#: xpack/apps/xpack/views/chat_user_auth.py:388
+#: xpack/apps/xpack/views/chat_user_auth.py:416
+#: xpack/apps/xpack/views/chat_user_auth.py:449
+#: xpack/apps/xpack/views/chat_user_auth.py:478
+#: xpack/apps/xpack/views/chat_user_auth.py:507
+msgid "Missing authorization code or ticket"
+msgstr "缺少授权码或 ticket"
+
+
+#: xpack/apps/xpack/views/auth.py:274
+msgid "Authentication service temporarily unavailable"
+msgstr "认证服务暂时不可用"
+
+
+#: xpack/apps/xpack/views/platform.py:34
+msgid "Channel message callback"
+msgstr "渠道消息回调"
+
+
+#: xpack/apps/xpack/views/platform.py:35
+msgid "Receive channel callback messages"
+msgstr "接收渠道回调消息"
+
+
+#: xpack/apps/xpack/views/platform.py:36
+msgid "channel_message"
+msgstr "channel_message"
+
+
+#: xpack/apps/xpack/views/platform.py:45 xpack/apps/xpack/views/platform.py:58
+#: xpack/apps/xpack/views/platform.py:71
+msgid "Invalid chat type"
+msgstr "聊天类型无效"
