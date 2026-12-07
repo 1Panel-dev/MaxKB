@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { CODE_EXTENSIONS } from '@/constants/file-type'
 import { getFileExtension } from '@/utils/icon'
 
 /** 右侧可预览的文件类型，每种类型的实现在 items/ 下同名小写文件夹中。 */
@@ -7,6 +8,7 @@ export const FILE_PREVIEW_TYPE = {
   HTML: 'HTML',
   MARKDOWN: 'MARKDOWN',
   TEXT: 'TEXT',
+  CODE: 'CODE',
   EXCEL: 'EXCEL',
   CSV: 'CSV',
   WORD: 'WORD',
@@ -33,6 +35,7 @@ const PREVIEW_TYPE_BY_EXTENSION: Readonly<Record<string, FilePreviewType>> = {
   XML: FILE_PREVIEW_TYPE.TEXT,
   YAML: FILE_PREVIEW_TYPE.TEXT,
   YML: FILE_PREVIEW_TYPE.TEXT,
+  ...Object.fromEntries(CODE_EXTENSIONS.map((extension) => [extension, FILE_PREVIEW_TYPE.CODE])),
   // 旧版 xls 为二进制格式，exceljs 不支持，仍按下载处理
   XLSX: FILE_PREVIEW_TYPE.EXCEL,
   CSV: FILE_PREVIEW_TYPE.CSV,

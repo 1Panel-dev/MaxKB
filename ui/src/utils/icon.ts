@@ -3,7 +3,15 @@
 import type { KnowledgeType } from '@/api/types'
 import fileImageIcon from '@/assets/file-type/file-image-icon.svg'
 import webLinkIcon from '@/assets/file-type/web-link-icon.svg'
-import { AUDIO_EXTENSIONS, DOCUMENT_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from '@/constants/file-type'
+import {
+  AUDIO_EXTENSIONS,
+  CODE_EXTENSIONS,
+  CODE_LANGUAGES_WITH_ICON,
+  CODE_LANGUAGE_BY_EXTENSION,
+  DOCUMENT_EXTENSIONS,
+  IMAGE_EXTENSIONS,
+  VIDEO_EXTENSIONS,
+} from '@/constants/file-type'
 import { KNOWLEDGE_TYPE_KEY, KNOWLEDGE_TYPE_MAP } from '@/constants/knowledge'
 
 /** 获取文件名中不含点号的大写后缀；无有效后缀时返回空字符串。 */
@@ -48,6 +56,10 @@ export function getFileIconUrl(fileName: string, knowledgeType?: KnowledgeType |
     iconName = extension.toLowerCase()
   } else if (extension === 'PPT' || extension === 'PPTX') {
     iconName = 'pptx'
+  } else if (CODE_EXTENSIONS.includes(extension)) {
+    // 常用语言用专属图标，其余代码文件用通用代码图标
+    const language = CODE_LANGUAGE_BY_EXTENSION[extension]
+    iconName = language && CODE_LANGUAGES_WITH_ICON.includes(language) ? `code-${language}` : 'code'
   } else if (isAudio(fileName)) {
     iconName = 'file-audio'
   } else if (isVideo(fileName)) {

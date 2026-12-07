@@ -6,6 +6,7 @@ import type { Component } from 'vue'
 import { useFileRequestHeaders, useViewType } from '@/conversation-panel/view/index'
 import { useRightSidebarStore } from '../index'
 import { createFullscreenToggle } from '../knowledge-source/document-preview/index'
+import CodeItem from './items/code/index.vue'
 import CsvItem from './items/csv/index.vue'
 import ExcelItem from './items/excel/index.vue'
 import HtmlItem from './items/html/index.vue'
@@ -32,6 +33,7 @@ const previewRenderers: Record<FilePreviewType, Component> = {
   HTML: HtmlItem,
   MARKDOWN: MarkdownItem,
   TEXT: TextItem,
+  CODE: CodeItem,
   EXCEL: ExcelItem,
   CSV: CsvItem,
   WORD: WordItem,
