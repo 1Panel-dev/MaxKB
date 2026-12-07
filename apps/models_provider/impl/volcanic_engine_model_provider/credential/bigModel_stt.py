@@ -30,8 +30,8 @@ class VolcanicEngineBigModelSTTModelParams(BaseForm):
 
 
 class VolcanicEngineBigModelSTTModelCredential(VolcanicEngineV3STTModelCredential):
-    volcanic_token = forms.PasswordInputField("API Key", required=True)
     volcanic_api_url = forms.TextInputField("API URL", required=True, default_value=DEFAULT_API_URL)
+    volcanic_token = forms.PasswordInputField("API Key", required=True)
 
     def get_model_params_setting_form(self, model_name):
         return VolcanicEngineBigModelSTTModelParams()
