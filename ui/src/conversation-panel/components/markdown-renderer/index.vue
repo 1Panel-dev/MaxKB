@@ -4,13 +4,13 @@ import type { RenderTag } from './parse-tags'
 import type { Dict } from '@/api/types'
 import type { Component } from 'vue'
 import loadErrorImage from '@/assets/conversation/load_error.png'
-import EchartsItem from '../content/items/echarts.vue'
 import HtmlItem from '../content/items/html.vue'
 import { useSendQuestionOptional } from '../message-input/index'
 import FormRender from './FormRender.vue'
 import IframeRender from './IframeRender.vue'
 import QuickQuestion from './QuickQuestion.vue'
 import ReasoningRender from './ReasoningRender.vue'
+import EchartsRender from './echarts-render/index.vue'
 import { parseRenderNodes } from './parse-tags'
 import ToolCallsRender from './tool-calls-render/index.vue'
 
@@ -37,10 +37,10 @@ interface TagRenderer {
 
 const tagRenderers: Record<RenderTag, TagRenderer> = {
   quick_question: { component: QuickQuestion, props: (question) => ({ question, sendMessage }) },
-  // HTML、图表标签与同类型内容项共用渲染
+  // HTML 标签与同类型内容项共用渲染；图表标签为 JSON 配置，内容项为脚本，各自渲染
   html_rander: { component: HtmlItem, props: (source) => ({ content: { content: source } }) },
   iframe_render: { component: IframeRender, props: (source) => ({ source, sendMessage }) },
-  echarts_rander: { component: EchartsItem, props: (option) => ({ content: { content: option } }) },
+  echarts_rander: { component: EchartsRender, props: (option) => ({ option }) },
   tool_calls_render: { component: ToolCallsRender, props: (content) => ({ content }) },
   form_rander: { component: FormRender, props: (formSetting) => ({ formSetting }) },
 }

@@ -111,7 +111,7 @@ const HTML = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
     extra: chunk.extra ?? prev.extra,
   }
 }
-// 图表与 <echarts_rander> 标签内容一致，按顺序拼接
+// 图表脚本按顺序拼接
 const ECHARTS = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
   return {
     type: 'ECHARTS',

@@ -36,7 +36,7 @@ const config: JsonObjectSchema = {
       description:
         '回复内容格式：TEXT 文本，HTML 富文本，TOOL 工具调用列表（把入参 value 当 [{ id, name, arguments, content }] 输出成工具卡片），' +
         'FILE 文件（引用上游的文件变量，如 image_list / audio_list / document_list，按 file_id 鉴权后输出文件卡片），' +
-        'ECHARTS 图表（内容与 <echarts_rander> 标签内一致：ECharts option JSON，或 { option, style }，或 { actionType: "EVAL", option: 脚本 }）',
+        'ECHARTS 图表（ECharts 官方示例式脚本：给 option 赋值，或在异步回调中调用 myChart.setOption；可用 echarts、myChart；引用对象变量时按 option 处理）',
     },
     content: { type: 'string', description: 'reply_type=content 时的回复文本，可内嵌入参 materials 的 {{节点名称.字段}}' },
     is_result: { type: 'boolean', description: '是否输出给用户，默认 true' },
@@ -47,7 +47,7 @@ const config: JsonObjectSchema = {
 const returns: JsonObjectSchema = {
   type: 'object',
   properties: {
-    answer: { type: 'any', description: '输出的内容：文本（TEXT/HTML/ECHARTS）、工具调用列表（TOOL）或文件列表 [{ file_id, name, url, size }]（FILE）' },
+    answer: { type: 'any', description: '输出的内容：文本（TEXT/HTML）、图表脚本（ECHARTS）、工具调用列表（TOOL）或文件列表 [{ file_id, name, url, size }]（FILE）' },
   },
   additionalProperties: false,
 }
@@ -55,7 +55,7 @@ const returns: JsonObjectSchema = {
 function useAgent(context: NodeAgentContext) {
   return useNodeAgent(context, {
     prompt: [
-      'reply-node（指定回复）：不调用模型，把固定文本（content）或上游变量（referencing）直接输出给用户；内容类型可选文本 / 富文本 / 工具卡片（TOOL，引用工具调用列表 [{ id, name, arguments, content }] 输出工具卡片）/ 文件（FILE，引用上游文件变量输出文件卡片）/ 图表（ECHARTS，内容同 <echarts_rander> 标签内容）。',
+      'reply-node（指定回复）：不调用模型，把固定文本（content）或上游变量（referencing）直接输出给用户；内容类型可选文本 / 富文本 / 工具卡片（TOOL，引用工具调用列表 [{ id, name, arguments, content }] 输出工具卡片）/ 文件（FILE，引用上游文件变量输出文件卡片）/ 图表（ECHARTS，ECharts 官方示例式脚本，给 option 赋值）。',
     ].join('\n'),
     tools: [
       {
