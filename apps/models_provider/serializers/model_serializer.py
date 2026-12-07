@@ -243,13 +243,16 @@ class ModelSerializer(serializers.Serializer):
                 .filter(id=self.data.get("id"), workspace_id=self.data.get("workspace_id", "None"))
                 .first()
             )
-            credential, model_credential, provider_handler = ModelSerializer.Edit(data={**instance}).is_valid(
-                model=model
-            )
+            edit_serializer = ModelSerializer.Edit(data={**instance})
+            credential, model_credential, provider_handler = edit_serializer.is_valid(model=model)
+            model_params_form = edit_serializer.data.get("model_params_form")
             if any(instance.get(key) is not None for key in ("credential", "model_type", "model_name")):
                 try:
                     model.status = Status.SUCCESS
-                    default_params = {item["field"]: item["default_value"] for item in model.model_params_form}
+                    default_params = {
+                        item["field"]: item["default_value"]
+                        for item in (model_params_form if model_params_form is not None else model.model_params_form)
+                    }
                     # 仅连接凭据或基础模型变化时校验供应商连接，纯名称修改不应依赖外部服务可用性。
                     provider_handler.is_valid_credential(
                         model.model_type, instance.get("model_name"), credential, default_params, raise_exception=True
@@ -260,7 +263,7 @@ class ModelSerializer(serializers.Serializer):
                         model.status = Status.DOWNLOAD
                     else:
                         raise e
-            update_keys = ["credential", "name", "model_type", "model_name"]
+            update_keys = ["credential", "name", "model_type", "model_name", "model_params_form"]
             for update_key in update_keys:
                 if update_key in instance and instance.get(update_key) is not None:
                     if update_key == "credential":
@@ -285,6 +288,8 @@ class ModelSerializer(serializers.Serializer):
 
         model_name = serializers.CharField(required=False, label=(_("base model")))
 
+        model_params_form = serializers.ListField(required=False, label=(_("parameter configuration")))
+
         credential = serializers.DictField(required=False, label=(_("certification information")))
         workspace_id = serializers.CharField(required=False, label=(_("workspace id")))
 
@@ -297,6 +302,22 @@ class ModelSerializer(serializers.Serializer):
                     raise AppApiException(
                         500, _("base model【{model_name}】already exists").format(model_name=self.data.get("name"))
                     )
+
+            model_params_form = self.data.get("model_params_form")
+            if model_params_form is not None:
+                for index, item in enumerate(model_params_form):
+                    if not isinstance(item, dict):
+                        raise BadRequest400(
+                            400,
+                            _("The {index}th item in model_params_form must be a dictionary").format(index=index),
+                        )
+                    if "field" not in item or "default_value" not in item:
+                        raise BadRequest400(
+                            400,
+                            _("The field and default_value fields are required for the {index}th item").format(
+                                index=index
+                            ),
+                        )
 
             provider = model.provider
             if provider not in ModelProvideConstants:

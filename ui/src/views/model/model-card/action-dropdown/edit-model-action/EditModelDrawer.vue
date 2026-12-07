@@ -4,10 +4,11 @@ import { useI18n } from 'vue-i18n'
 import type SystemResourceModelApi from '@/api/admin/system/resource-management/model'
 import type SystemSharedModelApi from '@/api/admin/system/shared-resources/model'
 import type ModelApi from '@/api/admin/workspace/model'
-import type { BaseModelOption, Dict, ModelItem, ModelPayload, ModelProviderItem } from '@/api/types'
+import type { BaseModelOption, Dict, DynamicFormField, ModelItem, ModelPayload, ModelProviderItem } from '@/api/types'
 import type { DynamicFormValue, FormField } from '@/components/mk-dynamics-form'
 import ProviderApi from '@/api/admin/model-provider'
 import { MkDynamicsForm } from '@/components/mk-dynamics-form'
+import ModelAdvancedSettings from '@/views/model/advanced-settings-table/AdvancedSettingsTable.vue'
 import { loadCachedBaseModelOptions, loadCachedOrBuiltinBaseModelOptions } from '@/views/model/base-model-options'
 import { MODEL_TYPE_LABELS } from '@/constants/model'
 import { MsgSuccess, MsgWarning } from '@/utils/message'
@@ -53,6 +54,7 @@ function applyBaseModelOptions(provider: string, modelType: string, credentialSn
 }
 const baseModelLoading = ref(false)
 const credentialFields = ref<FormField[]>([])
+const modelParamsForm = ref<DynamicFormField[]>([])
 
 const modelForm = reactive<ModelPayload>({ credential: {}, model_name: '', model_type: '', name: '', provider: '' })
 let credentialSnapshot = '{}'
@@ -91,11 +93,13 @@ function open(provider: ModelProviderItem, model: ModelItem) {
       return Promise.all([
         loadCachedOrBuiltinBaseModelOptions(detail.provider, detail.model_type, detail.credential as Record<string, unknown>, model.id),
         ProviderApi.getModelCreateForm(detail.provider, detail.model_type, detail.model_name),
+        props.api.getModelParamsForm(detail.id),
       ])
     })
-    .then(([baseModels, fields]) => {
+    .then(([baseModels, fields, paramsForm]) => {
       applyBaseModelOptions(modelForm.provider, modelForm.model_type, credentialSnapshot, baseModels)
       credentialFields.value = fields
+      modelParamsForm.value = paramsForm
       return nextTick(() => dynamicsFormRef.value?.render(fields, modelFormData.value))
     })
     .finally(() => {
@@ -156,15 +160,19 @@ watch(
 )
 
 function handleBaseModelChange() {
-  // 切换基础模型时保留已填写的凭证参数（同供应商/类型下字段一致，直接沿用）。
   credentialFields.value = []
+  modelParamsForm.value = []
   void dynamicsFormRef.value?.render([], modelFormData.value)
   if (!modelForm.model_name) return
 
   formLoading.value = true
-  ProviderApi.getModelCreateForm(modelForm.provider, modelForm.model_type, modelForm.model_name)
-    .then((fields) => {
+  Promise.all([
+    ProviderApi.getModelCreateForm(modelForm.provider, modelForm.model_type, modelForm.model_name),
+    ProviderApi.getBaseModelParamsForm(modelForm.provider, modelForm.model_type, modelForm.model_name),
+  ])
+    .then(([fields, paramsForm]) => {
       credentialFields.value = fields
+      modelParamsForm.value = paramsForm
       return dynamicsFormRef.value?.render(fields, modelFormData.value)
     })
     .finally(() => {
@@ -176,7 +184,7 @@ function handleSubmit() {
   dynamicsFormRef.value?.validate().then(() => {
     loading.value = true
     return props.api
-      .putModel(currentModelId.value, modelForm)
+      .putModel(currentModelId.value, { ...modelForm, model_params_form: modelParamsForm.value })
       .then(() => {
         MsgSuccess(t('common.messages.updateSuccess'))
         visible.value = false
@@ -198,6 +206,7 @@ function resetData() {
   modelForm.provider = ''
   baseModelOptions.value = []
   credentialFields.value = []
+  modelParamsForm.value = []
   loading.value = false
   formLoading.value = false
 }
@@ -316,6 +325,18 @@ defineExpose({ open })
           </el-form-item>
         </template>
       </MkDynamicsForm>
+
+      <MkCollapse
+        v-if="modelForm.model_name && modelForm.model_type && modelForm.model_type !== 'RERANKER'"
+        class="mt-4"
+        indicator-position="after"
+        trigger-class="mb-3 w-fit"
+      >
+        <template #label>
+          <h6>{{ t('model.create.advancedSettings') }}</h6>
+        </template>
+        <ModelAdvancedSettings v-model="modelParamsForm" />
+      </MkCollapse>
     </div>
 
     <template #footer>

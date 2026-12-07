@@ -46,13 +46,20 @@ def get_model_(provider, model_type, model_name, credential, model_id, use_local
     return model
 
 
-def get_model(model, **kwargs):
+def get_model(model_instance, /, **kwargs):
     """
     获取模型实例
-    @param model: model 数据库Model实例对象
+    @param model_instance: model 数据库Model实例对象
     @return: 模型实例
     """
-    return get_model_(model.provider, model.model_type, model.model_name, model.credential, str(model.id), **kwargs)
+    return get_model_(
+        model_instance.provider,
+        model_instance.model_type,
+        model_instance.model_name,
+        model_instance.credential,
+        str(model_instance.id),
+        **kwargs,
+    )
 
 
 def get_provider(provider):

@@ -54,3 +54,35 @@ class ModelCacheInvalidationTests(TestCase):
             get_model_instance_by_model_workspace_id(str(model.id), workspace_id)
 
         self.assertEqual(received_credentials, [old_credential, new_credential])
+
+    def test_runtime_model_param_named_model_is_forwarded(self):
+        workspace_id = "realtime-stt"
+        model = Model.objects.create(
+            workspace_id=workspace_id,
+            name="Seed ASR Realtime",
+            model_type="STT",
+            model_name="seed-asr-realtime-2.0",
+            provider="volcanic_engine_model_provider",
+            credential=rsa_long_encrypt("{}"),
+            model_params_form=[{"field": "model", "default_value": "seed-asr-realtime-2.0"}],
+        )
+        received_params = []
+        provider = Mock()
+
+        def create_model(_model_type, _model_name, _credential, **kwargs):
+            received_params.append(kwargs)
+            return _UncachedModel()
+
+        provider.get_model.side_effect = create_model
+
+        with (
+            patch("models_provider.tools.get_provider", return_value=provider),
+            patch("models_provider.tools.connection.close"),
+        ):
+            get_model_instance_by_model_workspace_id(
+                str(model.id),
+                workspace_id,
+                model="seed-asr-realtime-2.0",
+            )
+
+        self.assertEqual(received_params[0]["model"], "seed-asr-realtime-2.0")

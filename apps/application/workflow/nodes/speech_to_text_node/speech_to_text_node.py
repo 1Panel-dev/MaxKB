@@ -48,6 +48,8 @@ class SpeechToTextNodeSerializer(serializers.Serializer):
 
 
 def _process_audio_item(file, model):
+    if isinstance(file, str):
+        return {file: model.speech_to_text(file)}
     file_format = file.file_name.split(".")[-1]
     with tempfile.NamedTemporaryFile(delete=False, suffix=f".{file_format}") as temp_file:
         temp_file.write(file.get_bytes())
@@ -99,8 +101,10 @@ class SpeechToTextNode(INode):
         audio_list_ref = node_params.get("audio_list")
 
         audio_list = self.workflow_manage.get_reference_field(audio_list_ref[0], audio_list_ref[1:])
+        if isinstance(audio_list, str):
+            audio_list = [audio_list]
         for audio in audio_list:
-            if "file_id" not in audio:
+            if not isinstance(audio, str) and "file_id" not in audio:
                 raise ValueError(
                     _("Parameter value error: The uploaded audio lacks file_id, and the audio upload fails")
                 )
@@ -127,7 +131,10 @@ class SpeechToTextNode(INode):
         stt_model = get_model_instance_by_model_workspace_id(stt_model_id, workspace_id, **(model_params_setting or {}))
 
         self.data["audio_list"] = audio_list
-        file_list = [get_authorized_file(audio["file_id"], workflow_params) for audio in audio_list]
+        file_list = [
+            audio if isinstance(audio, str) else get_authorized_file(audio["file_id"], workflow_params)
+            for audio in audio_list
+        ]
 
         self._check_cancelled()
         result = self.async_runner.run_async(lambda: self._await_process(file_list, stt_model))

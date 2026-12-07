@@ -15882,3 +15882,750 @@ msgstr "User sync"
 
 msgid "Set User Group"
 msgstr ""
+
+#: apps/resource_manage/views/model.py:219
+#: apps/resource_manage/views/model.py:221
+msgid "System resource chat completion"
+msgstr "System resource chat completion"
+
+
+#: apps/resource_manage/views/model.py:220
+msgid "Stream chat completion with function calling by system resource model"
+msgstr "Stream chat completion with function calling by system resource model"
+
+
+#: apps/shared/api/shared_model.py:19
+#: community/apps/models_provider/api/model.py:23
+#: community/apps/models_provider/api/model.py:37
+#: community/apps/models_provider/api/model.py:48
+#: xpack/community/apps/models_provider/api/model.py:23
+#: xpack/community/apps/models_provider/api/model.py:37
+#: xpack/community/apps/models_provider/api/model.py:48
+msgid "model meta"
+msgstr "model meta"
+
+
+#: apps/shared/api/shared_model.py:22
+#: community/apps/models_provider/api/model.py:26
+#: community/apps/models_provider/api/model.py:52
+#: xpack/community/apps/models_provider/api/model.py:26
+#: xpack/community/apps/models_provider/api/model.py:52
+msgid "nick name"
+msgstr "nick name"
+
+
+#: apps/shared/api/shared_model.py:23
+#: community/apps/models_provider/api/model.py:59
+#: xpack/community/apps/models_provider/api/model.py:59
+msgid "resource count"
+msgstr "resource count"
+
+
+#: apps/shared/serializers/shared_model.py:86
+msgid "Invalid model authorization parameters"
+msgstr "Invalid model authorization parameters"
+
+
+#: apps/shared/serializers/shared_model.py:102
+msgid "Invalid model id"
+msgstr "Invalid model id"
+
+
+#: apps/shared/views/shared_model.py:163 apps/shared/views/shared_model.py:184
+#: apps/shared/views/shared_model.py:228
+msgid "Model not found"
+msgstr "Model not found"
+
+
+#: apps/shared/views/shared_model.py:350 apps/shared/views/shared_model.py:352
+msgid "System shared chat completion"
+msgstr "System shared chat completion"
+
+
+#: apps/shared/views/shared_model.py:351
+msgid "Stream chat completion with function calling by system shared model"
+msgstr "Stream chat completion with function calling by system shared model"
+
+
+#: apps/shared/views/shared_termbase.py:210
+msgid "Get the list of shared workspace termbase by page"
+msgstr "Get the list of shared workspace termbase by page"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:314
+#: community/apps/homepage/api/home_page_api.py:314
+#: xpack/community/apps/homepage/api/home_page_api.py:314
+msgid "Total image count"
+msgstr "Total image count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:349
+msgid "Custom tool count"
+msgstr "Custom tool count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:350
+msgid "Skill tool count"
+msgstr "Skill tool count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:351
+msgid "MCP tool count"
+msgstr "MCP tool count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:352
+msgid "Workflow tool count"
+msgstr "Workflow tool count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:353
+msgid "Data source tool count"
+msgstr "Data source tool count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:388
+msgid "Embedding model count"
+msgstr "Embedding model count"
+
+
+#: apps/system_homepage/api/system_home_page_api.py:389
+msgid "LLM model count"
+msgstr "LLM model count"
+
+
+#: apps/system_homepage/views/system_homepage.py:163
+#: apps/system_homepage/views/system_homepage.py:200
+#: apps/system_homepage/views/system_homepage.py:333
+#: apps/system_homepage/views/system_homepage.py:369
+#: apps/system_homepage/views/system_homepage.py:405
+#: apps/system_homepage/views/system_homepage.py:441
+#: community/apps/homepage/views/homepage.py:52
+#: community/apps/homepage/views/homepage.py:87
+#: community/apps/homepage/views/homepage.py:122
+#: community/apps/homepage/views/homepage.py:186
+#: community/apps/homepage/views/homepage.py:250
+#: community/apps/homepage/views/homepage.py:314
+#: xpack/community/apps/homepage/views/homepage.py:52
+#: xpack/community/apps/homepage/views/homepage.py:87
+#: xpack/community/apps/homepage/views/homepage.py:122
+#: xpack/community/apps/homepage/views/homepage.py:186
+#: xpack/community/apps/homepage/views/homepage.py:250
+#: xpack/community/apps/homepage/views/homepage.py:314
+msgid "Invalid or missing time range parameters"
+msgstr "Invalid or missing time range parameters"
+
+
+#: community/apps/application/serializers/application_chat_link.py:43
+#: xpack/community/apps/application/serializers/application_chat_link.py:43
+msgid "Application sharing is not enabled"
+msgstr "Application sharing is not enabled"
+
+
+#: community/apps/application/views/application_chat.py:314
+#: community/apps/chat/views/v3/chat_record.py:255
+#: xpack/community/apps/application/views/application_chat.py:314
+#: xpack/community/apps/chat/views/v3/chat_record.py:255
+msgid "Delete the conversation record and all subsequent records"
+msgstr "Delete the conversation record and all subsequent records"
+
+
+#: community/apps/application/views/application_chat.py:315
+#: community/apps/application/views/application_chat.py:316
+#: community/apps/chat/views/v3/chat_record.py:256
+#: xpack/community/apps/application/views/application_chat.py:315
+#: xpack/community/apps/application/views/application_chat.py:316
+#: xpack/community/apps/chat/views/v3/chat_record.py:256
+msgid "Truncate conversation records"
+msgstr "Truncate conversation records"
+
+
+#: community/apps/application/workflow/nodes/loop_node/loop_node.py:59
+#: xpack/community/apps/application/workflow/nodes/loop_node/loop_node.py:59
+#, python-brace-format
+msgid "Loop variable name is reserved: {field}"
+msgstr "Loop variable name is reserved: {field}"
+
+
+#: community/apps/chat/views/v2/chat.py:172
+#: community/apps/chat/views/v3/chat.py:182
+#: xpack/community/apps/chat/views/v2/chat.py:172
+#: xpack/community/apps/chat/views/v3/chat.py:182
+msgid "access_token is required"
+msgstr "access_token is required"
+
+
+#: community/apps/chat/views/v2/chat.py:228
+#: community/apps/chat/views/v2/chat_record.py:73
+#: community/apps/chat/views/v2/chat_record.py:167
+#: community/apps/chat/views/v3/chat.py:463
+#: community/apps/chat/views/v3/chat_user_api_key.py:27
+#: community/apps/chat/views/v3/chat_user_api_key.py:45
+#: xpack/community/apps/chat/views/v2/chat.py:228
+#: xpack/community/apps/chat/views/v2/chat_record.py:73
+#: xpack/community/apps/chat/views/v2/chat_record.py:167
+#: xpack/community/apps/chat/views/v3/chat.py:463
+#: xpack/community/apps/chat/views/v3/chat_user_api_key.py:27
+#: xpack/community/apps/chat/views/v3/chat_user_api_key.py:45
+msgid "Authentication required"
+msgstr "Authentication required"
+
+
+#: community/apps/chat/views/v3/chat.py:481
+#: community/apps/chat/views/v3/chat.py:482
+#: xpack/community/apps/chat/views/v3/chat.py:481
+#: xpack/community/apps/chat/views/v3/chat.py:482
+msgid "Switch current user language"
+msgstr "Switch current user language"
+
+
+#: community/apps/chat/views/v3/chat.py:483
+#: xpack/community/apps/chat/views/v3/chat.py:483
+msgid "V3 Switch current user language"
+msgstr "V3 Switch current user language"
+
+
+#: community/apps/chat/views/v3/chat_record.py:257
+#: xpack/community/apps/chat/views/v3/chat_record.py:257
+msgid "V3 Truncate conversation records"
+msgstr "V3 Truncate conversation records"
+
+
+#: community/apps/knowledge/serializers/document.py:497
+#: xpack/community/apps/knowledge/serializers/document.py:497
+msgid ""
+"Image documents can only be migrated to a general or workflow knowledge base"
+msgstr ""
+"Image documents can only be migrated to a general or workflow knowledge base"
+
+
+#: community/apps/knowledge/services/image_documents.py:99
+#: xpack/community/apps/knowledge/services/image_documents.py:99
+msgid "Image files are only supported by general and workflow knowledge bases"
+msgstr ""
+"Image files are only supported by general and workflow knowledge bases"
+
+
+#: community/apps/knowledge/services/image_documents.py:423
+#: xpack/community/apps/knowledge/services/image_documents.py:423
+msgid "Image preview drafts must match the imported files"
+msgstr "Image preview drafts must match the imported files"
+
+
+#: community/apps/models_provider/api/model.py:56
+#: xpack/community/apps/models_provider/api/model.py:56
+msgid "workspace name"
+msgstr "workspace name"
+
+
+#: community/apps/models_provider/api/model.py:57
+#: xpack/community/apps/models_provider/api/model.py:57
+msgid "create time"
+msgstr "create time"
+
+
+#: community/apps/models_provider/api/model.py:58
+#: xpack/community/apps/models_provider/api/model.py:58
+msgid "update time"
+msgstr "update time"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/bigModel_stt.py:15
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:27
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:18
+msgid "Audio format"
+msgstr "Audio format"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/bigModel_stt.py:15
+msgid "Format of the audio file submitted for recognition"
+msgstr "Format of the audio file submitted for recognition"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:16
+msgid "Resource ID"
+msgstr "Resource ID"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:16
+msgid "Use concurrent for higher concurrency and separate billing"
+msgstr "Use concurrent for higher concurrency and separate billing"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:39
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:31
+msgid "Sample rate"
+msgstr "Sample rate"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:48
+msgid "Sample bits"
+msgstr "Sample bits"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:57
+msgid "Channels"
+msgstr "Channels"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:67
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:61
+msgid "Chunk size"
+msgstr "Chunk size"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:67
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:61
+msgid "Audio bytes sent in each WebSocket frame"
+msgstr "Audio bytes sent in each WebSocket frame"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:75
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:69
+msgid "Inverse text normalization"
+msgstr "Inverse text normalization"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:76
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:70
+msgid "Punctuation"
+msgstr "Punctuation"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/one_sentence_stt.py:77
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:71
+msgid "Semantic smoothing"
+msgstr "Semantic smoothing"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:40
+msgid "Latency mode"
+msgstr "Latency mode"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:52
+msgid "VAD silence duration"
+msgstr "VAD silence duration"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:52
+msgid "Milliseconds of silence before ending a sentence"
+msgstr "Milliseconds of silence before ending a sentence"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/credential/realtime_stt.py:72
+msgid "Speaker separation"
+msgstr "Speaker separation"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:91
+msgid "Recording file transcription"
+msgstr "Recording file transcription"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:98
+msgid "One-sentence transcription"
+msgstr "One-sentence transcription"
+
+
+#: community/apps/models_provider/impl/volcanic_engine_model_provider/volcanic_engine_model_provider.py:105
+msgid "Real-time transcription"
+msgstr "Real-time transcription"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:317
+#: community/apps/models_provider/serializers/model_serializer.py:382
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:361
+#, python-brace-format
+msgid "The field and default_value fields are required for the {index}th item"
+msgstr ""
+"The field and default_value fields are required for the {index}th item"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:324
+#: community/apps/models_provider/serializers/model_serializer.py:365
+#: community/apps/models_provider/views/provide.py:29
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:303
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:344
+#: xpack/community/apps/models_provider/views/provide.py:29
+msgid "provider is invalid"
+msgstr "provider is invalid"
+
+
+#: community/apps/models_provider/serializers/model_serializer.py:329
+#: community/apps/models_provider/serializers/model_serializer.py:369
+#: community/apps/models_provider/views/provide.py:42
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:308
+#: xpack/community/apps/models_provider/serializers/model_serializer.py:348
+#: xpack/community/apps/models_provider/views/provide.py:42
+msgid "model_type is invalid"
+msgstr "model_type is invalid"
+
+
+#: community/apps/models_provider/views/provide.py:27
+#: community/apps/models_provider/views/provide.py:108
+#: community/apps/models_provider/views/provide.py:130
+#: community/apps/models_provider/views/provide.py:263
+#: community/apps/models_provider/views/provide.py:290
+#: xpack/community/apps/models_provider/views/provide.py:27
+#: xpack/community/apps/models_provider/views/provide.py:108
+#: xpack/community/apps/models_provider/views/provide.py:130
+#: xpack/community/apps/models_provider/views/provide.py:263
+#: xpack/community/apps/models_provider/views/provide.py:290
+msgid "provider is required"
+msgstr "provider is required"
+
+
+#: community/apps/models_provider/views/provide.py:39
+#: xpack/community/apps/models_provider/views/provide.py:39
+msgid "model_type is required"
+msgstr "model_type is required"
+
+
+#: community/apps/portal/serializers/portal.py:48
+#: xpack/community/apps/portal/serializers/portal.py:48
+msgid "enable agent mcp service"
+msgstr "enable agent mcp service"
+
+
+#: community/apps/system_manage/api/chat_user.py:107
+#: community/apps/system_manage/api/chat_user.py:124
+#: community/apps/system_manage/api/chat_user.py:144
+#: community/apps/system_manage/api/chat_user.py:168
+#: xpack/community/apps/system_manage/api/chat_user.py:107
+#: xpack/community/apps/system_manage/api/chat_user.py:124
+#: xpack/community/apps/system_manage/api/chat_user.py:144
+#: xpack/community/apps/system_manage/api/chat_user.py:168
+msgid "Create Time"
+msgstr "Create Time"
+
+
+#: community/apps/system_manage/api/chat_user.py:108
+#: community/apps/system_manage/api/chat_user.py:125
+#: community/apps/system_manage/api/chat_user.py:145
+#: community/apps/system_manage/api/chat_user.py:169
+#: xpack/community/apps/system_manage/api/chat_user.py:108
+#: xpack/community/apps/system_manage/api/chat_user.py:125
+#: xpack/community/apps/system_manage/api/chat_user.py:145
+#: xpack/community/apps/system_manage/api/chat_user.py:169
+msgid "Update Time"
+msgstr "Update Time"
+
+
+#: community/apps/system_manage/api/chat_user.py:153
+#: xpack/community/apps/system_manage/api/chat_user.py:153
+msgid "Token Quota"
+msgstr "Token Quota"
+
+
+#: community/apps/system_manage/api/chat_user.py:171
+#: xpack/community/apps/system_manage/api/chat_user.py:171
+msgid "User Group Relation ID"
+msgstr "User Group Relation ID"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:123
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:123
+msgid "role name"
+msgstr "role name"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:124
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:124
+msgid "role info"
+msgstr "role info"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:290
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:290
+msgid "用户组id"
+msgstr "User group ID"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:291
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:291
+msgid "用户组名称"
+msgstr "User group name"
+
+
+#: community/apps/system_manage/api/user_resource_permission.py:292
+#: xpack/community/apps/system_manage/api/user_resource_permission.py:292
+msgid "用户数"
+msgstr "User count"
+
+
+#: community/apps/system_manage/serializers/chat_user.py:39
+#: community/apps/users/serializers/user.py:75
+#: xpack/community/apps/system_manage/serializers/chat_user.py:39
+#: xpack/community/apps/users/serializers/user.py:75
+msgid "Third-party users cannot change passwords"
+msgstr "Third-party users cannot change passwords"
+
+
+#: community/apps/tools/views/tool.py:96
+#: community/apps/tools/views/tool.py:352
+#: xpack/community/apps/tools/views/tool.py:96
+#: xpack/community/apps/tools/views/tool.py:352
+msgid "Invalid or missing parameter"
+msgstr "Invalid or missing parameter"
+
+
+#: community/apps/users/api/user.py:94
+#: xpack/community/apps/users/api/user.py:94
+msgid "roles"
+msgstr "roles"
+
+
+#: community/apps/users/api/user.py:95
+#: community/apps/users/serializers/user.py:146
+#: xpack/community/apps/users/api/user.py:95
+#: xpack/community/apps/users/serializers/user.py:146
+msgid "Role info"
+msgstr "Role info"
+
+
+#: community/apps/users/api/user_group.py:78
+#: xpack/community/apps/users/api/user_group.py:78
+msgid "Relation ID"
+msgstr "Relation ID"
+
+
+#: community/apps/users/api/user_group.py:80
+#: xpack/community/apps/users/api/user_group.py:80
+msgid "Roles"
+msgstr "Roles"
+
+
+#: community/apps/users/serializers/user.py:697
+#: xpack/community/apps/users/serializers/user.py:697
+msgid "Cannot delete current user"
+msgstr "Cannot delete current user"
+
+
+#: xpack/apps/role_setting/constants/permission_display.py:69
+#: xpack/apps/role_setting/constants/permission_display.py:190
+msgid "MCP configuration details"
+msgstr "MCP configuration details"
+
+
+#: xpack/apps/role_setting/constants/permission_display.py:70
+#: xpack/apps/role_setting/constants/permission_display.py:191
+msgid "Web access"
+msgstr "Web access"
+
+
+#: xpack/apps/role_setting/constants/permission_display.py:113
+#: xpack/apps/role_setting/constants/permission_display.py:231
+#: xpack/apps/role_setting/constants/permission_display.py:271
+msgid "View settings"
+msgstr "View settings"
+
+
+#: xpack/apps/role_setting/constants/permission_display.py:114
+#: xpack/apps/role_setting/constants/permission_display.py:232
+#: xpack/apps/role_setting/constants/permission_display.py:272
+msgid "Edit settings"
+msgstr "Edit settings"
+
+
+#: xpack/apps/role_setting/serializers/role_setting_serializers.py:472
+#, python-format
+msgid "Permissions are not allowed for this role: %(permission_ids)s"
+msgstr "Permissions are not allowed for this role: %(permission_ids)s"
+
+
+#: xpack/apps/xpack/api/auth_config.py:30
+msgid "Label"
+msgstr "Label"
+
+
+#: xpack/apps/xpack/api/auth_config.py:31
+msgid "Value"
+msgstr "Value"
+
+
+#: xpack/apps/xpack/api/auth_config.py:94
+msgid "主键id"
+msgstr "Primary key ID"
+
+
+#: xpack/apps/xpack/api/auth_config.py:95
+#: xpack/apps/xpack/api/auth_config.py:97
+msgid "认证类型"
+msgstr "Authentication type"
+
+
+#: xpack/apps/xpack/api/auth_config.py:96
+msgid "配置"
+msgstr "Configuration"
+
+
+#: xpack/apps/xpack/api/auth_config.py:98
+msgid "是否开启"
+msgstr "Enabled"
+
+
+#: xpack/apps/xpack/api/auth_config.py:99
+msgid "是否有效"
+msgstr "Valid"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:216
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:241
+msgid "Media download failed, check network"
+msgstr "Media download failed, check network"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:317
+msgid "[视频内容]"
+msgstr "[Video content]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:328
+msgid "[语音内容]"
+msgstr "[Audio content]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:339
+msgid "[文件内容]"
+msgstr "[File content]"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:593
+msgid ""
+"[视频内容]\n"
+"\n"
+msgstr ""
+"[Video content]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:595
+msgid ""
+"[语音内容]\n"
+"\n"
+msgstr ""
+"[Audio content]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/ding_talk.py:597
+msgid ""
+"[文件内容]\n"
+"\n"
+msgstr ""
+"[File content]\n"
+"\n"
+
+
+#: xpack/apps/xpack/serializers/channel/tools.py:396
+#, python-brace-format
+msgid ""
+"Multiple media results are available. Reply \"{trigger_message}\" to receive"
+" them one by one"
+msgstr ""
+"Multiple media results are available. Reply \"{trigger_message}\" to receive"
+" them one by one"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:340
+#: xpack/apps/xpack/serializers/channel/wechat.py:341
+msgid "Video download failed, check network"
+msgstr "Video download failed, check network"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:385
+msgid "Image upload failed, check network"
+msgstr "Image upload failed, check network"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:589
+#: xpack/apps/xpack/serializers/channel/wechat.py:680
+#: xpack/apps/xpack/serializers/channel/wechat.py:689
+#: xpack/apps/xpack/serializers/channel/wechat.py:700
+msgid "Invalid signature"
+msgstr "Invalid signature"
+
+
+#: xpack/apps/xpack/serializers/channel/wechat.py:678
+#: xpack/apps/xpack/serializers/channel/wechat.py:692
+#: xpack/apps/xpack/serializers/channel/wechat.py:707
+#: xpack/apps/xpack/serializers/channel/wechat.py:709
+msgid "Invalid message"
+msgstr "Invalid message"
+
+
+#: xpack/apps/xpack/serializers/channel/wecom.py:480
+#, python-brace-format
+msgid "Failed to send {media_type}, please try again later"
+msgstr "Failed to send {media_type}, please try again later"
+
+
+#: xpack/apps/xpack/serializers/operate_log_serializer.py:325
+msgid "Log Row"
+msgstr "Log Row"
+
+
+#: xpack/apps/xpack/serializers/operate_log_serializer.py:325
+msgid "Part"
+msgstr "Part"
+
+
+#: xpack/apps/xpack/serializers/platform_serializer.py:69
+#, python-brace-format
+msgid "The following fields are required in callback mode: {fields}"
+msgstr "The following fields are required in callback mode: {fields}"
+
+
+#: xpack/apps/xpack/serializers/platform_serializer.py:83
+msgid "Callback URL is required in callback mode"
+msgstr "Callback URL is required in callback mode"
+
+
+#: xpack/apps/xpack/serializers/system_api_key.py:89
+msgid "System API key does not exist"
+msgstr "System API key does not exist"
+
+
+#: xpack/apps/xpack/views/auth.py:197 xpack/apps/xpack/views/auth.py:224
+#: xpack/apps/xpack/views/auth.py:249 xpack/apps/xpack/views/auth.py:395
+#: xpack/apps/xpack/views/auth.py:425 xpack/apps/xpack/views/auth.py:452
+#: xpack/apps/xpack/views/auth.py:478 xpack/apps/xpack/views/auth.py:505
+#: xpack/apps/xpack/views/auth.py:531
+#: xpack/apps/xpack/views/chat_user_auth.py:196
+#: xpack/apps/xpack/views/chat_user_auth.py:225
+#: xpack/apps/xpack/views/chat_user_auth.py:256
+#: xpack/apps/xpack/views/chat_user_auth.py:357
+#: xpack/apps/xpack/views/chat_user_auth.py:388
+#: xpack/apps/xpack/views/chat_user_auth.py:416
+#: xpack/apps/xpack/views/chat_user_auth.py:449
+#: xpack/apps/xpack/views/chat_user_auth.py:478
+#: xpack/apps/xpack/views/chat_user_auth.py:507
+msgid "Missing authorization code or ticket"
+msgstr "Missing authorization code or ticket"
+
+
+#: xpack/apps/xpack/views/auth.py:274
+msgid "Authentication service temporarily unavailable"
+msgstr "Authentication service temporarily unavailable"
+
+
+#: xpack/apps/xpack/views/platform.py:34
+msgid "Channel message callback"
+msgstr "Channel message callback"
+
+
+#: xpack/apps/xpack/views/platform.py:35
+msgid "Receive channel callback messages"
+msgstr "Receive channel callback messages"
+
+
+#: xpack/apps/xpack/views/platform.py:36
+msgid "channel_message"
+msgstr "channel_message"
+
+
+#: xpack/apps/xpack/views/platform.py:45 xpack/apps/xpack/views/platform.py:58
+#: xpack/apps/xpack/views/platform.py:71
+msgid "Invalid chat type"
+msgstr "Invalid chat type"
