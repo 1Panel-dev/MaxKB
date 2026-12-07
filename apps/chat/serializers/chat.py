@@ -501,7 +501,7 @@ class ChatSerializers(serializers.Serializer):
         额度校验：token 配额 + 当日访问次数。失败由 chat 落库并按对话格式返回。
         访问次数校验会占用一次计数，放在最后，避免被其它校验拒绝的请求白白扣次数。
         """
-        # ChatUserTokenQuota.check_available(self.data.get("chat_user_id"))
+        ChatUserTokenQuota.check_available(self.data.get("chat_user_id"))
         self.is_valid_intraday_access_num()
 
     def save_failure_record(self, instance: dict, chat_record_id, block: dict):
