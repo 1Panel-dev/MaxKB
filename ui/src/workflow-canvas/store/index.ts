@@ -139,6 +139,14 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
     return workspaceId ? { ...query, workspace_id: workspaceId } : query
   }
 
+  // 智能体查询范围：Workspace 未指定目录时查全部；System 资源管理按资源所属空间查询，未确定空间时不查询。
+  function buildApplicationScopeQuery(folderId?: string): Dict<unknown> | null {
+    if (resourceScope === 'workspace') return { folder_id: folderId || FOLDER_ENTRY_ID.ALL }
+    if (resourceScope !== 'system-resource') return {}
+    const workspaceId = getResourceWorkspaceId?.()
+    return workspaceId ? { workspace_id: workspaceId } : null
+  }
+
   function getOwnTools(toolTypes: ToolType[], force: boolean): Promise<ToolItem[]> {
     const query = buildOwnToolQuery(toolTypes)
     if (!requestApi.getAllTool || !query) return Promise.resolve([])
@@ -203,7 +211,9 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
       },
       getAllApplication(folderId?: string): Promise<ApplicationDetail[]> {
         if (!requestApi.getAllApplication) return Promise.resolve([])
-        const query = { ...(resourceScope === 'workspace' ? { folder_id: folderId || FOLDER_ENTRY_ID.ALL } : {}), publish_status: 'published' }
+        const scopeQuery = buildApplicationScopeQuery(folderId)
+        if (!scopeQuery) return Promise.resolve([])
+        const query = { ...scopeQuery, publish_status: 'published' }
         return withCache(`application-list:${JSON.stringify(query)}`, () => requestApi.getAllApplication!(query), force)
       },
       getToolById(toolId: string): Promise<ToolItem> {

@@ -150,11 +150,12 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 查询方法按范围、方法与查询参数缓存结果并复用在途请求；`store.force.xxx()` 跳过已完成缓存，仍复用同键在途请求。
 `WorkflowCanvas` 卸载时调用 `clearWorkflowStoreCache()` 清空缓存，同一画布内同一查询只请求一次，退出画布后不保留。退出前未返回的请求结果不写回缓存；失败请求不缓存，下次调用重新查询。
 `getAllApplication(folderId?)` 查询已发布智能体。Workspace 传入 `folder_id`，未指定目录时使用
-`FOLDER_ENTRY_ID.ALL`；System 资源管理仅传入已发布筛选。未适配智能体查询的范围返回空数组。
+`FOLDER_ENTRY_ID.ALL`；System 资源管理传入资源所属空间的 `workspace_id`，所属空间未就绪时返回空数组；
+未适配智能体查询的范围返回空数组。
 三类工作流及简易智能体设置通过 `resourceWorkspaceId` 注入资源详情所属工作空间的响应式值。
 工具菜单和 MCP 选择将读取函数传入 Store；System 资源管理工具查询携带该 `workspace_id`，
 详情未加载时不查询，缓存与在途请求按工作空间隔离；Workspace 和 System 共享沿用原查询参数。
-工具菜单在详情所属工作空间变化后重新查询。
+工具和智能体菜单在详情所属工作空间变化后重新查询。
 `postPromptGenerate` 与 `postChatCompletion` 是流式方法，始终直接转发到对应范围的 Model API，不缓存或去重；
 通过普通 Store 或 `force` 调用都会发起新请求，返回独立的 Response 流。
 模型选项统一调用 `store.getModelListWithShared(query)`，由对应范围 API 查询；Workspace 和
