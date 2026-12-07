@@ -55,6 +55,7 @@ from knowledge.permissions import (
 from knowledge.serializers.common import get_knowledge_operation_object
 from knowledge.serializers.document import DocumentSerializers, normalize_document_resource_type
 from knowledge.views.common import (
+    document_operation_log,
     get_document_operation_object,
     get_document_operation_object_batch,
     get_knowledge_document_operation_object,
@@ -176,9 +177,9 @@ class DocumentView(APIView):
         @has_permissions(
             document_permission(PermissionConstants.KNOWLEDGE_DOCUMENT_EDIT, PermissionConstants.KNOWLEDGE_IMAGE_EDIT)
         )
-        @log(
-            menu="document",
-            operate="Modify document",
+        @document_operation_log(
+            document_operation="Modify document",
+            image_operation="Modify image",
             get_operation_object=lambda r, keywords: get_knowledge_document_operation_object(
                 get_knowledge_operation_object(keywords.get("knowledge_id")),
                 get_document_operation_object(keywords.get("document_id")),
@@ -205,9 +206,9 @@ class DocumentView(APIView):
                 PermissionConstants.KNOWLEDGE_IMAGE_DELETE,
             )
         )
-        @log(
-            menu="document",
-            operate="Delete document",
+        @document_operation_log(
+            document_operation="Delete document",
+            image_operation="Delete image",
             get_operation_object=lambda r, keywords: get_knowledge_document_operation_object(
                 get_knowledge_operation_object(keywords.get("knowledge_id")),
                 get_document_operation_object(keywords.get("document_id")),
@@ -604,9 +605,10 @@ class DocumentView(APIView):
                 PermissionConstants.KNOWLEDGE_IMAGE_DELETE,
             )
         )
-        @log(
-            menu="document",
-            operate="Delete documents in batches",
+        @document_operation_log(
+            document_operation="Delete documents in batches",
+            image_operation="Delete images in batches",
+            batch=True,
             get_operation_object=lambda r, keywords: get_knowledge_document_operation_object(
                 get_knowledge_operation_object(keywords.get("knowledge_id")),
                 get_document_operation_object_batch(r.data.get("id_list")),

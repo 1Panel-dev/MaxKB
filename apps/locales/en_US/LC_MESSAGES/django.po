@@ -6311,10 +6311,18 @@ msgstr "Get document details"
 msgid "Modify document"
 msgstr "Modify document"
 
+#: apps/knowledge/views/document.py:210
+msgid "Modify image"
+msgstr "Modify image"
+
 #: apps/knowledge/views/document.py:200 apps/knowledge/views/document.py:201
 #: apps/knowledge/views/document.py:202
 msgid "Delete document"
 msgstr "Delete document"
+
+#: apps/knowledge/views/document.py:239
+msgid "Delete image"
+msgstr "Delete image"
 
 #: apps/knowledge/views/document.py:234 apps/knowledge/views/document.py:235
 #: apps/knowledge/views/document.py:236
@@ -6380,6 +6388,10 @@ msgstr "Batch sync documents"
 #: apps/knowledge/views/document.py:620
 msgid "Delete documents in batches"
 msgstr "Delete documents in batches"
+
+#: apps/knowledge/views/document.py:638
+msgid "Delete images in batches"
+msgstr "Delete images in batches"
 
 #: apps/knowledge/views/document.py:652 apps/knowledge/views/document.py:653
 msgid "Batch refresh document vector library"
