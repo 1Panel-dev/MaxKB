@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, ref, useTemplateRef } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Dict, KnowledgeWorkflowApi, KnowledgeWorkflowDebugPayload } from '@/api/types'
 import type { FormField } from '@/components/mk-dynamics-form'
@@ -12,10 +13,13 @@ import DataSource from '@/views/workflow/knowledge/debug/action/DataSource.vue'
 import KnowledgeBase from '@/views/workflow/knowledge/debug/action/KnowledgeBase.vue'
 import Result from '@/views/workflow/knowledge/debug/action/Result.vue'
 import { WorkflowNodeType } from '@/workflow-canvas/types'
+import { KNOWLEDGE_TYPE_KEY } from '@/constants/knowledge'
 import { MsgWarning } from '@/utils/message'
 
 defineOptions({ name: 'WorkflowImportDocumentDrawer' })
 const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
+const router = useRouter()
 const props = defineProps<{ api: KnowledgeWorkflowApi; knowledgeId: string }>()
 const emit = defineEmits<{ refresh: []; closed: [] }>()
 
@@ -129,8 +133,22 @@ function handleContinueImport() {
   active.value = 'data_source'
 }
 function handleFinish() {
-  visible.value = false
-  emit('refresh')
+  const name = `${route.meta.resourceScope}-knowledge-document-list`
+  if (route.name === name) {
+    visible.value = false
+    emit('refresh')
+    return
+  }
+
+  return router.push({
+    name,
+    params: {
+      ...(route.params.workspaceId ? { workspaceId: route.params.workspaceId } : {}),
+      knowledgeId: props.knowledgeId,
+      type: KNOWLEDGE_TYPE_KEY.WORKFLOW,
+    },
+    query: route.query,
+  })
 }
 defineExpose({ open })
 </script>
@@ -178,7 +196,7 @@ defineExpose({ open })
       <el-button v-if="showImport" type="primary" :loading="loading" :disabled="uploadingCount > 0" @click="handleSubmit">
         {{ t('knowledge.document.import.start') }}
       </el-button>
-      <!-- 完成导入 -->
+      <!-- 前往文档列表 -->
       <el-button v-if="active === 'result'" type="primary" @click="handleFinish">{{ t('knowledge.document.import.goToDocuments') }}</el-button>
     </template>
   </MkDrawer>
