@@ -1,13 +1,15 @@
 # coding=utf-8
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, Mock, patch
 
 from django.test import SimpleTestCase
 from langchain_core.messages import HumanMessage
 
 from common.exception.app_exception import AppApiException
+from models_provider.base_model_provider import ModelTypeConst
 from models_provider.impl.qianfan_model_provider.credential.llm import QianfanLLMModelCredential
 from models_provider.impl.qianfan_model_provider.model.image import QianfanVisionModel
 from models_provider.impl.qianfan_model_provider.model.llm import QianfanChatModel
+from models_provider.impl.qianfan_model_provider.qianfan_model_provider import QianfanModelProvider
 
 CRED = {"api_base": "https://qianfan.baidubce.com/v2", "api_key": "sk-test"}
 
@@ -77,3 +79,84 @@ class QianfanLLMCredentialTests(SimpleTestCase):
         )
 
         self.assertFalse(result)
+
+
+class QianfanDynamicModelTests(SimpleTestCase):
+    def test_type_field_classification_takes_priority(self):
+        provider = QianfanModelProvider()
+        cases = [
+            (
+                "embeddings",
+                {"input_modalities": ["text"], "output_modalities": ["embedding"]},
+                ModelTypeConst.EMBEDDING,
+            ),
+            ("rerank", {}, ModelTypeConst.RERANKER),
+            (
+                "text2image",
+                {"input_modalities": ["text"], "output_modalities": ["image"]},
+                ModelTypeConst.TTI,
+            ),
+            (
+                "image2image",
+                {"input_modalities": ["image"], "output_modalities": ["image"]},
+                ModelTypeConst.TTI,
+            ),
+            (
+                "text2video",
+                {"input_modalities": ["text"], "output_modalities": ["video"]},
+                ModelTypeConst.TTV,
+            ),
+            (
+                "image2video",
+                {"input_modalities": ["image"], "output_modalities": ["video"]},
+                ModelTypeConst.ITV,
+            ),
+            (
+                "chat",
+                {"input_modalities": ["text", "image"], "output_modalities": ["text"]},
+                ModelTypeConst.IMAGE,
+            ),
+            (
+                "chat",
+                {"input_modalities": ["text"], "output_modalities": ["text"]},
+                ModelTypeConst.LLM,
+            ),
+        ]
+
+        for qianfan_type, architecture, expected in cases:
+            with self.subTest(qianfan_type=qianfan_type):
+                item = {"id": "opaque-model", "type": qianfan_type, "architecture": architecture}
+                self.assertEqual(expected, provider.classify_dynamic_item(item))
+
+    def test_nested_architecture_modalities_list_non_builtin_vision_model(self):
+        api_base = "https://qianfan-architecture-test.example.com/v2"
+        items = [
+            {
+                "id": "internvl3-38b",
+                "object": "model",
+                "type": "chat",
+                "architecture": {
+                    "modality": "text+image->text",
+                    "input_modalities": ["text", "image"],
+                    "output_modalities": ["text"],
+                },
+            }
+        ]
+
+        def fake_get(url, headers=None, timeout=None, **kwargs):
+            response = Mock()
+            response.status_code = 200
+            response.json.return_value = {"object": "list", "data": items}
+            return response
+
+        provider = QianfanModelProvider()
+        with patch("models_provider.base_model_provider.requests.get", side_effect=fake_get):
+            vision_models = provider.get_model_list(
+                "IMAGE", api_key="[API_KEY]", api_base=api_base, allow_builtin_fallback=False
+            )
+            llm_models = provider.get_model_list(
+                "LLM", api_key="[API_KEY]", api_base=api_base, allow_builtin_fallback=False
+            )
+
+        self.assertIn("internvl3-38b", {model["name"] for model in vision_models})
+        self.assertNotIn("internvl3-38b", {model["name"] for model in llm_models})

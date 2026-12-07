@@ -188,10 +188,35 @@ class IModelProvider(ABC):
         return info_list or None
 
     def classify_dynamic_item(self, item):
-        """优先使用 /models 返回的结构化元数据（input/output_modalities 等）判型。"""
+        """优先使用 /models 返回的 type，缺失时再按结构化模态元数据判型。"""
         model_id = str(item.get("id") or "")
-        input_modalities = {str(m).lower() for m in (item.get("input_modalities") or [])}
-        output_modalities = {str(m).lower() for m in (item.get("output_modalities") or [])}
+        model_type = str(item.get("type") or "").strip().lower()
+        type_map = {
+            "embedding": ModelTypeConst.EMBEDDING,
+            "embeddings": ModelTypeConst.EMBEDDING,
+            "rerank": ModelTypeConst.RERANKER,
+            "text2image": ModelTypeConst.TTI,
+            "image2image": ModelTypeConst.TTI,
+            "text2video": ModelTypeConst.TTV,
+            "image2video": ModelTypeConst.ITV,
+            "text2speech": ModelTypeConst.TTS,
+            "speech2text": ModelTypeConst.STT,
+        }
+        if model_type in type_map:
+            return type_map[model_type]
+        architecture = item.get("architecture")
+        modalities = architecture if isinstance(architecture, dict) else {}
+        input_modalities = {
+            str(m).lower() for m in (modalities.get("input_modalities") or item.get("input_modalities") or [])
+        }
+        output_modalities = {
+            str(m).lower() for m in (modalities.get("output_modalities") or item.get("output_modalities") or [])
+        }
+        if model_type == "chat":
+            if "image" in input_modalities:
+                return ModelTypeConst.IMAGE
+            if input_modalities or output_modalities:
+                return ModelTypeConst.LLM
         if "image" in output_modalities:
             return ModelTypeConst.TTI
         if "audio" in output_modalities:
