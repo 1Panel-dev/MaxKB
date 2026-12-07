@@ -129,9 +129,7 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 不要从页签是否存在推断节点能否粘贴；粘贴还使用 `config/node-mapping.ts` 的
 `workflowModelDict` 过滤资源节点。
 
-智能体菜单通过 `store.force.getAllApplication(query)` 刷新列表，由 Store 按 `resourceScope`
-选择 Workspace 或 System 资源管理的 Application API；保留文件夹条件、已发布筛选与排除当前智能体。
-未适配智能体查询的范围返回空列表，不回退 Workspace 接口。
+智能体菜单通过 `store.force.getAllApplication(folder?.id)` 刷新列表，并排除当前智能体。
 
 ### 画布工具与快捷键
 
@@ -151,6 +149,8 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 `useWorkflowStore(resourceScope, getResourceWorkspaceId?)` 是画布资源接口适配器，不是 Pinia Store。它自动收集 `store/api/*/index.ts`，
 查询方法按范围、方法与查询参数缓存结果并复用在途请求；`store.force.xxx()` 跳过已完成缓存，仍复用同键在途请求。
 `WorkflowCanvas` 卸载时调用 `clearWorkflowStoreCache()` 清空缓存，同一画布内同一查询只请求一次，退出画布后不保留。退出前未返回的请求结果不写回缓存；失败请求不缓存，下次调用重新查询。
+`getAllApplication(folderId?)` 查询已发布智能体。Workspace 传入 `folder_id`，未指定目录时使用
+`FOLDER_ENTRY_ID.ALL`；System 资源管理仅传入已发布筛选。未适配智能体查询的范围返回空数组。
 三类工作流及简易智能体设置通过 `resourceWorkspaceId` 注入资源详情所属工作空间的响应式值。
 工具菜单和 MCP 选择将读取函数传入 Store；System 资源管理工具查询携带该 `workspace_id`，
 详情未加载时不查询，缓存与在途请求按工作空间隔离；Workspace 和 System 共享沿用原查询参数。
@@ -350,9 +350,9 @@ ID 数组，不在节点中保存回显快照；节点加载时清除旧数据�
 AI 对话节点的回显选项来自工作流 Store，查询条件与选择弹窗一致：`getToolList` / `getSkillToolList`
 通过各范围的 `getAllTool` 查询自有工具和 Skills（Workspace 带根目录 `folder_id`，System 资源管理带
 `workspace_id`，空间未就绪时返回空数组）；`getSharedToolList` / `getSharedSkillToolList` 通过
-`getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组；
-`getApplicationList` 查询已发布智能体，不支持的范围返回空数组。自有与共享分别缓存和存储，
-传给资源设置时合并；节点在 `resourceWorkspaceId` 就绪或切换时重新加载。
+`getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组。
+智能体选项通过 `getAllApplication()` 查询。自有与共享工具分别缓存和存储，传给资源设置时合并；
+节点在 `resourceWorkspaceId` 就绪或切换时重新加载。
 
 AI 对话节点的提示词、历史记录、视觉理解和输出思考表单直接在节点入口维护，统一使用全局
 `MdEditorMagnify` 和节点表单样式。AI 对话、LLM、图片理解和视频理解的系统提示词生成统一使用

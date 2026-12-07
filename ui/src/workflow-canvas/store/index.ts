@@ -44,7 +44,6 @@ type ApiModule = {
 
 // 查询默认走缓存，通过 store.force.xxx() 强制刷新；生成请求始终直接转发。
 export type WorkflowStoreApi = {
-  getAllApplication: (query?: Dict<unknown>) => Promise<ApplicationDetail[]>
   /** 应用详情；当前范围不支持时返回空对象 */
   getApplicationDetail: (applicationId: string) => Promise<ApplicationDetail>
   getModelListWithShared: (query?: Dict<unknown>) => Promise<ModelItem[]>
@@ -60,8 +59,8 @@ export type WorkflowStoreApi = {
   getSkillToolList: () => Promise<ToolItem[]>
   /** AI 对话节点可挂载的共享 Skills；当前范围或版本不支持共享时返回空数组 */
   getSharedSkillToolList: () => Promise<ToolItem[]>
-  /** AI 对话节点可挂载的已发布智能体；当前范围不支持时返回空数组 */
-  getApplicationList: () => Promise<ApplicationDetail[]>
+  /** 查询已发布智能体，仅 Workspace 支持按目录筛选，当前范围不支持查询时返回空数组。 */
+  getAllApplication: (folderId?: string) => Promise<ApplicationDetail[]>
   getToolById: (toolId: string) => Promise<ToolItem>
   getKnowledgeTags: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   /** 知识库工作流最近一次执行（调试或导入）的详情，不缓存；当前范围不支持或没有记录时为 null */
@@ -162,10 +161,6 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
           return Promise.reject(new Error(t('workflow.layout.streamingUnavailableMessage', { scope: resourceScope })))
         return requestApi.postChatCompletion(modelId, payload, signal)
       },
-      getAllApplication(query?: Dict<unknown>): Promise<ApplicationDetail[]> {
-        if (!requestApi.getAllApplication) return Promise.resolve([])
-        return withCache(`application-list:${JSON.stringify(query ?? {})}`, () => requestApi.getAllApplication!(query), force)
-      },
       getApplicationDetail(applicationId: string): Promise<ApplicationDetail> {
         if (!requestApi.getApplicationDetail) return Promise.resolve({} as ApplicationDetail)
         return withCache(`application:${applicationId}`, () => requestApi.getApplicationDetail!(applicationId), force)
@@ -206,10 +201,9 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
       getSharedSkillToolList(): Promise<ToolItem[]> {
         return getSharedTools(NODE_SKILL_TYPES, force)
       },
-      // 与智能体选择弹窗一致：只查已发布智能体，Workspace 查询根目录；与 getAllApplication 共用缓存。
-      getApplicationList(): Promise<ApplicationDetail[]> {
+      getAllApplication(folderId?: string): Promise<ApplicationDetail[]> {
         if (!requestApi.getAllApplication) return Promise.resolve([])
-        const query = { ...(resourceScope === 'workspace' ? { folder_id: FOLDER_ENTRY_ID.ALL } : {}), publish_status: 'published' }
+        const query = { ...(resourceScope === 'workspace' ? { folder_id: folderId || FOLDER_ENTRY_ID.ALL } : {}), publish_status: 'published' }
         return withCache(`application-list:${JSON.stringify(query)}`, () => requestApi.getAllApplication!(query), force)
       },
       getToolById(toolId: string): Promise<ToolItem> {

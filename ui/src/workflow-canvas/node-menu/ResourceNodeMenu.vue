@@ -114,8 +114,7 @@ function loadTools(folder?: FolderItem) {
 }
 
 function loadApplications(folder?: FolderItem) {
-  const folderQuery = { folder_id: folder?.id || FOLDER_ENTRY_ID.ALL }
-  return store.force.getAllApplication({ ...folderQuery, publish_status: 'published' }).then((res) => {
+  return store.force.getAllApplication(folder?.id).then((res) => {
     resourceItems.value = res
       .filter((application) => application.id !== route.params?.applicationId)
       .map((application) => ({

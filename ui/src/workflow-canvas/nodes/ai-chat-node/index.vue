@@ -153,7 +153,7 @@ function loadResourceOptions() {
   store.getSharedToolList().then((tools) => (sharedToolOptions.value = tools))
   store.getSkillToolList().then((tools) => (ownSkillOptions.value = tools))
   store.getSharedSkillToolList().then((tools) => (sharedSkillOptions.value = tools))
-  store.getApplicationList().then((applications) => (applicationOptions.value = applications))
+  store.getAllApplication().then((applications) => (applicationOptions.value = applications))
 }
 watch(() => resourceWorkspaceId.value, loadResourceOptions, { immediate: true })
 </script>
