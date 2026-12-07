@@ -27,7 +27,7 @@ class FilePermissionTests(SimpleTestCase):
         self.document_query = MagicMock()
         self.document_query.filter.return_value.values_list.return_value.first.return_value = "knowledge"
         self.knowledge_query = MagicMock()
-        self.knowledge_query.filter.return_value.first.return_value = SimpleNamespace(id="knowledge", workspace_id="ws")
+        self.knowledge_query.filter.return_value.first.return_value = Knowledge(id="knowledge", workspace_id="ws")
         query = self.enterContext(patch("oss.serializers.file.QuerySet"))
         query.side_effect = lambda model: {
             User: self.user_query,

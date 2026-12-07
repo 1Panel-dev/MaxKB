@@ -37,11 +37,13 @@ from knowledge.models import (
     File,
     FileSourceType,
     Knowledge,
+    KnowledgeScope,
     Paragraph,
     PublicFileAccess,
 )
 from knowledge.services import validate_knowledge_file_size
 from knowledge.services.image_documents import get_image_document_thumbnail
+from knowledge.services.paragraph_assets import IMAGE_PATTERN
 from maxkb.const import CONFIG
 from rest_framework import serializers
 from system_manage.models import ChatUserApiKey, WorkspaceUserGroupResourcePermission, WorkspaceUserResourcePermission
@@ -456,6 +458,30 @@ def _knowledge_content_read_permissions(file):
     return ()
 
 
+def _is_embedded_document_image(file, knowledge_id):
+    paragraphs = Paragraph.objects.filter(
+        knowledge_id=knowledge_id,
+        document__knowledge_id=knowledge_id,
+        document__resource_type=DocumentResourceType.DOCUMENT,
+    )
+    if file.source_type == FileSourceType.PARAGRAPH:
+        paragraphs = paragraphs.filter(id=file.source_id)
+    elif file.source_type == FileSourceType.DOCUMENT:
+        if Document.objects.filter(id=file.source_id, meta__source_file_id=str(file.id)).exists():
+            return False
+        paragraphs = paragraphs.filter(document_id=file.source_id)
+    if paragraphs.filter(assets__file_id=file.id, assets__asset_type="image").exists():
+        return True
+    # Older imports kept images under the document or knowledge base with only a Markdown reference.
+    if not mime_types.get(file.file_name.rsplit(".", 1)[-1].lower(), "").startswith("image/"):
+        return False
+    file_id = str(file.id)
+    contents = paragraphs.filter(content__contains=f"/oss/file/{file_id}").values_list("content", flat=True)
+    return any(
+        match["file_id"] == file_id for content in contents.iterator() for match in IMAGE_PATTERN.finditer(content)
+    )
+
+
 def _auth_system(file, user_id, *, allow_content_read=True):
     user = QuerySet(User).filter(id=user_id).first()
     if not user:
@@ -498,6 +524,12 @@ def _auth_system(file, user_id, *, allow_content_read=True):
         # 系统管理员通过资源管理查看知识库文件，不依赖工作空间成员或资源授权。
         if str(RoleConstants.ADMIN) in user_auth.roles:
             return
+        if allow_content_read and knowledge.scope == KnowledgeScope.SHARED:
+            check = get_is_permissions(SimpleNamespace(user=user, auth=user_auth))
+            if check(PermissionConstants.SHARED_KNOWLEDGE_DOCUMENT_READ) and _is_embedded_document_image(
+                file, knowledge.id
+            ):
+                return
         _check_workspace_resource_permission(
             user_auth,
             user_id,
