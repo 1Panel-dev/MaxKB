@@ -522,7 +522,8 @@ System 资源管理的修正内容与添加知识库选项仅包含当前智能�
   飞书免登使用同目录 `lark-client-login.ts`，识别 `client=lark&appId=...`，通过 SDK 获取授权码，
   优先 requestAccess，错误码 103 或方法缺失时回退 requestAuthCode，再调用各入口 Store 的
   `loginWithLarkClient(code)`；SDK 不可用、授权失败或超时后恢复普通登录。
-  Admin 与 Chat 登录成功统一使用替换导航，优先返回 `redirect` 记录的站内原地址，没有时进入各自场景首页。
+  Admin 登录成功使用替换导航进入默认工作空间首页，由路由守卫按当前用户的工作空间和权限处理后续导航。
+  Chat 登录成功使用替换导航，优先返回 `redirect` 记录的站内原地址，没有时进入对应场景首页。
 
 ### 正式对话与门户
 

@@ -1,10 +1,9 @@
 /** Admin 登录页与外观设置登录预览使用的登录服务，对接 Admin 认证接口与 Store。 */
 
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { v7 as uuidv7 } from 'uuid'
 import type { LoginService } from './types'
 import type { LoginMethod } from '@/api/types'
-import type { RouteLocationRaw } from 'vue-router'
 import { LOGIN_METHOD } from '@/api/enums'
 import ExternalLoginApi from '@/api/admin/auth/external-login'
 import LoginApi from '@/api/admin/auth/login'
@@ -42,16 +41,8 @@ const getExternalLoginUrl = (authType: LoginMethod): Promise<string> => {
 }
 
 export function useAdminLoginService(): LoginService {
-  const route = useRoute()
   const router = useRouter()
   const { auth } = useStore()
-
-  // 与 Chat 一致：登录成功优先返回原地址，没有时进入默认工作空间首页。
-  const getRedirectRoute = (): RouteLocationRaw => {
-    const { redirect } = route.query
-    if (typeof redirect === 'string' && redirect.startsWith('/')) return redirect
-    return { name: 'workspace-home', params: { workspaceId: 'default' } }
-  }
 
   return {
     get rsaKey() {
@@ -65,7 +56,7 @@ export function useAdminLoginService(): LoginService {
     loginWithDingTalk: (authCode) => auth.asyncLoginWithDingTalk(authCode),
     larkRedirectUri: `${window.location.origin}${ADMIN_API_BASE_PATH}/lark`,
     wecomState: 'fit2cloud-wecom-qr',
-    onLoginSuccess: () => router.replace(getRedirectRoute()),
+    onLoginSuccess: () => router.replace({ name: 'workspace-home', params: { workspaceId: 'default' } }),
     forgotPassword: () => void router.push({ name: 'forgot-password' }),
   }
 }

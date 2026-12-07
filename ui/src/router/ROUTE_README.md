@@ -19,8 +19,8 @@
 Workspace 使用 `AppLayout`，左侧导航根据 `scope: 'workspace'` 对应路由的 `children` 自动生成。
 
 Workspace 根地址为 `/admin/workspace/:workspaceId`。`workspaceId` 只以当前路由参数为准。应用根
-地址进入 `/admin/workspace/default`。登录成功使用替换导航返回 `redirect` 记录的站内原地址，
-没有时进入 `/admin/workspace/default`。顶部 `LayoutHeader` 切换到 System 时将当前
+地址进入 `/admin/workspace/default`。Admin 登录成功使用替换导航进入 `/admin/workspace/default`，
+由路由守卫按当前用户的工作空间和权限处理后续导航。顶部 `LayoutHeader` 切换到 System 时将当前
 工作空间 ID 保存到 localStorage 的 `workspaceId`；该组件返回 Workspace 时读取缓存，
 无缓存时使用用户首个工作空间或 `default`。退出登录时由 Admin `clearToken()` 清除缓存。
 系统用户组与资源授权页通过 `getInitialWorkspaceId(workspaceList)` 初始化工作空间筛选项。在当前用户具有空间管理员角色的
@@ -95,7 +95,7 @@ Admin Router 在 `admin/index.ts` 中统一处理导航初始化：
 2. `login`、`forgot-password`、`404` 为公开路由，不校验登录状态。
 3. URL 查询参数包含 `token` 时，先写入 Admin 认证 Store，用于外部认证回跳，然后使用替换
    导航清理地址栏中的 token。
-4. 访问非公开路由且没有 token 时跳转到 `login`，并通过 `redirect` 查询参数保留原地址，同时透传客户端免登入口参数 `client`、`corpId`、`appId`。
+4. 访问非公开路由且没有 token 时跳转到 `login`，并透传客户端免登入口参数 `client`、`corpId`、`appId`。
 5. token 有效但当前用户尚未加载时，统一加载平台基础档案和当前用户；专业版或
    企业版同时加载服务端外观主题，其他版本恢复默认主题，使刷新页面也能恢复版本、用户和
    外观状态。
