@@ -69,6 +69,7 @@ class ToolTask(BaseToolTriggerTask):
         tool_id = trigger_task.get("source_id")
         task_record_id = uuid.uuid7()
         start_time = time.time()
+        details = []
         try:
             TaskRecord(
                 id=task_record_id,
@@ -86,7 +87,7 @@ class ToolTask(BaseToolTriggerTask):
                 tool_id=tool.id,
                 source_type=ToolTaskTypeChoices.TRIGGER,
                 source_id=trigger_task.get("trigger"),
-                meta={"input": parameter_setting, "output": {}},
+                meta={"input": parameter_setting, "output": {}, "details": details},
                 state=State.STARTED,
             ).save()
             tool_workflow_version = (
@@ -136,29 +137,32 @@ class ToolTask(BaseToolTriggerTask):
             work_flow_manage.run()
             done_event.wait()
 
+            details = work_flow_manage.get_details()
             if run_result["error"]:
                 raise run_result["error"]
 
             # 新引擎工具输出收口于全局 output 上下文(tool-start-node 初始化、变量赋值节点写入)
             output = work_flow_manage.context.get("output", {})
-            details = work_flow_manage.get_details()
             has_fail = any((d or {}).get("status") == Status.FAIL.value for d in (details or []))
             state = State.FAILURE if has_fail else State.SUCCESS
             QuerySet(TaskRecord).filter(id=task_record_id).update(
                 state=state, run_time=time.time() - start_time, meta={"input": parameter_setting, "output": output}
             )
             QuerySet(ToolRecord).filter(id=task_record_id).update(
-                state=state, run_time=time.time() - start_time, meta={"input": parameter_setting, "output": output}
+                state=state,
+                run_time=time.time() - start_time,
+                meta={"input": parameter_setting, "output": output, "details": details},
             )
         except Exception as e:
             maxkb_logger.error(f"Tool execution error: {traceback.format_exc()}")
+            error_meta = {"input": parameter_setting, "output": f"Error: {e}", "err_message": f"Error: {e}"}
             QuerySet(TaskRecord).filter(id=task_record_id).update(
                 state=State.FAILURE,
                 run_time=time.time() - start_time,
-                meta={"input": parameter_setting, "output": "Error: " + str(e), "err_message": "Error: " + str(e)},
+                meta=error_meta,
             )
             QuerySet(ToolRecord).filter(id=task_record_id).update(
                 state=State.FAILURE,
                 run_time=time.time() - start_time,
-                meta={"input": parameter_setting, "output": "Error: " + str(e), "err_message": "Error: " + str(e)},
+                meta={**error_meta, "details": details},
             )
