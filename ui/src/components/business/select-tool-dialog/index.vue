@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { FolderItem, ToolItem, ToolType } from '@/api/types'
-import { RESOURCE_TYPE, TOOL_TYPE } from '@/api/enums'
+import { RESOURCE_TYPE, TOOL_SCOPE, TOOL_TYPE } from '@/api/enums'
 import SystemToolApi from '@/api/admin/system/resource-management/tool/tool'
 import SystemSharedToolApi from '@/api/admin/system/shared-resources/tool/tool'
 import SharedToolApi from '@/api/admin/workspace/shared/tool'
@@ -37,6 +37,7 @@ const toolLayoutRef = useTemplateRef<{ setScrollTop: (scrollTop: number) => void
 const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTreeRef')
 
 const isWorkspaceScope = computed(() => isWorkspaceResource())
+const isSystemResourceScope = computed(() => isSystemResource())
 
 const selectedToolIds = computed(() => selectedTool.value.map(({ id }) => id))
 
@@ -49,25 +50,31 @@ function toggleTool(tool: ToolItem) {
 // 每次查询一次加载全部结果。
 function refreshTool() {
   toolOptions.value = []
-  if (isSystemResource() && !props.workspaceId) return Promise.resolve()
+  if (isSystemResourceScope.value && !props.workspaceId) return Promise.resolve()
   loading.value = true
   appliedSearchKeyword.value = searchKeyword.value.trim()
-  const isSharedFolder = isWorkspaceScope.value && currentFolder.value.id === FOLDER_ENTRY_ID.SHARED
-  const requestApi = isSystemResource()
+  const folderId = currentFolder.value.id
+  const isSharedFolder = folderId === FOLDER_ENTRY_ID.SHARED
+  const requestApi = isSystemResourceScope.value
     ? SystemToolApi
     : isSystemSharedResource()
       ? SystemSharedToolApi
-      : isSharedFolder
+      : isWorkspaceScope.value && isSharedFolder
         ? SharedToolApi
         : ToolApi
   const query = {
     tool_type_list: props.toolTypes,
-    ...(isSystemResource() ? { workspace_id: props.workspaceId } : {}),
-    ...(isWorkspaceScope.value && !isSharedFolder ? { folder_id: currentFolder.value.id } : {}),
+    ...(isSystemResourceScope.value ? { workspace_id: props.workspaceId } : {}),
+    ...(!isSharedFolder && (isWorkspaceScope.value || (isSystemResourceScope.value && folderId !== FOLDER_ENTRY_ID.ALL))
+      ? { folder_id: folderId }
+      : {}),
     ...(appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}),
   }
-  return requestApi
-    .getAllTool(query)
+  const request =
+    isSystemResourceScope.value && isSharedFolder
+      ? SystemToolApi.getToolListWithShared(query).then((tools) => tools.filter(({ scope }) => scope === TOOL_SCOPE.SHARED))
+      : requestApi.getAllTool(query)
+  return request
     .then((tool) => {
       toolOptions.value = tool.filter(
         (resource) => resource.is_active && props.toolTypes.includes(resource.tool_type) && !props.excludedIds.includes(resource.id),
@@ -104,7 +111,7 @@ function open(tool: (Partial<ToolItem> & { id: string })[]) {
 watch(
   () => props.workspaceId,
   () => {
-    if (visible.value && isSystemResource()) void refreshTool()
+    if (visible.value && isSystemResourceScope.value) void refreshTool()
   },
 )
 
@@ -133,14 +140,14 @@ defineExpose({ open })
         </div>
 
         <!-- 刷新工具 -->
-        <el-button text class="h-7! w-7! min-w-0! p-1!" @click="refreshResources">
+        <el-button text class="h-7! w-7! min-w-0! p-1!" :disabled="loading" @click="refreshResources">
           <MkIcon name="icon_refresh_outlined" :size="20" />
         </el-button>
       </div>
     </template>
 
     <MkViewLayout ref="toolLayoutRef" :loading="loading" title="">
-      <template v-if="isWorkspaceScope" #aside>
+      <template v-if="isWorkspaceScope || isSystemResourceScope" #aside>
         <FolderTree
           ref="folderTreeRef"
           class="pt-4"

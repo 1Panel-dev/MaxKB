@@ -33,16 +33,6 @@ function knowledgeImagePermission(method: KnowledgeImagePermissionMethod): boole
   return Boolean(perm.knowledge.workspace.image[method](props.knowledgeId))
 }
 
-/**
- * 知识库「问题」只读权限判断
- */
-function hasProblemReadPermission(): boolean {
-  if (isSystemResource()) return Boolean(perm.knowledge.system.problemRead())
-  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.problemRead())
-  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
-  return Boolean(perm.knowledge.workspace.problemRead(props.knowledgeId))
-}
-
 defineOptions({ name: 'EditParagraphDialog' })
 const { t } = useI18n({ useScope: 'global' })
 const props = defineProps<{
@@ -173,7 +163,6 @@ defineExpose({ open, close })
         </div>
         <!-- 关联问题 -->
         <ParagraphQuestions
-          v-if="hasProblemReadPermission()"
           v-model="relatedQuestions"
           :knowledge-id="targetKnowledgeId"
           :document-id="targetDocumentId"

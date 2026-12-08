@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="workflow-node-container relative overflow-visible" @mousedown="handleNodeMousedown" @wheel="!isReadOnly && handleNodeWheel($event)">
+  <div class="workflow-node-container relative overflow-visible" @mousedown="handleNodeMousedown" @wheel="handleNodeWheel">
     <div ref="stepContainerRef" class="step-container p-4" :class="{ isSelected: nodeSelected, error: node_status !== 200 }">
       <div>
         <div class="flex-between">
@@ -325,9 +325,7 @@ onBeforeUnmount(() => {
 
         <el-collapse-transition>
           <div v-show="showNode" class="mt-4" @pointerdown.stop @pointermove.stop @pointerenter.stop @mousedown.stop @keydown.stop @click.stop>
-            <div class="contents" :inert="isReadOnly">
-              <slot />
-            </div>
+            <slot />
 
             <!-- 输出参数 -->
             <template v-if="nodeFields.length > 0">

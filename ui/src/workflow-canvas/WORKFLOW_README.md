@@ -139,7 +139,7 @@ System 共享资源的工具菜单通过 `store.force.getToolListWithShared` 查
 
 左上角工具栏挂载 `NodeAdd` 和 `NodeSearch`。Workspace 共享工作流的主画布和循环体使用 LogicFlow 静默模式，
 保留平移、缩放、适应视口、节点搜索、展开收起和自动布局，节点位置允许临时拖动。共享画布隐藏添加节点、锚点、
-连线删除和节点操作，节点表单只读。
+连线删除、节点操作和提示词生成。节点表单保留滚动、放大查看和临时编辑，修改仅在当前查看会话内生效。
 静默画布跳过 `core/shortcut.ts` 的编辑快捷键注册。
 搜索按 `properties.stepName` 忽略大小写匹配，
 选中并聚焦结果；`Ctrl/Cmd + F` 打开，Enter 或上下按钮循环切换，Escape 关闭并清空选择。
@@ -356,7 +356,7 @@ ID 数组，不在节点中保存回显快照；节点加载时清除旧数据�
 读取资源配置、通过 `update` 提交局部变更；资源选项由 Props 传入，未接入数据源时默认为空数组。
 回显按 ID 先查资源选项，再查本组件内记住的弹窗返回结果（不写入节点），都缺失时显示 ID。
 
-AI 对话节点的回显选项来自工作流 Store，查询条件与选择弹窗一致：`getToolList` / `getSkillToolList`
+AI 对话节点的回显选项来自工作流 Store。`getToolList` / `getSkillToolList`
 通过各范围的 `getAllTool` 查询自有工具和 Skills（Workspace 带根目录 `folder_id`，System 资源管理带
 `workspace_id`，空间未就绪时返回空数组）；`getSharedToolList` / `getSharedSkillToolList` 通过
 `getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组。

@@ -237,13 +237,14 @@ Action、Drawer 或 Dialog。复用方直接使用 `typeof XxxApi` 约束完整 
 
 ### 资源选择查询
 
-知识库／智能体／工具选择使用各范围的 getAllKnowledge、getAllApplication、getAllTool 全量查询。
-System 不传 Workspace 文件夹条件；System 共享不提供智能体选择。
+知识库／智能体／工具选择使用各范围的 `getAllKnowledge`、`getAllApplication`、`getAllTool` 全量查询。
+System 资源管理选中具体文件夹时传 `folder_id`，选择“全部”时省略该参数。知识库的“全部”查询覆盖所有工作空间。
+“共享”目录和 System 共享列表均省略 `folder_id`。
 弹窗的范围和交互见 [组件文档](../components/COMPONENT_README.md#selectapplicationdialogselecttooldialog)。
 
-System 资源管理的工作流节点菜单通过 `system/resource-management/folder.ts` 的 `getFolderTree(source, sourceId)`
-请求 `GET /system/resource/<source>/folder`，`source_id` 传当前工作流所属的智能体、知识库或工具 ID。
-响应首项是工作空间根节点，子文件夹位于 `children`。选中具体文件夹时，智能体和工具列表同时传 `workspace_id` 与 `folder_id`。
+System 资源管理的工作流节点菜单和资源选择弹窗通过 `system/resource-management/folder.ts` 的 `getFolderTree(source, sourceId)`
+请求 `GET /system/resource/<source>/folder`，`source_id` 传当前详情路由的智能体、知识库或工具 ID。
+响应首项是工作空间根节点，子文件夹位于 `children`。System 资源管理的智能体和工具选择查询始终携带所属空间的 `workspace_id`。
 
 ### 工具列表查询
 
@@ -257,6 +258,7 @@ System 资源管理的 `getAllTool(query)` 与 `getToolListWithShared(query)` �
 `getToolListWithShared` 合并后按工具 ID 去重并保留首次出现的配置，避免重复列表 key 导致搜索结果残留；不同 ID 的同名工具分别保留。
 两者支持 `tool_type` 或 `tool_type_list`（请求数组键为 `tool_type_list[]`），保留名称筛选；
 不传工作空间的管理查询仍可跨空间读取，不能用于资源内的工具选择。
+System 资源管理的工具选择弹窗通过 `getToolListWithShared` 查询，再按 `scope: 'SHARED'` 筛选共享工具。
 
 ### System 共享资源工作空间授权
 
