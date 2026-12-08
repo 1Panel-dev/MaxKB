@@ -1,5 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { KNOWLEDGE_TYPE_KEY } from '@/constants/knowledge'
+import { PermissionConstants as P } from '@/permission/core'
+import { can } from '@/permission/policy'
 
 /** 工作空间知识库模块下的共享详情路由。 */
 export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
@@ -26,7 +28,12 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
             path: 'document',
             name: 'workspace-shared-knowledge-document-list',
             component: () => import('@/views/knowledge-detail/library/document/index.vue'),
-            meta: { title: 'knowledge.document.title', order: 10 },
+            meta: {
+              title: 'knowledge.document.title',
+              order: 10,
+              permission: () => can(P.KNOWLEDGE_DOCUMENT_READ),
+              next: 'workspace-shared-knowledge-image-list',
+             },
           },
           {
             path: 'image',
@@ -36,13 +43,20 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
               title: 'knowledge.image.title',
               order: 20,
               detailMenuVisible: (params) => params.type === KNOWLEDGE_TYPE_KEY.BASE || params.type === KNOWLEDGE_TYPE_KEY.WORKFLOW,
+              permission: () => can(P.KNOWLEDGE_IMAGE_READ),
+              next: 'workspace-shared-knowledge-tag',
             },
           },
           {
             path: 'tag',
             name: 'workspace-shared-knowledge-tag',
             component: () => import('@/views/knowledge-detail/library/tags/index.vue'),
-            meta: { title: 'knowledge.tags.title', order: 30 },
+            meta: {
+              permission: () => can(P.KNOWLEDGE_TAG_READ),
+              next: 'workspace-shared-knowledge-workflow',
+              title: 'knowledge.tags.title',
+              order: 30,
+            },
           },
         ],
       },
@@ -60,7 +74,13 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
             }
           }
         },
-        meta: { title: 'workflow.title', icon: 'icon_ticket-flow_outlined', order: 20 },
+        meta: {
+          title: 'workflow.title',
+          icon: 'icon_ticket-flow_outlined',
+          order: 20,
+          permission: () => can(P.KNOWLEDGE_WORKFLOW_READ),
+          next: 'workspace-shared-knowledge-hit-test',
+        },
       },
       {
         path: 'retrieval',
@@ -72,19 +92,34 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
             path: 'hit-test',
             name: 'workspace-shared-knowledge-hit-test',
             component: () => import('@/views/knowledge-detail/hit-test/index.vue'),
-            meta: { title: 'knowledge.hitTest.title', order: 10, hidden: true},
+            meta: {
+              title: 'knowledge.hitTest.title',
+              order: 10,
+              permission: () => can(P.KNOWLEDGE_HIT_TEST),
+              next: 'workspace-shared-knowledge-problem',
+            },
           },
           {
             path: 'problem',
             name: 'workspace-shared-knowledge-problem',
             component: () => import('@/views/knowledge-detail/problem/index.vue'),
-            meta: { title: 'knowledge.question.title', order: 20 },
+            meta: {
+              title: 'knowledge.question.title',
+              order: 20,
+              permission: () => can(P.KNOWLEDGE_PROBLEM_READ),
+              next: 'workspace-shared-knowledge-dictionary',
+            },
           },
           {
             path: 'dictionary',
             name: 'workspace-shared-knowledge-dictionary',
             component: () => import('@/views/knowledge-detail/termbase/index.vue'),
-            meta: { title: 'knowledge.termbase.title', order: 30 },
+            meta: {
+              title: 'knowledge.termbase.title',
+              order: 30,
+              permission: () => can(P.KNOWLEDGE_TERMBASE_READ),
+              next: 'workspace-shared-knowledge-chat-user',
+            },
           },
         ],
       },
@@ -98,13 +133,23 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
             path: 'chat-user',
             name: 'workspace-shared-knowledge-chat-user',
             component: () => import('@/views/knowledge-detail/chat-user/index.vue'),
-            meta: { title: 'authorization.chatUserTitle', order: 10 },
+            meta: {
+              title: 'authorization.chatUserTitle',
+              order: 10,
+              permission: () => can(P.KNOWLEDGE_CHAT_USER_READ),
+              next: 'workspace-shared-knowledge-external-retrieval',
+            },
           },
           {
             path: 'external-retrieval',
             name: 'workspace-shared-knowledge-external-retrieval',
             component: () => import('@/views/knowledge-detail/external-retrieval/index.vue'),
-            meta: { title: 'knowledge.externalRetrieval.title', order: 20 },
+            meta: {
+              title: 'knowledge.externalRetrieval.title',
+              order: 20,
+              permission: () => can(P.KNOWLEDGE_EXTERNAL_SERVICE_READ),
+              next: 'workspace-shared-knowledge-setting',
+            },
           },
         ],
       },
@@ -113,6 +158,8 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
         name: 'workspace-shared-knowledge-setting',
         component: () => import('@/views/knowledge-detail/setting/base/index.vue'),
         meta: {
+          permission: () => can(P.KNOWLEDGE_SETTING_READ),
+          next: 'workspace-shared-knowledge-base-setting',
           title: 'common.labels.settings',
           icon: 'icon_setting',
           activeIcon: 'icon_setting_filled',
@@ -137,19 +184,34 @@ export const sharedKnowledgeRoutes: RouteRecordRaw[] = [
             path: 'setting/base',
             name: 'workspace-shared-knowledge-base-setting',
             component: () => import('@/views/knowledge-detail/setting/base/index.vue'),
-            meta: { title: 'knowledge.baseSettings.title', order: 10 },
+            meta: {
+              title: 'knowledge.baseSettings.title',
+              order: 10,
+              permission: () => can(P.KNOWLEDGE_SETTING_READ),
+              next: 'workspace-shared-knowledge-document-strategy',
+            },
           },
           {
             path: 'setting/document-strategy',
             name: 'workspace-shared-knowledge-document-strategy',
             component: () => import('@/views/knowledge-detail/setting/document-strategy/index.vue'),
-            meta: { title: 'knowledge.documentStrategy.title', order: 20, detailMenuVisible: (params) => params.type === KNOWLEDGE_TYPE_KEY.WEB },
+            meta: {
+              permission: () => can(P.KNOWLEDGE_DOCUMENT_STRATEGY_READ),
+              next: 'workspace-shared-knowledge-scheduled-sync',
+              title: 'knowledge.documentStrategy.title',
+              order: 20,
+              detailMenuVisible: (params) => params.type === KNOWLEDGE_TYPE_KEY.WEB,},
           },
           {
             path: 'setting/scheduled-sync',
             name: 'workspace-shared-knowledge-scheduled-sync',
             component: () => import('@/views/knowledge-detail/setting/scheduled-sync/index.vue'),
-            meta: { title: 'knowledge.scheduledSync.title', order: 30 },
+            meta: {
+              permission: () => can(P.KNOWLEDGE_SCHEDULED_SYNC_READ),
+              next: 'workspace-shared-knowledge-document-list',
+              title: 'knowledge.scheduledSync.title',
+              order: 30,
+            },
           },
         ],
       },
