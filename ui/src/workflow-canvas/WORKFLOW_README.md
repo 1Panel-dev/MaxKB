@@ -108,12 +108,16 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 工作流 Store 的 `getToolListWithShared` 用于包含已授权共享工具的选项查询，MCP 节点使用
 `tool_type: 'MCP'` 筛选；AI 对话的 `McpSettingDialog` 每次打开通过
 `store.force.getToolListWithShared` 刷新同类选项，通过 `loaded`
-将工具详情提供给资源区回显；取消不修改已选配置。Workspace 文件夹菜单继续使用 `getAllTool`；系统范围的工具菜单通过 `store.force.getToolListWithShared` 查询。
+将工具详情提供给资源区回显；取消不修改已选配置。Workspace 普通目录使用 `store.force.getAllTool` 查询工具。
+System 资源管理显示当前工作流所属工作空间的文件夹树，选择子文件夹时按该目录筛选工具、数据源或已发布智能体。
+工具和数据源通过 `store.force.getAllTool` 查询子文件夹，Store 补充所属工作空间 ID。
+工具和数据源的“全部”包含已授权的共享资源，“共享”入口只显示其中的共享资源。
+System 共享资源的工具菜单通过 `store.force.getToolListWithShared` 查询，不显示文件夹树。
 
 知识库及知识库循环模式的“数据源”页签复用工具资源菜单和工具文件夹，通过 `dataSource`
 区分查询：数据源传 `tool_type: TOOL_TYPE.DATA_SOURCE`，普通工具传
-`tool_type_list: [TOOL_TYPE.CUSTOM, TOOL_TYPE.WORKFLOW]`。当前工作空间使用 `ToolApi.getAllTool`，
-共享目录使用 `SharedToolApi.getAllTool`（`workspace/shared/tool.ts`）；菜单只展示启用且类型匹配的资源。
+`tool_type_list: [TOOL_TYPE.CUSTOM, TOOL_TYPE.WORKFLOW]`。Workspace 普通目录和共享目录分别使用
+`workspace/tool/tool.ts` 和 `workspace/shared/tool.ts` 的 `getAllTool`；菜单只展示启用且类型匹配的资源。
 数据源点击和拖拽共用节点构造，使用 `tool-lib-node`，写入 `kind: WorkflowKind.DataSource`、
 `condition: 'OR'`、`tool_lib_id` 与输入参数初始值；引用参数初始化为空数组，其余为空字符串。
 各资源页签通过独立的 KeepAlive key 保留目录和搜索状态，数据源不会进入智能体查询分支。
@@ -133,7 +137,11 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 
 ### 画布工具与快捷键
 
-左上角工具栏挂载 `NodeAdd` 和 `NodeSearch`。搜索按 `properties.stepName` 忽略大小写匹配，
+左上角工具栏挂载 `NodeAdd` 和 `NodeSearch`。Workspace 共享工作流的主画布和循环体使用 LogicFlow 静默模式，
+保留平移、缩放、适应视口、节点搜索、展开收起和自动布局，节点位置允许临时拖动。共享画布隐藏添加节点、锚点、
+连线删除和节点操作，节点表单只读。
+静默画布跳过 `core/shortcut.ts` 的编辑快捷键注册。
+搜索按 `properties.stepName` 忽略大小写匹配，
 选中并聚焦结果；`Ctrl/Cmd + F` 打开，Enter 或上下按钮循环切换，Escape 关闭并清空选择。
 `NodeControl.vue` 通过 `logicFlow` 接收当前画布实例，挂载在左下角。提供框选/平移切换、
 以视口中心缩放、缩放比例与恢复 100%、适应画布、批量展开收起及自动布局。缩放读数监听

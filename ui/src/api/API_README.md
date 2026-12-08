@@ -241,6 +241,10 @@ Action、Drawer 或 Dialog。复用方直接使用 `typeof XxxApi` 约束完整 
 System 不传 Workspace 文件夹条件；System 共享不提供智能体选择。
 弹窗的范围和交互见 [组件文档](../components/COMPONENT_README.md#selectapplicationdialogselecttooldialog)。
 
+System 资源管理的工作流节点菜单通过 `system/resource-management/folder.ts` 的 `getFolderTree(source, sourceId)`
+请求 `GET /system/resource/<source>/folder`，`source_id` 传当前工作流所属的智能体、知识库或工具 ID。
+响应首项是工作空间根节点，子文件夹位于 `children`。选中具体文件夹时，智能体和工具列表同时传 `workspace_id` 与 `folder_id`。
+
 ### 工具列表查询
 
 `workspace/tool/tool.ts` 的 `getAllTool(query)` 查询支持 `folder_id` 筛选的工作空间工具

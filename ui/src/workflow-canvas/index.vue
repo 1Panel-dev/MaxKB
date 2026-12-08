@@ -4,6 +4,7 @@ import LogicFlow from '@logicflow/core'
 import { SelectionSelect } from '@logicflow/extension'
 import { cloneDeep } from 'lodash'
 import type { DefaultModelSettingPayload } from '@/api/types'
+import type { ResourceScope } from '@/router/admin/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ShapeItem } from '@/workflow-canvas/types'
 import type { GraphModel } from '@logicflow/core'
@@ -21,7 +22,8 @@ import NodeSearch from './component/NodeSearch.vue'
 defineOptions({ name: 'WorkflowCanvas' })
 
 type CanvasWorkflowNodeModel = WorkflowNodeModel & { set_loop_body?: () => void }
-const resourceScope = inject('resourceScope', 'workspace')
+const resourceScope = inject<ResourceScope>('resourceScope', 'workspace')
+const isReadOnly = resourceScope === 'workspace-shared'
 const props = withDefaults(
   defineProps<{
     data?: LogicFlow.GraphConfigData | null
@@ -66,10 +68,11 @@ function renderGraphData(data: LogicFlow.GraphConfigData = props.data ?? {}) {
     textEdit: false,
     adjustEdge: false,
     adjustEdgeStartAndEnd: false,
+    adjustNodePosition: true,
     background: { background: '#f5f6f7' },
     grid: { size: 20, type: 'dot', config: { color: '#DEE0E3', thickness: 1 } },
     keyboard: { enabled: true },
-    isSilentMode: false,
+    isSilentMode: isReadOnly,
     container,
   })
 
@@ -216,7 +219,7 @@ defineExpose({ onmousedown, validate, getGraphData, addNode, clearGraphData, ren
     <NodeControl v-if="lf" :logic-flow="lf" />
     <div class="absolute left-4 top-4 z-10">
       <el-card shadow="always" style="--el-card-padding: 8px">
-        <NodeAdd v-if="lf" :workflow-mode="workflowMode" @dragstart="onmousedown" @select="addNode" class="mb-2" />
+        <NodeAdd v-if="lf && !isReadOnly" :workflow-mode="workflowMode" @dragstart="onmousedown" @select="addNode" class="mb-2" />
         <NodeSearch v-if="lf" :logic-flow="lf" />
       </el-card>
     </div>

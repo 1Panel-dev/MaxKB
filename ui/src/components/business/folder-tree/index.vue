@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type { FolderSort } from './types'
 import type { FolderItem, FolderSource } from '@/api/types'
 import { RESOURCE_TYPE } from '@/api/enums'
+import SystemFolderApi from '@/api/admin/system/resource-management/folder'
 import FolderApi from '@/api/admin/workspace/folder'
 import ResourceAuthorizationDrawer from '@/components/business/resource-authorization-drawer/index.vue'
 import FolderFormDialog from './FolderFormDialog.vue'
@@ -14,7 +15,7 @@ import { FOLDER_SORT } from './types'
 import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { useStore } from '@/stores'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
-import { getWorkspaceId } from '@/utils/resource-context'
+import { getWorkspaceId, isSystemResource } from '@/utils/resource-context'
 import { perm } from '@/permission'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -83,8 +84,20 @@ const searchKeyword = ref('')
 
 /* 加载文件夹树 */
 function loadFolders() {
+  let request: Promise<FolderItem[]>
+  if (isSystemResource()) {
+    const sourceId = route.params.applicationId ?? route.params.knowledgeId ?? route.params.toolId
+    if (typeof sourceId !== 'string' || !sourceId) {
+      folderTreeData.value = []
+      return Promise.resolve()
+    }
+    request = SystemFolderApi.getFolderTree(props.source, sourceId)
+  } else {
+    request = FolderApi.getFolderTree(props.source)
+  }
+
   loading.value = true
-  return FolderApi.getFolderTree(props.source)
+  return request
     .then((folders) => {
       const rootFolder = folders[0]
       folderTreeData.value = rootFolder?.children ?? []

@@ -51,6 +51,8 @@ export type WorkflowStoreApi = {
   getModelParamsForm: (modelId: string) => Promise<DynamicFormField[]>
   getMcpTools: (resourceType: string, resourceId: string, mcpServers: string) => Promise<McpTool[]>
   getToolListWithShared: (query?: Dict<unknown>) => Promise<ToolItem[]>
+  /** 查询当前范围的自有工具，可按文件夹和工具类型筛选。 */
+  getAllTool: (query?: Dict<unknown>) => Promise<ToolItem[]>
   /** AI 对话节点可挂载的自有工具（CUSTOM / WORKFLOW / INTERNAL） */
   getToolList: () => Promise<ToolItem[]>
   /** AI 对话节点可挂载的共享工具；当前范围或版本不支持共享时返回空数组 */
@@ -59,7 +61,7 @@ export type WorkflowStoreApi = {
   getSkillToolList: () => Promise<ToolItem[]>
   /** AI 对话节点可挂载的共享 Skills；当前范围或版本不支持共享时返回空数组 */
   getSharedSkillToolList: () => Promise<ToolItem[]>
-  /** 查询已发布智能体，仅 Workspace 支持按目录筛选，当前范围不支持查询时返回空数组。 */
+  /** 查询已发布智能体，可按文件夹筛选，当前范围不支持查询时返回空数组。 */
   getAllApplication: (folderId?: string) => Promise<ApplicationDetail[]>
   getToolById: (toolId: string) => Promise<ToolItem>
   getKnowledgeTags: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
@@ -129,10 +131,9 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
     return promise
   }
 
-  // 自有工具查询与工具选择弹窗一致：Workspace 查询根目录，System 资源管理附带资源所属空间，未确定空间时不查询。
-  function buildOwnToolQuery(toolTypes: ToolType[]): Dict<unknown> | null {
-    const query = { tool_type_list: toolTypes }
-    if (resourceScope === 'workspace') return { ...query, folder_id: FOLDER_ENTRY_ID.ALL }
+  // Workspace 默认查询全部，System 资源管理附带资源所属空间。
+  function buildOwnToolQuery(query: Dict<unknown>): Dict<unknown> | null {
+    if (resourceScope === 'workspace') return { ...query, folder_id: query.folder_id ?? FOLDER_ENTRY_ID.ALL }
     if (resourceScope !== 'system-resource') return query
     const workspaceId = getResourceWorkspaceId?.()
     if (getResourceWorkspaceId && !workspaceId) return null
@@ -144,13 +145,13 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
     if (resourceScope === 'workspace') return { folder_id: folderId || FOLDER_ENTRY_ID.ALL }
     if (resourceScope !== 'system-resource') return {}
     const workspaceId = getResourceWorkspaceId?.()
-    return workspaceId ? { workspace_id: workspaceId } : null
+    return workspaceId ? { workspace_id: workspaceId, ...(folderId && folderId !== workspaceId ? { folder_id: folderId } : {}) } : null
   }
 
-  function getOwnTools(toolTypes: ToolType[], force: boolean): Promise<ToolItem[]> {
-    const query = buildOwnToolQuery(toolTypes)
-    if (!requestApi.getAllTool || !query) return Promise.resolve([])
-    return withCache(`tool-all:${JSON.stringify(query)}`, () => requestApi.getAllTool!(query), force)
+  function getOwnTools(query: Dict<unknown>, force: boolean): Promise<ToolItem[]> {
+    const toolQuery = buildOwnToolQuery(query)
+    if (!requestApi.getAllTool || !toolQuery) return Promise.resolve([])
+    return withCache(`tool-all:${JSON.stringify(toolQuery)}`, () => requestApi.getAllTool!(toolQuery), force)
   }
 
   function getSharedTools(toolTypes: ToolType[], force: boolean): Promise<ToolItem[]> {
@@ -197,14 +198,17 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
         const toolQuery = resourceScope === 'system-resource' && workspaceId ? { ...query, workspace_id: workspaceId } : query
         return withCache(`tool-list:${JSON.stringify(toolQuery ?? {})}`, () => requestApi.getToolListWithShared!(toolQuery), force)
       },
+      getAllTool(query: Dict<unknown> = {}): Promise<ToolItem[]> {
+        return getOwnTools(query, force)
+      },
       getToolList(): Promise<ToolItem[]> {
-        return getOwnTools(NODE_TOOL_TYPES, force)
+        return getOwnTools({ tool_type_list: NODE_TOOL_TYPES }, force)
       },
       getSharedToolList(): Promise<ToolItem[]> {
         return getSharedTools(NODE_TOOL_TYPES, force)
       },
       getSkillToolList(): Promise<ToolItem[]> {
-        return getOwnTools(NODE_SKILL_TYPES, force)
+        return getOwnTools({ tool_type_list: NODE_SKILL_TYPES }, force)
       },
       getSharedSkillToolList(): Promise<ToolItem[]> {
         return getSharedTools(NODE_SKILL_TYPES, force)
