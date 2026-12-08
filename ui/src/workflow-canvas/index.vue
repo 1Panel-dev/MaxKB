@@ -114,10 +114,25 @@ function renderGraphData(data: LogicFlow.GraphConfigData = props.data ?? {}) {
     nodeModel.clearNextNodeField(false)
   })
 
-  fitViewTimer = setTimeout(() => {
-    if (lf.value && lf.value.graphModel?.nodes.length > 1) lf.value?.fitView()
-    else lf.value?.translateCenter()
-  }, 500)
+  fitViewTimer = setTimeout(fitInitialView, 500)
+}
+
+function fitInitialView() {
+  const logicFlow = lf.value
+  if (!logicFlow) return
+
+  if (logicFlow.graphModel.nodes.length <= 1) {
+    logicFlow.translateCenter()
+    return
+  }
+
+  logicFlow.fitView()
+  // 为紧凑的工作流留出画布空间，调整比例后重新居中。
+  const initialMaxScale = 0.9
+  if (logicFlow.getTransform().SCALE_X > initialMaxScale) {
+    logicFlow.zoom(initialMaxScale)
+    logicFlow.translateCenter()
+  }
 }
 
 function getGraphData(): LogicFlow.GraphData | undefined {
@@ -193,7 +208,7 @@ function clearGraphData() {
 }
 
 function fitView() {
-  nextTick(() => lf.value?.fitView())
+  nextTick(fitInitialView)
 }
 
 onMounted(() => renderGraphData())
