@@ -133,6 +133,9 @@ class INode:
             # 执行详情与异常分支下游统一从 exception_message 读取异常信息,需在分发下游节点前写入
             self.write_context("exception_message", str(error) if error else "")
         self.data["run_time"] = time.time() - self.data["start_time"]
+        # 表单等待提交(FORM)只是暂停,不算执行结束;需在分发下游节点前登记,供 AND 汇聚判断
+        if signal != Signal.FORM:
+            self.workflow_manage.mark_node_finished(self.node.id, status)
         if signal:
             self.workflow_manage.signal = signal
             anchors = []
