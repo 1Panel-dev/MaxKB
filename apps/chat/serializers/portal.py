@@ -98,9 +98,7 @@ class PortalApplicationAuthMixin:
             authentication_value__type="login",
         )
         if check_login_type:
-            authed_token_exists = authed_token_exists.filter(
-                authentication_value__login_value__contains=[login_type.upper()]
-            )
+            authed_token_exists = authed_token_exists.filter(authentication_value__login_value__contains=[login_type])
         direct_auth = ResourceChatUserAuthorize.objects.filter(
             resource_id=OuterRef("id"), resource_type=ResourceType.APPLICATION.value, is_auth=True, user_id=user_id
         )
