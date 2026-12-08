@@ -77,7 +77,7 @@ class FormNode(INode):
         else:
             form_field_list = node_params.get("form_field_list", [])
         form_content_format = node_params.get("form_content_format", "")
-
+        form_content_format = self._generate_prompt(form_content_format)
         if is_form_submit:
             # 表单提交：从 workflow_params 获取前端提交的 form_data
             form_data = workflow_params.get("form_data") or {}
