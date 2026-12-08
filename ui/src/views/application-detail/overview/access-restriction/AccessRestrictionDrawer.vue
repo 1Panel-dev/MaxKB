@@ -31,6 +31,7 @@ const form = reactive({
   white_active: false,
   white_list: '',
 })
+const defaultLoginLimits = { max_attempts: 1, failed_attempts: 5, lock_time: 10 }
 
 const defaultLoginMethodOptions = computed(() =>
   loginMethodOptions.value.filter((option) => form.authentication_value.login_value?.includes(option.value)),
@@ -40,36 +41,6 @@ const rules = computed<FormRules<typeof form>>(() => ({
     { required: true, type: 'array', min: 1, message: t('auth.loginSettings.method.minSelectionMessage'), trigger: 'change' },
   ],
   'authentication_value.default_value': [{ required: true, message: t('auth.loginSettings.defaultMethod.requiredMessage'), trigger: 'change' }],
-  'authentication_value.max_attempts': [
-    { required: true, message: t('common.validation.inputRequired'), trigger: 'change' },
-    {
-      type: 'integer',
-      min: -1,
-      max: 10,
-      message: t('application.overview.accessRestriction.integerRangeMessage', { min: -1, max: 10 }),
-      trigger: 'change',
-    },
-  ],
-  'authentication_value.failed_attempts': [
-    { required: true, message: t('common.validation.inputRequired'), trigger: 'change' },
-    {
-      type: 'integer',
-      min: 1,
-      max: 100,
-      message: t('application.overview.accessRestriction.integerRangeMessage', { min: 1, max: 100 }),
-      trigger: 'change',
-    },
-  ],
-  'authentication_value.lock_time': [
-    { required: true, message: t('common.validation.inputRequired'), trigger: 'change' },
-    {
-      type: 'integer',
-      min: 1,
-      max: 1440,
-      message: t('application.overview.accessRestriction.integerRangeMessage', { min: 1, max: 1440 }),
-      trigger: 'change',
-    },
-  ],
 }))
 
 function handleLoginMethodsChange() {
@@ -104,9 +75,9 @@ function loadAccessRestriction() {
               ...(authConfig?.login_value ?? (options.some((option) => option.value === LOGIN_METHOD.LOCAL) ? [LOGIN_METHOD.LOCAL] : [])),
             ],
             default_value: authConfig?.default_value ?? '',
-            max_attempts: authConfig?.max_attempts ?? 1,
-            failed_attempts: authConfig?.failed_attempts ?? 5,
-            lock_time: authConfig?.lock_time ?? 10,
+            max_attempts: authConfig?.max_attempts ?? defaultLoginLimits.max_attempts,
+            failed_attempts: authConfig?.failed_attempts ?? defaultLoginLimits.failed_attempts,
+            lock_time: authConfig?.lock_time ?? defaultLoginLimits.lock_time,
           }
           handleLoginMethodsChange()
         })
@@ -212,42 +183,46 @@ onMounted(loadAccessRestriction)
             <div class="mk-gray-card-lg w-full space-y-4">
               <div class="flex-align-center gap-2">
                 <span class="shrink-0">{{ t('auth.loginSettings.failurePrefix') }}</span>
-                <el-form-item prop="authentication_value.max_attempts" class="mb-0!">
-                  <el-input-number
-                    v-model="form.authentication_value.max_attempts"
-                    class="w-32!"
-                    :min="-1"
-                    :max="10"
-                    :precision="0"
-                    :value-on-clear="1"
-                  />
-                </el-form-item>
-                <span class="shrink-0">{{ t('auth.loginSettings.captcha.failureSuffix', form.authentication_value.max_attempts ?? 1) }}</span>
+                <el-input-number
+                  :model-value="form.authentication_value.max_attempts"
+                  class="w-32! shrink-0"
+                  :min="-1"
+                  :max="10"
+                  :precision="0"
+                  :value-on-clear="defaultLoginLimits.max_attempts"
+                  step-strictly
+                  @update:model-value="form.authentication_value.max_attempts = $event ?? defaultLoginLimits.max_attempts"
+                />
+                <span class="shrink-0">
+                  {{ t('auth.loginSettings.captcha.failureSuffix', form.authentication_value.max_attempts ?? defaultLoginLimits.max_attempts) }}
+                </span>
               </div>
               <div class="flex-align-center gap-2">
                 <span class="shrink-0">{{ t('auth.loginSettings.failurePrefix') }}</span>
-                <el-form-item prop="authentication_value.failed_attempts" class="mb-0!">
-                  <el-input-number
-                    v-model="form.authentication_value.failed_attempts"
-                    class="w-32!"
-                    :min="1"
-                    :max="100"
-                    :precision="0"
-                    :value-on-clear="5"
-                  />
-                </el-form-item>
-                <span class="shrink-0">{{ t('auth.loginSettings.lockout.failureSuffix', form.authentication_value.failed_attempts ?? 5) }}</span>
+                <el-input-number
+                  :model-value="form.authentication_value.failed_attempts"
+                  class="w-32! shrink-0"
+                  :min="-1"
+                  :max="100"
+                  :precision="0"
+                  :value-on-clear="defaultLoginLimits.failed_attempts"
+                  step-strictly
+                  @update:model-value="form.authentication_value.failed_attempts = $event ?? defaultLoginLimits.failed_attempts"
+                />
+                <span class="shrink-0">
+                  {{ t('auth.loginSettings.lockout.failureSuffix', form.authentication_value.failed_attempts ?? defaultLoginLimits.failed_attempts) }}
+                </span>
                 <span class="shrink-0">{{ t('auth.loginSettings.lockout.durationPrefix') }}</span>
-                <el-form-item prop="authentication_value.lock_time" class="mb-0!">
-                  <el-input-number
-                    v-model="form.authentication_value.lock_time"
-                    class="w-32!"
-                    :min="1"
-                    :max="1440"
-                    :precision="0"
-                    :value-on-clear="10"
-                  />
-                </el-form-item>
+                <el-input-number
+                  :model-value="form.authentication_value.lock_time"
+                  class="w-32! shrink-0"
+                  :min="1"
+                  :max="1440"
+                  :precision="0"
+                  :value-on-clear="defaultLoginLimits.lock_time"
+                  step-strictly
+                  @update:model-value="form.authentication_value.lock_time = $event ?? defaultLoginLimits.lock_time"
+                />
                 <span class="shrink-0">{{ t('common.schedule.units.minutes') }}</span>
               </div>
             </div>

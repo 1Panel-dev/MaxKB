@@ -74,12 +74,10 @@
       "requiredMessage": "File format selection is required"
     },
     "fileCount": {
-      "label": "Maximum files per upload",
-      "rangeMessage": "Enter a file count from {min} to {max}"
+      "label": "Maximum files per upload"
     },
     "fileSize": {
-      "label": "Maximum size per file",
-      "rangeMessage": "Enter a file size from {min} to {max} MB"
+      "label": "Maximum size per file"
     },
     "fileList": "File list"
   },
