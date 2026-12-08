@@ -72,7 +72,7 @@ function handleOpenApiKey() {
 function handleLogout() {
   LoginApi.postLogout().then(async () => {
     auth.clearToken()
-    const loginConfig = await BaseInfoApi.getLoginConfig()
+    const loginConfig = auth.isPE || auth.isEE ? await BaseInfoApi.getLoginConfig() : undefined
     router.push(resolveLogoutLoginRoute(loginConfig?.default_value))
   })
 }
