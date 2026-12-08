@@ -33,6 +33,7 @@
     "inputPlaceholder": "Type a message...",
     "missingApiParameters": "A value for each URL parameter is required: {fields}",
     "replying": "Replying...",
+    "executingNode": "Running {name}...",
     "thinking": "Thinking",
     "thinkingCompleted": "Thinking complete",
     "toolsCalled": "Called {count} tool | Called {count} tools",

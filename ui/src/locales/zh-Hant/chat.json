@@ -33,6 +33,7 @@
     "inputPlaceholder": "輸入消息...",
     "missingApiParameters": "請在URL中填寫參數 {fields}的值",
     "replying": "正在回復中...",
+    "executingNode": "正在執行{name}...",
     "thinking": "思考中",
     "thinkingCompleted": "思考完成",
     "toolsCalled": "調用了 {count} 個工具",
