@@ -238,7 +238,11 @@ Action、Drawer 或 Dialog。复用方直接使用 `typeof XxxApi` 约束完整 
 ### 资源选择查询
 
 知识库／智能体／工具选择使用各范围的 `getAllKnowledge`、`getAllApplication`、`getAllTool` 全量查询。
-System 资源管理选中具体文件夹时传 `folder_id`，选择“全部”时省略该参数。知识库的“全部”查询覆盖所有工作空间。
+System 资源管理的智能体工作流通过 `getWorkflowKnowledge(applicationId, query)` 请求
+`GET /system/resource/application/<applicationId>/workflow/knowledge`，可传 `name` 搜索。结果包含应用所属工作空间的知识库及授权给该空间的共享知识库。
+System 资源管理的其他知识库选择弹窗使用 `getAllKnowledge`。应用设置传 `application_id`，
+知识库和工具工作流分别传 `knowledge_id` 和 `tool_id`，后端据此确定工作空间。选择“共享”时加 `scope=SHARED`，
+选中具体文件夹时加 `folder_id`，选择“全部”时查询本空间各文件夹中的知识库。
 “共享”目录和 System 共享列表均省略 `folder_id`。
 弹窗的范围和交互见 [组件文档](../components/COMPONENT_README.md#selectapplicationdialogselecttooldialog)。
 

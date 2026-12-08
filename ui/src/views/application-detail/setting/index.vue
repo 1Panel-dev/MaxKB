@@ -584,7 +584,7 @@ onMounted(() => {
       </template>
     </SimpleDebugConversation>
   </div>
-  <SelectKnowledgeDialog ref="knowledgeDialogRef" :workspace-id="application?.workspace_id" @submit="selectKnowledge" />
+  <SelectKnowledgeDialog ref="knowledgeDialogRef" @submit="selectKnowledge" />
 </template>
 
 <style scoped lang="scss">

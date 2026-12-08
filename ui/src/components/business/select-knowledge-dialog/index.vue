@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { FolderItem, KnowledgeItem } from '@/api/types'
-import { RESOURCE_TYPE } from '@/api/enums'
+import { KNOWLEDGE_SCOPE, RESOURCE_TYPE } from '@/api/enums'
+import SystemApplicationWorkflowApi from '@/api/admin/system/resource-management/application/workflow'
 import SystemKnowledgeApi from '@/api/admin/system/resource-management/knowledge/knowledge'
 import SystemSharedKnowledgeApi from '@/api/admin/system/shared-resources/knowledge/knowledge'
 import KnowledgeApi from '@/api/admin/workspace/knowledge/knowledge'
@@ -18,10 +19,10 @@ import { isSystemResource, isSystemSharedResource, isWorkspaceResource } from '@
 
 const { t } = useI18n({ useScope: 'global' })
 const { auth } = useStore()
+const route = useRoute()
 
 defineOptions({ name: 'SelectKnowledgeDialog' })
 
-const props = defineProps<{ workspaceId?: string | null }>()
 const emit = defineEmits<{ submit: [knowledge: (Partial<KnowledgeItem> & { id: string })[]] }>()
 const visible = ref(false)
 const loading = ref(false)
@@ -36,12 +37,19 @@ const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTre
 
 const isWorkspaceScope = computed(() => isWorkspaceResource())
 const isSystemResourceScope = computed(() => isSystemResource())
+const isSystemApplicationWorkflow = computed(() => route.name === 'system-resource-workflow-application')
+const folderKnowledge = computed(() => {
+  const folderId = currentFolder.value.id
+  if (!isSystemApplicationWorkflow.value || folderId === FOLDER_ENTRY_ID.ALL) return knowledgeOptions.value
+  if (folderId === FOLDER_ENTRY_ID.SHARED) return knowledgeOptions.value.filter(({ scope }) => scope === KNOWLEDGE_SCOPE.SHARED)
+  return knowledgeOptions.value.filter(({ scope, folder_id }) => scope === KNOWLEDGE_SCOPE.WORKSPACE && folder_id === folderId)
+})
 
 // 与 v2 一致，以首个已选知识库的 Embedding 模型筛选可选资源。
 const selectedKnowledgeIds = computed(() => selectedKnowledge.value.map(({ id }) => id))
 const embeddingModelId = computed(() => selectedKnowledge.value.find((knowledge) => knowledge.embedding_model_id)?.embedding_model_id)
 const filteredKnowledge = computed(() =>
-  knowledgeOptions.value.filter(
+  folderKnowledge.value.filter(
     (knowledge) => knowledge.embedding_model_id && (!embeddingModelId.value || knowledge.embedding_model_id === embeddingModelId.value),
   ),
 )
@@ -61,20 +69,24 @@ function refreshKnowledge() {
   const query = appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}
 
   let request: Promise<KnowledgeItem[]>
-  if (isWorkspaceScope.value) {
+  if (isSystemApplicationWorkflow.value) {
+    const applicationId = route.params.applicationId
+    if (typeof applicationId !== 'string' || !applicationId) return Promise.resolve()
+    request = SystemApplicationWorkflowApi.getWorkflowKnowledge(applicationId, query)
+  } else if (isWorkspaceScope.value) {
     // 工作空间：共享目录和普通目录分别使用对应的列表接口。
     request = isSharedFolder ? SharedKnowledgeApi.getAllKnowledge(query) : KnowledgeApi.getAllKnowledge({ ...query, folder_id: folderId })
   } else if (isSystemResourceScope.value) {
-    // 系统资源管理：共享目录按资源所属空间查询，具体目录按目录 ID 筛选。
-    if (isSharedFolder) {
-      const workspaceId = props.workspaceId
-      if (!workspaceId) return Promise.resolve()
-      //  TODO 缺少资源管理 点击共享的时候 所需的接口
-      request = SystemKnowledgeApi.getAllKnowledge({ ...query, ...(folderId !== FOLDER_ENTRY_ID.ALL ? { folder_id: folderId } : {}) })
-    } else {
-      //  TODO 没传工作空间
-      request = SystemKnowledgeApi.getAllKnowledge({ ...query, ...(folderId !== FOLDER_ENTRY_ID.ALL ? { folder_id: folderId } : {}) })
-    }
+    const { applicationId, knowledgeId, toolId } = route.params
+    if (!applicationId && !knowledgeId && !toolId) return Promise.resolve()
+    request = SystemKnowledgeApi.getAllKnowledge({
+      ...query,
+      application_id: applicationId,
+      knowledge_id: knowledgeId,
+      tool_id: toolId,
+      ...(isSharedFolder ? { scope: KNOWLEDGE_SCOPE.SHARED } : {}),
+      ...(!isSharedFolder && folderId !== FOLDER_ENTRY_ID.ALL ? { folder_id: folderId } : {}),
+    })
   } else if (isSystemSharedResource()) {
     // 系统共享资源：直接查询共享知识库列表。
     request = SystemSharedKnowledgeApi.getAllKnowledge(query)
@@ -105,6 +117,10 @@ function refreshResources() {
 function selectFolder(folder?: FolderItem) {
   if (!folder || folder.id === currentFolder.value.id) return
   selectedFolder.value = folder
+  if (isSystemApplicationWorkflow.value) {
+    knowledgeLayoutRef.value?.setScrollTop(0)
+    return
+  }
   void refreshKnowledge()
 }
 
@@ -118,6 +134,7 @@ function submit() {
   emit('submit', cloneDeep(selectedKnowledge.value))
   visible.value = false
 }
+
 function resetData() {
   loading.value = false
   searchKeyword.value = ''

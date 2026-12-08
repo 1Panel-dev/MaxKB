@@ -1,6 +1,9 @@
 /** 后端知识库类型。 */
 export const KNOWLEDGE_TYPE = { BASE: 0, WEB: 1, LARK: 2, WORKFLOW: 4 } as const
 
+/** 知识库所属范围。 */
+export const KNOWLEDGE_SCOPE = { WORKSPACE: 'WORKSPACE', SHARED: 'SHARED' } as const
+
 /** Web 知识库同步方式。 */
 export const KNOWLEDGE_SYNC_TYPE = { INCREMENTAL: 'incremental', REPLACE: 'replace', COMPLETE: 'complete' } as const
 

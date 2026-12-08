@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { inject, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { NodeSearchScopeData } from './types'
 import type { KnowledgeItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormItemInstance } from 'element-plus'
-import type { Ref } from 'vue'
 import SelectKnowledgeDialog from '@/components/business/select-knowledge-dialog/index.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import { createAnchorGuard, handleNodeWheel } from '@/workflow-canvas/core/utils'
@@ -22,7 +21,6 @@ const emit = defineEmits<{
   update: [patch: Partial<NodeSearchScopeData>]
   'update:knowledge': [knowledge: (Partial<KnowledgeItem> & { id: string })[]]
 }>()
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const selectionDialogRef = useTemplateRef<InstanceType<typeof SelectKnowledgeDialog>>('selectionDialogRef')
 const scopeReferenceRef = useTemplateRef<InstanceType<typeof NodeCascader>>('scopeReferenceRef')
 const referenceFormItemRef = useTemplateRef<FormItemInstance>('referenceFormItemRef')
@@ -170,5 +168,5 @@ onBeforeUnmount(() => anchorGuard.reset())
       />
     </el-form-item>
   </el-form-item>
-  <SelectKnowledgeDialog ref="selectionDialogRef" :workspace-id="resourceWorkspaceId" @submit="emit('update:knowledge', $event)" />
+  <SelectKnowledgeDialog ref="selectionDialogRef" @submit="emit('update:knowledge', $event)" />
 </template>
