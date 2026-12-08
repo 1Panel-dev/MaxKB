@@ -10,11 +10,25 @@
 故归属于 ResourceMapping 所在的 system_manage,不放在工作流引擎(flow / workflow)里。
 """
 
+from collections import defaultdict
 from functools import reduce
+from uuid import UUID
 
-from django.db.models import QuerySet
+from django.db import transaction
+from django.db.models import QuerySet, Value
 
+from application.models import Application
+from knowledge.models import Knowledge
+from models_provider.models import Model
+from system_manage.models.resource_mapping import ResourceMapping, ResourceType
 from tools.models import Tool, ToolScope, ToolType, ToolWorkflow
+
+TARGET_MODELS = {
+    ResourceType.APPLICATION: Application,
+    ResourceType.KNOWLEDGE: Knowledge,
+    ResourceType.MODEL: Model,
+    ResourceType.TOOL: Tool,
+}
 
 # 节点类型 -> 其引用的目标资源 id 提取函数(按资源类型分组),供资源映射登记使用
 target_source_node_mapping = {
@@ -54,13 +68,11 @@ target_source_node_mapping = {
 
 def get_node_handle_callback(source_type, source_id):
     def node_handle_callback(node):
-        from system_manage.models.resource_mapping import ResourceMapping
-
         response = []
         for key, value in target_source_node_mapping.items():
             if node.get("type") in value:
                 call = value.get(node.get("type"))
-                target_source_id_list = call(node)
+                target_source_id_list = call(node) or []
                 for target_source_id in target_source_id_list:
                     if target_source_id:
                         response.append(
@@ -121,8 +133,6 @@ knowledge_instance_field_call_dict = {
 
 def get_instance_resource(instance, source_type, source_id, instance_field_call_dict):
     response = []
-    from system_manage.models.resource_mapping import ResourceMapping
-
     for target_type, call_list in instance_field_call_dict.items():
         target_id_list = reduce(lambda x, y: [*x, *y], [call(instance) for call in call_list], [])
         if target_id_list:
@@ -135,18 +145,37 @@ def get_instance_resource(instance, source_type, source_id, instance_field_call_
     return response
 
 
+@transaction.atomic
 def save_workflow_mapping(workflow, source_type, source_id, other_resource_mapping=None):
-    if not other_resource_mapping:
-        other_resource_mapping = []
-    from system_manage.models.resource_mapping import ResourceMapping
+    mappings = get_workflow_resource(workflow, get_node_handle_callback(source_type, source_id))
+    mappings.extend(other_resource_mapping or [])
+    mappings_by_type = defaultdict(dict)
+    for mapping in mappings:
+        try:
+            target_id = UUID(str(mapping.target_id))
+        except ValueError:
+            continue
+        mapping.target_id = str(target_id)
+        mappings_by_type[mapping.target_type][target_id] = mapping
 
-    QuerySet(ResourceMapping).filter(source_type=source_type, source_id=source_id).delete()
-    resource_mapping_list = get_workflow_resource(workflow, get_node_handle_callback(source_type, source_id))
-    resource_mapping_list += other_resource_mapping
-    if resource_mapping_list:
-        QuerySet(ResourceMapping).bulk_create(
-            {(str(item.target_type) + str(item.target_id)): item for item in resource_mapping_list}.values()
-        )
+    # 合并各类型的主键查询，仅判断目标是否存在，保留当前用户不可见的有效依赖。
+    target_queries = [
+        TARGET_MODELS[target_type]
+        .objects.filter(pk__in=mappings_by_id)
+        .order_by()
+        .values_list("pk", Value(target_type))
+        for target_type, mappings_by_id in mappings_by_type.items()
+    ]
+    existing_mappings = []
+    if target_queries:
+        first_query, *other_queries = target_queries
+        existing_mappings = [
+            mappings_by_type[target_type][target_id]
+            for target_id, target_type in first_query.union(*other_queries, all=True)
+        ]
+
+    ResourceMapping.objects.filter(source_type=source_type, source_id=source_id).delete()
+    ResourceMapping.objects.bulk_create(existing_mappings)
 
 
 def get_tool_id_list(workflow, with_deep=False):
