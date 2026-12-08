@@ -855,7 +855,7 @@ API Key 专属展示文案与有效期选项归 `apiKey`，通用字段和操作
 
 ### FolderTree
 
-文件夹虚拟树业务组件。默认根据当前工作空间和 `source` 查询文件夹树。在 System 资源管理工作流中，
+文件夹虚拟树业务组件。默认根据当前工作空间和 `source` 查询文件夹树。在 System 资源管理中，
 使用当前智能体、知识库或工具的 ID 查询所属工作空间的目录。组件负责文件夹树搜索、排序、创建、编辑、
 移动和删除。通过 `v-model` 控制当前文件夹 ID，首次加载
 完成后通过 `loaded` 返回该 ID 对应的完整文件夹，选择文件夹时触发 `select`。传入的 ID 不存在时，
@@ -897,8 +897,9 @@ API Key 专属展示文案与有效期选项归 `apiKey`，通用字段和操作
 切换选择，始终过滤掉 `embedding_model_id` 为空的知识库；选中后仅展示相同 Embedding 模型的选项，清空后恢复可选范围；悬停展示知识库详情。
 按工作空间、System 资源管理、System 共享资源选择完整 Knowledge API 的 `getAllKnowledge`，
 一次加载当前查询的全部知识库，不使用滚动分页，不增加 Workspace 共享页面来源分支。
-仅普通工作空间显示只读 `FolderTree`，包含共享目录；选中共享目录时调用 Workspace Shared API 的
-`getAllKnowledge`，不传文件夹参数；其他范围不显示或查询文件夹。
+普通工作空间和 System 资源管理显示只读 `FolderTree`。System 资源管理显示当前资源所属工作空间的目录，
+System 共享资源直接展示列表。普通工作空间和 System 资源管理在 `auth.isEE` 时提供共享入口，选中后查询授权给对应工作空间的共享知识库。
+System 资源管理通过 `workspaceId` Prop 接收资源详情所属工作空间，供共享查询使用。
 支持名称搜索和跨目录保留选择，调用方维护最终关联 ID 与快照。
 三个资源选择弹窗的文案归属见 [国际化规则](../locales/LOCALE_README.md#资源选择弹窗)。
 
@@ -909,14 +910,13 @@ API Key 专属展示文案与有效期选项归 `apiKey`，通用字段和操作
 `open()` 接收已选资源对象数组，`submit` 返回深拷贝后的资源对象数组，兼容只有 ID 的旧数据。
 打开时回填本次选择并查询资源，临时状态在 `closed` 清理；取消不提交。
 
-智能体按工作空间或 System 资源管理选择 `getAllApplication` 全量查询已发布资源，不展示共享目录；
-System 共享资源不提供智能体选择，由调用入口限制，弹窗不增加该来源判断。
-工具在工作空间通过 `getAllTool` 查询，不显示共享目录、不调用 Workspace Shared API；在 System 资源管理、System 共享资源
-通过对应完整 API 的 `getAllTool` 查询，不增加 Workspace 共享页面来源分支。
-System 资源管理中的工具选择必须传入资源详情所属空间 `workspaceId`，查询携带 `workspace_id`；
-智能体选择同样传入 `workspaceId`，查询携带 `workspace_id`。
-两者未加载所属空间时不查询，弹窗打开期间所属空间变化会重新查询。Workspace 与 System 共享不使用此参数。
-仅普通工作空间显示或查询文件夹；仅展示启用资源。`toolTypes` 默认包含自定义、工作流和内置工具，
+智能体按工作空间或 System 资源管理选择 `getAllApplication` 全量查询已发布资源，目录树省略共享入口。
+System 共享资源由调用方隐藏智能体选择入口。
+工具使用工作空间、System 资源管理或 System 共享资源的 `getAllTool` 查询。普通工作空间和 System 资源管理在 `auth.isEE` 时提供共享入口，
+Workspace 使用 Shared API 的 `getAllTool`，System 资源管理使用 `getToolListWithShared` 并按共享范围过滤。
+System 资源管理中的智能体和工具选择必须传入资源详情所属空间 `workspaceId`，查询携带 `workspace_id`。
+两者等待所属空间加载后查询。弹窗打开期间所属空间变化时，目录回到“全部”并重新加载。Workspace 与 System 共享不使用此参数。
+工具仅展示启用的资源。`toolTypes` 默认包含自定义、工作流和内置工具，
 Skills 场景传入 `[TOOL_TYPE.SKILL]`，并通过 `title` 指定标题。两者支持 `excludedIds`，
 供调用方排除当前智能体或工具，避免直接自引用。弹窗不使用滚动分页。
 `SelectToolDialog` 未传入 `title` 时使用随语言更新的默认工具标题；传入时按原文展示，由调用方负责翻译。

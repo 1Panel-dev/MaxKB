@@ -6,23 +6,11 @@ import type { DocumentImportParagraph, ParagraphUpdatePayload } from '@/api/type
 import type { ParagraphQuestionDraft } from '@/views/document-detail/paragraph-dialog/types'
 import ParagraphForm from '@/views/document-detail/paragraph-dialog/components/ParagraphForm.vue'
 import ParagraphQuestions from '@/views/document-detail/paragraph-dialog/components/ParagraphQuestions.vue'
-import { isSystemResource, isSystemSharedResource, isWorkspaceSharedResource } from '@/utils/resource-context'
-import { perm } from '@/permission'
 
 defineOptions({ name: 'EditImportParagraphDialog' })
 const { t } = useI18n({ useScope: 'global' })
-const props = defineProps<{ knowledgeId: string }>()
+defineProps<{ knowledgeId: string }>()
 const emit = defineEmits<{ submit: [paragraph: DocumentImportParagraph]; closed: [] }>()
-
-/**
- * 知识库「问题」只读权限判断
- */
-function knowledgeQuestionPermission(): boolean {
-  if (isSystemResource()) return Boolean(perm.knowledge.system.problemRead())
-  if (isSystemSharedResource()) return Boolean(perm.knowledge.share.problemRead())
-  if (isWorkspaceSharedResource()) return false // 共享知识库在工作空间侧只读
-  return Boolean(perm.knowledge.workspace.problemRead(props.knowledgeId))
-}
 
 /* 编辑弹窗按需挂载，保存前仅维护导入分段和关联问题的本地草稿。 */
 const visible = ref(false)
@@ -83,7 +71,7 @@ defineExpose({ open, close })
     <div v-loading="loading" class="flex w-full gap-4">
       <ParagraphForm ref="paragraphFormRef" v-model="paragraphForm" :knowledge-id="knowledgeId" />
       <!-- 关联问题仅保存到导入草稿，未创建文档不传入分段 ID -->
-      <ParagraphQuestions v-if="knowledgeQuestionPermission()" v-model="relatedQuestions" :knowledge-id="knowledgeId" document-id="" />
+      <ParagraphQuestions v-model="relatedQuestions" :knowledge-id="knowledgeId" document-id="" />
     </div>
     <template #footer>
       <!-- 取消分段编辑 -->

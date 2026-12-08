@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { FormField } from '../../type'
 import type { KnowledgeItem } from '@/api/types'
 import type { FormItemInstance } from 'element-plus'
+import type { Ref } from 'vue'
 import SelectKnowledgeDialog from '@/components/business/select-knowledge-dialog/index.vue'
 import Knowledge from '../../items/knowledge/Knowledge.vue'
 const { t } = useI18n({ useScope: 'global' })
@@ -59,6 +60,7 @@ function validateKnowledgeSelection() {
 }
 
 // 添加知识库：由公共弹窗管理查询和临时选择，确定后同步可选项及默认值。
+const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const knowledgeDialogRef = useTemplateRef<InstanceType<typeof SelectKnowledgeDialog>>('knowledgeDialogRef')
 
 function openAddKnowledgeDialog() {
@@ -125,5 +127,5 @@ function removeKnowledge(knowledgeId: string) {
     <Knowledge v-model="formValue.default_value" :form-field="formField" />
   </el-form-item>
 
-  <SelectKnowledgeDialog ref="knowledgeDialogRef" @submit="handleKnowledgeSelect" />
+  <SelectKnowledgeDialog ref="knowledgeDialogRef" :workspace-id="resourceWorkspaceId" @submit="handleKnowledgeSelect" />
 </template>

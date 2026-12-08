@@ -141,7 +141,7 @@ function handleRemoveProblem(index: number) {
 </script>
 
 <template>
-  <aside v-loading="loading" class="mk-gray-card-lg flex-column w-60 shrink-0">
+  <aside v-if="knowledgeQuestionPermission('problemRead')" v-loading="loading" class="mk-gray-card-lg flex-column w-60 shrink-0">
     <div class="mb-4 flex-between shrink-0 gap-3">
       <h4>{{ t('knowledge.paragraph.relatedQuestions.label') }}</h4>
       <!-- 添加关联问题 -->

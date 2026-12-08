@@ -145,6 +145,7 @@ function requestGeneratePrompt(messages: PromptGenerateMessage[]) {
 
 <template>
   <GenerateContent
+    v-if="resourceScope !== 'workspace-shared'"
     v-model:model-id="activeModelId"
     v-model:model-params="modelParams"
     :title="t('workflow.promptGeneration.title')"

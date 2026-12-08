@@ -29,6 +29,7 @@ const selectedApplication = ref<(Partial<ApplicationDetail> & { id: string })[]>
 const applicationLayoutRef = useTemplateRef<{ setScrollTop: (scrollTop: number) => void }>('applicationLayoutRef')
 const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTreeRef')
 
+const isSystemResourceScope = computed(() => isSystemResource())
 const isWorkspaceScope = computed(() => isWorkspaceResource())
 
 const selectedApplicationIds = computed(() => selectedApplication.value.map(({ id }) => id))
@@ -43,14 +44,16 @@ function toggleApplication(application: ApplicationDetail) {
 function refreshApplication() {
   applicationOptions.value = []
   // System 资源管理按资源所属空间查询，未加载所属空间时不查询。
-  if (isSystemResource() && !props.workspaceId) return Promise.resolve()
+  if (isSystemResourceScope.value && !props.workspaceId) return Promise.resolve()
   loading.value = true
   appliedSearchKeyword.value = searchKeyword.value.trim()
-  const requestApi = isSystemResource() ? SystemApplicationApi : ApplicationApi
+  const requestApi = isSystemResourceScope.value ? SystemApplicationApi : ApplicationApi
   return requestApi
     .getAllApplication({
-      ...(isWorkspaceScope.value ? { folder_id: currentFolder.value.id } : {}),
-      ...(isSystemResource() ? { workspace_id: props.workspaceId } : {}),
+      ...(isWorkspaceScope.value || (isSystemResourceScope.value && currentFolder.value.id !== FOLDER_ENTRY_ID.ALL)
+        ? { folder_id: currentFolder.value.id }
+        : {}),
+      ...(isSystemResourceScope.value ? { workspace_id: props.workspaceId } : {}),
       publish_status: 'published',
       ...(appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}),
     })
@@ -88,7 +91,7 @@ function open(application: (Partial<ApplicationDetail> & { id: string })[]) {
 watch(
   () => props.workspaceId,
   () => {
-    if (visible.value && isSystemResource()) void refreshApplication()
+    if (visible.value && isSystemResourceScope.value) void refreshApplication()
   },
 )
 
@@ -117,14 +120,14 @@ defineExpose({ open })
         </div>
 
         <!-- 刷新智能体 -->
-        <el-button text class="h-7! w-7! min-w-0! p-1!" @click="refreshResources">
+        <el-button text class="h-7! w-7! min-w-0! p-1!" :disabled="loading" @click="refreshResources">
           <MkIcon name="icon_refresh_outlined" :size="20" />
         </el-button>
       </div>
     </template>
 
     <MkViewLayout ref="applicationLayoutRef" :loading="loading" title="">
-      <template v-if="isWorkspaceScope" #aside>
+      <template v-if="isWorkspaceScope || isSystemResourceScope" #aside>
         <FolderTree
           ref="folderTreeRef"
           class="pt-4"

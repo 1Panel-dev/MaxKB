@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { FolderItem, KnowledgeItem } from '@/api/types'
@@ -20,6 +21,7 @@ const { auth } = useStore()
 
 defineOptions({ name: 'SelectKnowledgeDialog' })
 
+const props = defineProps<{ workspaceId?: string | null }>()
 const emit = defineEmits<{ submit: [knowledge: (Partial<KnowledgeItem> & { id: string })[]] }>()
 const visible = ref(false)
 const loading = ref(false)
@@ -33,6 +35,7 @@ const knowledgeLayoutRef = useTemplateRef<{ setScrollTop: (scrollTop: number) =>
 const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTreeRef')
 
 const isWorkspaceScope = computed(() => isWorkspaceResource())
+const isSystemResourceScope = computed(() => isSystemResource())
 
 // 与 v2 一致，以首个已选知识库的 Embedding 模型筛选可选资源。
 const selectedKnowledgeIds = computed(() => selectedKnowledge.value.map(({ id }) => id))
@@ -51,22 +54,35 @@ function toggleKnowledge(knowledge: KnowledgeItem) {
 
 // 每次查询一次加载全部结果。
 function refreshKnowledge() {
-  loading.value = true
   knowledgeOptions.value = []
   appliedSearchKeyword.value = searchKeyword.value.trim()
-  const isSharedFolder = isWorkspaceScope.value && currentFolder.value.id === FOLDER_ENTRY_ID.SHARED
-  const requestApi = isSystemResource()
-    ? SystemKnowledgeApi
-    : isSystemSharedResource()
-      ? SystemSharedKnowledgeApi
-      : isSharedFolder
-        ? SharedKnowledgeApi
-        : KnowledgeApi
-  return requestApi
-    .getAllKnowledge({
-      ...(isWorkspaceScope.value && !isSharedFolder ? { folder_id: currentFolder.value.id } : {}),
-      ...(appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}),
-    })
+  const folderId = currentFolder.value.id
+  const isSharedFolder = folderId === FOLDER_ENTRY_ID.SHARED
+  const query = appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}
+
+  let request: Promise<KnowledgeItem[]>
+  if (isWorkspaceScope.value) {
+    // 工作空间：共享目录和普通目录分别使用对应的列表接口。
+    request = isSharedFolder ? SharedKnowledgeApi.getAllKnowledge(query) : KnowledgeApi.getAllKnowledge({ ...query, folder_id: folderId })
+  } else if (isSystemResourceScope.value) {
+    // 系统资源管理：共享目录按资源所属空间查询，具体目录按目录 ID 筛选。
+    if (isSharedFolder) {
+      const workspaceId = props.workspaceId
+      if (!workspaceId) return Promise.resolve()
+      //  TODO 缺少资源管理 点击共享的时候 所需的接口
+      request = SystemKnowledgeApi.getAllKnowledge({ ...query, ...(folderId !== FOLDER_ENTRY_ID.ALL ? { folder_id: folderId } : {}) })
+    } else {
+      //  TODO 没传工作空间
+      request = SystemKnowledgeApi.getAllKnowledge({ ...query, ...(folderId !== FOLDER_ENTRY_ID.ALL ? { folder_id: folderId } : {}) })
+    }
+  } else if (isSystemSharedResource()) {
+    // 系统共享资源：直接查询共享知识库列表。
+    request = SystemSharedKnowledgeApi.getAllKnowledge(query)
+  } else {
+    request = KnowledgeApi.getAllKnowledge(query)
+  }
+  loading.value = true
+  return request
     .then((knowledge) => {
       knowledgeOptions.value = knowledge
       // 仅补全已选快照，不因查询结果缺少某个 ID 而删除关联。
@@ -124,14 +140,14 @@ defineExpose({ open })
         </div>
 
         <!-- 刷新知识库 -->
-        <el-button text class="h-7! w-7! min-w-0! p-1!" @click="refreshResources">
+        <el-button text class="h-7! w-7! min-w-0! p-1!" :disabled="loading" @click="refreshResources">
           <MkIcon name="icon_refresh_outlined" :size="20" />
         </el-button>
       </div>
     </template>
 
     <MkViewLayout ref="knowledgeLayoutRef" :loading="loading" title="">
-      <template v-if="isWorkspaceScope" #aside>
+      <template v-if="isWorkspaceScope || isSystemResourceScope" #aside>
         <FolderTree
           ref="folderTreeRef"
           class="pt-4"
