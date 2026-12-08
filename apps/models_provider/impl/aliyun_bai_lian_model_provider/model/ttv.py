@@ -80,10 +80,10 @@ class GenerationVideoModel(MaxKBBaseModel, BaseGenerationVideo):
 
         is_kf2v_model = "kf2v" in self.model_name.lower()
 
-        is_wan27_model = "wan2.7" in self.model_name.lower()
+        is_media_model = "wan2.7" in self.model_name.lower() or "happyhorse" in self.model_name.lower()
 
-        if is_wan27_model:
-            # wan2.7 模型使用特殊的 media 参数结构
+        if is_media_model:
+            # wan2.7 和 happyhorse 模型使用 media 参数结构
             media = []
 
             # 添加首帧图片
@@ -126,12 +126,12 @@ class GenerationVideoModel(MaxKBBaseModel, BaseGenerationVideo):
                 f"提交任务失败，status_code: {rsp.status_code}, code: {rsp.code}, message: {rsp.message}"
             )
 
-        maxkb_logger.info("task_id:", rsp.output.task_id)
+        maxkb_logger.info(f"task_id: {rsp.output.task_id}")
 
         # --- 查询任务状态 ---
         status = self._safe_call(VideoSynthesis.fetch, task=rsp, api_key=self.api_key)
         if status.status_code == HTTPStatus.OK:
-            maxkb_logger.info("当前任务状态:", status.output.task_status)
+            maxkb_logger.info(f"当前任务状态: {status.output.task_status}")
         else:
             maxkb_logger.error(
                 f"获取任务状态失败，status_code: {status.status_code}, code: {status.code}, message: {status.message}"
