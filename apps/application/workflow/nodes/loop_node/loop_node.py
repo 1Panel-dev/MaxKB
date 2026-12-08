@@ -217,9 +217,12 @@ class LoopNode(INode):
 
         def get_context():
             last_context = self.workflow_manage.get_context(self.node.id, "last_context") or {}
-            if last_context:
-                return last_context
-            return {}
+            if not child_position:
+                # 新一轮迭代:上一轮的节点结束记录不能带入,否则循环体内的 AND 节点会被提前放行
+                from application.workflow.workflow_manage import FINISHED_NODES_KEY
+
+                last_context = {k: v for k, v in last_context.items() if k != FINISHED_NODES_KEY}
+            return last_context
 
         # 构建子工作流参数，第一次迭代传入 child_position
         loop_workflow_params = dict(self._workflow_params)

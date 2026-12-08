@@ -20,6 +20,9 @@ from application.workflow.message.struct.content import Content
 from application.workflow.status import Status
 from common.utils.prompt_template import render_prompt
 
+# context 中记录已执行结束节点的保留 key
+FINISHED_NODES_KEY = "__finished_nodes__"
+
 
 class CallBack:
     def __init__(
@@ -76,6 +79,7 @@ class WorkflowManage:
         """
         self.nodes.append(self.start_node)
         self.node_dict = {node.node.id: node for node in self.nodes}
+        self.mark_node_started(self.start_node.node.id)
         self._run_async(self.start_node)
 
     def _run(self, node):
@@ -92,24 +96,11 @@ class WorkflowManage:
             return
         if nodes is None or len(nodes) == 0:
             return
-        # 需要校验是否可执行
-        for n in nodes:
-            condition = n.properties.get("condition")
-            if condition == "AND":
-                up_nodes = self.workflow.get_up_nodes(n.id)
-                # 如果是AND就是前面所有节点都执行结束
-                unfinished = {Status.BEFORE_RUNNING, Status.RUNNING}
-                end = all(
-                    [
-                        self.node_dict.get(node.id) and self.node_dict.get(node.id).status not in unfinished
-                        for node in up_nodes
-                    ]
-                )
-                if not end:
-                    return
-
         with self._lock:
             from application.workflow.nodes import get_node_class
+
+            # 校验是否可执行:判断与登记需在同一把锁内完成,避免多个上游同时结束时 AND 节点被重复派发
+            nodes = self.filter_exec_nodes(nodes)
 
             instances = [
                 get_node_class(n.type, self.workflow_type)(n, self, get_node_parameters)
@@ -119,8 +110,37 @@ class WorkflowManage:
             self.nodes.extend(instances)
             for node in instances:
                 self.node_dict[node.node.id] = node
+                self.mark_node_started(node.node.id)
         for inst in instances:
             self._run_async(inst)
+
+    def _finished_nodes(self) -> Dict[str, str]:
+        """
+        已执行结束的节点 {node_id: status}。存放在 context 中,随 context 持久化,
+        表单提交续跑时由 from_context 一并恢复,AND 汇聚节点据此识别上一轮已跑完的上游节点。
+        """
+        return self.context.setdefault(FINISHED_NODES_KEY, {})
+
+    def mark_node_started(self, node_id):
+        """节点(重新)开始执行:清掉上一次的结束记录"""
+        self._finished_nodes().pop(node_id, None)
+
+    def mark_node_finished(self, node_id, status: Status):
+        """节点执行结束(表单等待提交不算结束)"""
+        self._finished_nodes()[node_id] = status.value
+
+    def filter_exec_nodes(self, nodes: List[Node]):
+        """
+        过滤可执行节点:AND 汇聚节点需等所有上游节点都执行结束(含表单续跑前上一轮已结束的节点),
+        且本轮只派发一次。需在 self._lock 内调用。
+        """
+        finished_nodes = self._finished_nodes()
+        return [
+            n
+            for n in nodes
+            if n.properties.get("condition") != "AND"
+            or (n.id not in self.node_dict and all(up.id in finished_nodes for up in self.workflow.get_up_nodes(n.id)))
+        ]
 
     def assertion_end(self, error=None):
         with self._lock:
