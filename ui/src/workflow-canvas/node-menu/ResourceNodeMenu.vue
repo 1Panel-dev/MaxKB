@@ -6,9 +6,8 @@ import { useI18n } from 'vue-i18n'
 import type { NodeMenuItem, NodeMenuResourceSource } from './types'
 import type { ApplicationDetail, ApplicationType, FolderItem, ToolItem, ToolType } from '@/api/types'
 import type { Ref } from 'vue'
-import { RESOURCE_TYPE, TOOL_TYPE } from '@/api/enums'
+import { RESOURCE_TYPE, TOOL_SCOPE, TOOL_TYPE } from '@/api/enums'
 import SharedToolApi from '@/api/admin/workspace/shared/tool'
-import ToolApi from '@/api/admin/workspace/tool/tool'
 import FolderTree from '@/components/business/folder-tree/index.vue'
 import { TOOLTIP_SHOW_DELAY } from '@/components/global/mk-tooltip/constants'
 import { applicationNode, toolLibNode, toolWorkflowLibNode } from '@/workflow-canvas/config/node-data'
@@ -27,7 +26,8 @@ const route = useRoute()
 const resourceScope = inject<string>('resourceScope', 'workspace')
 const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
-const isSystemScope = resourceScope === 'system-resource' || resourceScope === 'system-shared'
+const isSystemResourceScope = resourceScope === 'system-resource'
+const isSystemSharedScope = resourceScope === 'system-shared'
 const props = defineProps<{
   source: NodeMenuResourceSource
   dataSource?: boolean
@@ -83,23 +83,34 @@ function createApplicationNode(application: ApplicationDetail): NodeMenuItem {
   return node
 }
 
-function loadTools(folder?: FolderItem) {
-  const isSharedFolder = folder?.id === FOLDER_ENTRY_ID.SHARED
-  const requestApi = isSharedFolder ? SharedToolApi : ToolApi
-  const folderQuery = {
-    ...(props.dataSource ? { tool_type: TOOL_TYPE.DATA_SOURCE } : { tool_type_list: SUPPORTED_TOOL_TYPES }),
-    ...(!isSharedFolder ? { folder_id: folder?.id || FOLDER_ENTRY_ID.ALL } : {}),
+function loadTools(folderId?: string) {
+  const isSharedFolder = folderId === FOLDER_ENTRY_ID.SHARED
+  const toolTypeQuery = props.dataSource ? { tool_type: TOOL_TYPE.DATA_SOURCE } : { tool_type_list: SUPPORTED_TOOL_TYPES }
+  let request: Promise<ToolItem[]>
+  if (isSystemResourceScope) {
+    // 系统资源管理按工作流所属空间查询。具体文件夹附带目录 ID，全部和共享使用可用工具列表。
+    request =
+      folderId && !isSharedFolder
+        ? store.force.getAllTool({ ...toolTypeQuery, folder_id: folderId })
+        : store.force.getToolListWithShared(toolTypeQuery)
+  } else if (isSystemSharedScope) {
+    // 系统共享资源直接查询共享工具列表。
+    request = store.force.getToolListWithShared(toolTypeQuery)
+  } else if (isSharedFolder) {
+    // 工作空间的共享目录直接查询共享工具。
+    request = SharedToolApi.getAllTool(toolTypeQuery)
+  } else {
+    // 普通工作空间通过 Store 刷新当前目录的自有工具。
+    request = store.force.getAllTool({ ...toolTypeQuery, folder_id: folderId ?? FOLDER_ENTRY_ID.ALL })
   }
 
-  const request = isSystemScope
-    ? store.force.getToolListWithShared(props.dataSource ? { tool_type: TOOL_TYPE.DATA_SOURCE } : { tool_type_list: SUPPORTED_TOOL_TYPES })
-    : requestApi.getAllTool(folderQuery)
   return request.then((tools) => {
     resourceItems.value = tools
       .filter(
         (tool) =>
           tool.is_active &&
           tool.id !== route.params?.toolId &&
+          (!isSystemResourceScope || !isSharedFolder || tool.scope === TOOL_SCOPE.SHARED) &&
           (props.dataSource ? tool.tool_type === TOOL_TYPE.DATA_SOURCE : SUPPORTED_TOOL_TYPES.includes(tool.tool_type)),
       )
       .map((tool) => ({
@@ -113,8 +124,8 @@ function loadTools(folder?: FolderItem) {
   })
 }
 
-function loadApplications(folder?: FolderItem) {
-  return store.force.getAllApplication(folder?.id).then((res) => {
+function loadApplications(folderId?: string) {
+  return store.force.getAllApplication(folderId).then((res) => {
     resourceItems.value = res
       .filter((application) => application.id !== route.params?.applicationId)
       .map((application) => ({
@@ -129,30 +140,53 @@ function loadApplications(folder?: FolderItem) {
 }
 
 function loadResources(folder?: FolderItem) {
+  if (isSystemResourceScope && !resourceWorkspaceId.value) return
+
+  const selectedFolderId = folder?.id ?? (isSystemResourceScope ? currentFolderId.value : undefined)
+  const folderId = isSystemResourceScope && selectedFolderId === FOLDER_ENTRY_ID.ALL ? undefined : selectedFolderId
   loading.value = true
-  const request = isToolMenu.value ? loadTools(folder) : loadApplications(folder)
+  const request = isToolMenu.value ? loadTools(folderId) : loadApplications(folderId)
   return request.finally(() => {
     loading.value = false
   })
+}
+
+function handleFoldersLoaded(folder?: FolderItem) {
+  if (isSystemResourceScope && folder && folder.id !== FOLDER_ENTRY_ID.ALL) return loadResources(folder)
 }
 
 function handleNodeDragStart(event: PointerEvent, node: NodeMenuItem) {
   if (event.button === 0) emit('dragstart', node, event)
 }
 
-watch(resourceWorkspaceId, () => {
-  if (resourceScope === 'system-resource') void loadResources()
-})
-
-onMounted(() => {
-  void loadResources()
-})
+if (isSystemResourceScope) {
+  // 资源详情返回所属空间后，再按当前目录加载资源。
+  watch(
+    resourceWorkspaceId,
+    (workspaceId, previousWorkspaceId) => {
+      resourceItems.value = []
+      if (!workspaceId) return
+      if (previousWorkspaceId && previousWorkspaceId !== workspaceId) currentFolderId.value = FOLDER_ENTRY_ID.ALL
+      return loadResources()
+    },
+    { immediate: true },
+  )
+} else {
+  onMounted(loadResources)
+}
 </script>
 
 <template>
   <div class="flex h-140 min-h-0">
-    <aside v-if="!isSystemScope" class="flex w-sidebar-expanded shrink-0 border-r pt-3">
-      <FolderTree v-model="currentFolderId" :can-edit="false" :show-shared="auth.isEE && isToolMenu" :source="source" @select="loadResources" />
+    <aside v-if="!isSystemSharedScope" class="flex w-sidebar-expanded shrink-0 border-r pt-3">
+      <FolderTree
+        v-model="currentFolderId"
+        :can-edit="false"
+        :show-shared="auth.isEE && isToolMenu"
+        :source="source"
+        @loaded="handleFoldersLoaded"
+        @select="loadResources"
+      />
     </aside>
 
     <section v-loading="loading" class="flex-column min-w-0 flex-1">

@@ -129,7 +129,7 @@ function hasUnsavedChanges() {
 }
 
 function saveKnowledgeWorkflow(graphData = getGraphData(), showMessage = false) {
-  if (!graphData || historyVisible.value) return Promise.resolve<KnowledgeWorkflowDetail | undefined>(undefined)
+  if (isWorkspaceSharedResource() || !graphData || historyVisible.value) return Promise.resolve<KnowledgeWorkflowDetail | undefined>(undefined)
 
   const workflowSnapshot = cloneDeep(graphData)
 
@@ -173,6 +173,8 @@ function stopAutoSave() {
 
 function startAutoSave() {
   stopAutoSave()
+  if (isWorkspaceSharedResource()) return
+
   autoSaveTimer = setInterval(() => {
     if (loading.value || historyVisible.value || !hasUnsavedChanges()) return
     loading.value = true
@@ -408,7 +410,7 @@ function handleBack() {
     handleHistoryVisibleChange(false)
     return
   }
-  if (!hasUnsavedChanges()) {
+  if (isWorkspaceSharedResource() || !hasUnsavedChanges()) {
     goBack(knowledgeId, knowledgeDetail.value?.type)
     return
   }
@@ -465,6 +467,7 @@ onBeforeUnmount(stopAutoSave)
         :get-logic-flow="() => workflowRef?.getLogicFlow()"
         :default-model-settings="defaultModelSetting"
         @open="closeDebug"
+        v-if="!isWorkspaceSharedResource()"
       />
       <!-- 模板中心 -->
       <ButtonTemplateStore
@@ -473,6 +476,7 @@ onBeforeUnmount(stopAutoSave)
         v-model:loading="loading"
         @open="closeDebug"
         @use="handleUseTemplate"
+        v-if="!isWorkspaceSharedResource()"
       />
       <!-- 默认模型设置 -->
       <ButtonDefaultModelSetting
@@ -484,6 +488,7 @@ onBeforeUnmount(stopAutoSave)
         @save="handleSaveDefaultModelSetting"
         @apply-to-all="handleApplyDefaultModelToAll"
         :can-edit="knowledgeWorkflowPermission('workflowEdit')"
+        v-if="!isWorkspaceSharedResource()"
       />
 
       <!-- 调试知识库工作流 -->
@@ -512,7 +517,7 @@ onBeforeUnmount(stopAutoSave)
         {{ t('common.actions.publish') }}
       </el-button>
       <!-- 更多操作 -->
-      <MkDropdown trigger="click" placement="bottom-end" class="ml-2" persistent>
+      <MkDropdown trigger="click" placement="bottom-end" class="ml-2" persistent v-if="!isWorkspaceSharedResource()">
         <el-button text class="h-7! w-7! px-0!">
           <MkIcon name="icon_more_outlined" class="rotate-90" :size="20" />
         </el-button>

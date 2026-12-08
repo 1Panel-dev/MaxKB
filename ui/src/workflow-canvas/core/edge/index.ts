@@ -45,6 +45,8 @@ class AppEdgeView extends BezierEdge {
   }
 
   getAppendWidth() {
+    if (this.props.graphModel.editConfigModel.isSilentMode) return super.getAppendWidth()
+
     const { model } = this.props
     const id = model.id
     const { customWidth = DEFAULT_WIDTH, customHeight = DEFAULT_HEIGHT } = model.getProperties()

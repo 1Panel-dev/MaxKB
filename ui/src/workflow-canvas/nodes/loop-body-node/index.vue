@@ -103,10 +103,11 @@ const renderGraphData = (data?: LogicFlow.GraphConfigData) => {
     textEdit: false,
     adjustEdge: false,
     adjustEdgeStartAndEnd: false,
+    adjustNodePosition: true,
     background: { background: '#f5f6f7' },
     grid: { size: 20, type: 'dot', config: { color: '#DEE0E3', thickness: 1 } },
     keyboard: { enabled: true },
-    isSilentMode: false,
+    isSilentMode: resourceScope === 'workspace-shared',
     container,
   })
   const lfInstance = lf.value

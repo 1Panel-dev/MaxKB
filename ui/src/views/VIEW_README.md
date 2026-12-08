@@ -380,6 +380,7 @@ View 负责路由、资源与模式、图加载、保存／发布／调试编排
   同目录的 `ButtonPublishHistory.vue` 负责版本查询、编辑及预览／恢复事件转发，复用公共历史抽屉。
 - 知识库工作流入口页按四种资源范围选择工作流 API，通过 `api` Props 向调试、历史与执行记录组件逐层传递；详情查询与画布范围同步路由，
   System 模型使用对应范围接口，Workspace 共享暂沿用 Workspace 模型设置接口，画布辅助资源查询尚未适配。
+  Workspace 共享工作流只读查看，跳过保存和自动保存，点击返回时直接离开。
   `workflow/knowledge/components/ButtonDebug.vue` 组合调试按钮与 `debug/DebugDrawer.vue`，接收页面的校验、改动检查、保存及图数据获取方法，
   共用页面 loading，画布未就绪时直接返回；通过 `close()` 保留页面其他操作关闭调试的联动，抽屉内部执行步骤与轮询独立管理。
   `workflow/knowledge/components/ButtonPublishHistory.vue` 组合发布历史入口与共用历史抽屉，负责版本查询、编辑提交及预览／恢复事件转发。

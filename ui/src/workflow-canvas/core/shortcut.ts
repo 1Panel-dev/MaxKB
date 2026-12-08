@@ -84,6 +84,8 @@ const TRANSLATION_DISTANCE = 40
 let CHILDREN_TRANSLATION_DISTANCE = 40
 
 export function initDefaultShortcut(lf: LogicFlow, graph: GraphModel) {
+  if (graph.editConfigModel.isSilentMode) return
+
   bindMousePosition(lf)
   bindCanvasActive(lf)
   const { keyboard } = lf
@@ -197,7 +199,7 @@ export function initDefaultShortcut(lf: LogicFlow, graph: GraphModel) {
   }
 
   const paste_node = async (e: ClipboardEvent) => {
-    if (lf.graphModel.flowId !== activeCanvasId) {
+    if (!lf.container.isConnected || lf.graphModel.flowId !== activeCanvasId) {
       return true
     }
     if (!keyboardOptions?.enabled) return true

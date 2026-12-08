@@ -3,6 +3,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { reaction } from '@logicflow/core'
 import { cloneDeep, escape, escapeRegExp } from 'lodash'
 import { useI18n } from 'vue-i18n'
+import type { ResourceScope } from '@/router/admin/types'
 import type { NodeMenuItem } from '@/workflow-canvas/node-menu/types'
 import type { WorkflowNodeField } from '@/workflow-canvas/types'
 import type { BaseNodeModel, Model } from '@logicflow/core'
@@ -36,6 +37,8 @@ withDefaults(defineProps<{ exceptionNodeList?: string[] }>(), {
   ],
 })
 const getModel = inject('getModel') as () => BaseNodeModel
+const resourceScope = inject<ResourceScope>('resourceScope', 'workspace')
+const isReadOnly = resourceScope === 'workspace-shared'
 const workflowMode = inject<WorkflowMode>('workflowMode', WorkflowMode.Application)
 const model = getModel()
 const nodeProperties = computed(() => model.properties as unknown as NodeContainerProperties)
@@ -82,6 +85,8 @@ const node_status = computed(() => {
 })
 
 const handleNodeMousedown = (event?: MouseEvent) => {
+  if (isReadOnly) return
+
   if (!event?.shiftKey) {
     model.graphModel.clearSelectElements()
   }
@@ -236,8 +241,10 @@ const highlightedStepName = (contentText: string) => {
 }
 
 onMounted(() => {
-  model.openNodeMenu = (anchor: Model.AnchorConfig) => {
-    showAnchor.value && anchorData.value?.id === anchor.id ? closeNodeMenu() : openNodeMenu(anchor)
+  if (!isReadOnly) {
+    model.openNodeMenu = (anchor: Model.AnchorConfig) => {
+      showAnchor.value && anchorData.value?.id === anchor.id ? closeNodeMenu() : openNodeMenu(anchor)
+    }
   }
   model.selectOn = selectOn
   model.focusOn = focusOn
@@ -268,7 +275,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="workflow-node-container relative overflow-visible" @mousedown="handleNodeMousedown" @wheel="handleNodeWheel">
+  <div class="workflow-node-container relative overflow-visible" @mousedown="handleNodeMousedown" @wheel="!isReadOnly && handleNodeWheel($event)">
     <div ref="stepContainerRef" class="step-container p-4" :class="{ isSelected: nodeSelected, error: node_status !== 200 }">
       <div>
         <div class="flex-between">
@@ -287,11 +294,13 @@ onBeforeUnmount(() => {
               <MkIcon :name="showNode ? 'icon_up_outlined' : 'icon_down_outlined'" :size="20" />
             </el-button>
             <NodeConditionDropdown
+              v-if="!isReadOnly"
               :model="model"
               @update:condition="model.properties.condition = $event"
               @visible-change="anchorGuard.setOverlayVisible('condition', $event)"
             />
             <NodeOperateDropdown
+              v-if="!isReadOnly"
               :model="model"
               @update:disabled="model.properties.disabled = $event"
               @update:step-name="model.properties.stepName = $event"
@@ -316,7 +325,9 @@ onBeforeUnmount(() => {
 
         <el-collapse-transition>
           <div v-show="showNode" class="mt-4" @pointerdown.stop @pointermove.stop @pointerenter.stop @mousedown.stop @keydown.stop @click.stop>
-            <slot />
+            <div class="contents" :inert="isReadOnly">
+              <slot />
+            </div>
 
             <!-- 输出参数 -->
             <template v-if="nodeFields.length > 0">
@@ -324,7 +335,7 @@ onBeforeUnmount(() => {
                 <h6 class="mk-title-decoration my-2 shrink-0">{{ output_title }}</h6>
                 <div v-if="exceptionNodeList.includes(String(model.type))" class="min-w-0 flex flex-1 flex-wrap items-center justify-end gap-2">
                   <span class="whitespace-nowrap">{{ t('workflow.node.exception.label') }}</span>
-                  <el-switch v-model="enable_exception" class="shrink-0" size="small" />
+                  <el-switch v-model="enable_exception" :disabled="isReadOnly" class="shrink-0" size="small" />
                 </div>
               </div>
               <div class="mk-gray-card space-y-4">
