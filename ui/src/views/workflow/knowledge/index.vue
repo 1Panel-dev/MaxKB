@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
@@ -105,10 +105,6 @@ function handleSaveDefaultModelSetting(settings: DefaultModelSettingPayload) {
 
 /* 知识库工作流加载与保存 */
 const knowledgeDetail = ref<KnowledgeDetail>()
-provide(
-  'resourceWorkspaceId',
-  computed(() => knowledgeDetail.value?.workspace_id),
-)
 const loading = ref(false)
 const savedWorkflow = ref<LogicFlow.GraphData>()
 const saveTime = ref<Date | string>()
@@ -378,7 +374,7 @@ function loadKnowledgeWorkflow() {
       return router.replace({
         name: `${route.meta.resourceScope}-knowledge-workflow`,
         params: {
-          ...(route.meta.resourceScope === 'workspace' || route.meta.resourceScope === 'workspace-shared'
+          ...(isSystemResource() || route.meta.resourceScope === 'workspace' || route.meta.resourceScope === 'workspace-shared'
             ? { workspaceId: route.params.workspaceId }
             : {}),
           knowledgeId,

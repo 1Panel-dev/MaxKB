@@ -5,7 +5,7 @@ import { perm } from '@/permission'
 /** System 资源管理智能体详情，与 Workspace 复用页面，不提供共享详情。 */
 export const systemResourceApplicationRoutes: RouteRecordRaw[] = [
   {
-    path: '/system/resource/application/:applicationId/:type',
+    path: '/system/resource/workspace/:workspaceId/application/:applicationId/:type',
     name: 'system-resource-application-detail',
     component: () => import('@/views/application-detail/index.vue'),
     redirect: { name: 'system-resource-application-overview' },
@@ -52,7 +52,7 @@ export const systemResourceApplicationRoutes: RouteRecordRaw[] = [
         name: 'system-resource-application-workflow-setting',
         redirect: (to) => ({
           name: 'system-resource-workflow-application',
-          params: { applicationId: to.params.applicationId },
+          params: { applicationId: to.params.applicationId, workspaceId: to.params.workspaceId },
           query: to.query,
         }),
         meta: {

@@ -250,6 +250,10 @@ Vue Router 的 meta 合并自动继承。Workspace 共享详情父路由覆盖�
 `isWorkspaceSharedResource()`、`isSystemResource()` 和 `isSystemSharedResource()` 判断当前资源范围，不根据 path 或路由名称重复
 判断。非资源页面不配置 `resourceScope`。
 
+System 资源管理的详情、分段和全屏工作流地址统一以 `/system/resource/workspace/:workspaceId` 开头。
+`workspaceId` 为必填参数，表示资源所属工作空间。列表进入时传入资源的 `workspace_id`，详情菜单、工作流跳转和分段来回透传该参数。
+组件通过 `getResourceWorkspaceId()` 读取。
+
 `resourceScope` 负责表达当前路由语义，页面据此决定展示和选用哪个业务 API；卡片、Action、
 Drawer、Dialog 通常不根据 path、路由名称或 Scope 自行维护 API 映射。
 资源授权抽屉 `ResourceAuthorizationDrawer` 例外：由抽屉入口通过 `isSystemResource()`
@@ -271,16 +275,16 @@ Drawer、Dialog 通常不根据 path、路由名称或 Scope 自行维护 API �
 四种来源独立维护 children，不使用共享子路由生成函数；复用相同 View，菜单顺序和类型条件一致。
 以下路径相对 Admin base，普通 Workspace 和 System 资源管理详情优先进入有查看权限的页面，共享详情默认进入 `/document`。
 
-| 来源            | 详情路径                                                      | 详情父路由名                        | 全屏工作流名                          |
-| --------------- | ------------------------------------------------------------- | ----------------------------------- | ------------------------------------- |
-| Workspace       | `/workspace/:workspaceId/knowledge/:knowledgeId/:type`        | `workspace-knowledge-detail`        | `workflow-knowledge`                  |
-| Workspace 共享  | `/workspace/:workspaceId/shared/knowledge/:knowledgeId/:type` | `workspace-shared-knowledge-detail` | `workspace-shared-workflow-knowledge` |
-| System 资源管理 | `/system/resource/knowledge/:knowledgeId/:type`               | `system-resource-knowledge-detail`  | `system-resource-workflow-knowledge`  |
-| System 共享     | `/system/shared/knowledge/:knowledgeId/:type`                 | `system-shared-knowledge-detail`    | `system-shared-workflow-knowledge`    |
+| 来源            | 详情路径                                                               | 详情父路由名                        | 全屏工作流名                          |
+| --------------- | ---------------------------------------------------------------------- | ----------------------------------- | ------------------------------------- |
+| Workspace       | `/workspace/:workspaceId/knowledge/:knowledgeId/:type`                 | `workspace-knowledge-detail`        | `workflow-knowledge`                  |
+| Workspace 共享  | `/workspace/:workspaceId/shared/knowledge/:knowledgeId/:type`          | `workspace-shared-knowledge-detail` | `workspace-shared-workflow-knowledge` |
+| System 资源管理 | `/system/resource/workspace/:workspaceId/knowledge/:knowledgeId/:type` | `system-resource-knowledge-detail`  | `system-resource-workflow-knowledge`  |
+| System 共享     | `/system/shared/knowledge/:knowledgeId/:type`                          | `system-shared-knowledge-detail`    | `system-shared-workflow-knowledge`    |
 
 `type` 由 KNOWLEDGE_TYPE_MAP 转为 BASE／WEB／LARK／WORKFLOW，地址不使用数字枚举；
 创建、卡片、设置及返回详情均传 knowledgeId 和字符串类型。全屏工作流不含 type，路径在各来源
-知识库 ID 后追加 `/workflow`。System 地址不携带 workspaceId，shared 使用统一前缀，不保留 share 别名。
+知识库 ID 后追加 `/workflow`。System 共享使用统一的 `/system/shared` 前缀。
 
 详情父页配置 hidden、resourceDetailRoot；hidden 仅影响导航菜单，详情页仍保留 AppLayout 的
 应用侧栏、头部和详情目录。
@@ -307,16 +311,16 @@ Workspace 共享覆盖 resourceScope，保留 Workspace scope 及知识库 activ
 ### 智能体
 
 Workspace 详情父路由为 workspace-application-detail-layout，详情参数包含 applicationId 与 ApplicationDetail.type。
-System 资源管理详情为 `/system/resource/application/:applicationId/:type`，父路由名为
-`system-resource-application-detail-layout`，默认进入 `system-resource-application-overview`。
+System 资源管理详情为 `/system/resource/workspace/:workspaceId/application/:applicationId/:type`，父路由名为
+`system-resource-application-detail`，默认进入 `system-resource-application-overview`。
 配置集中在 `admin/system/modules/application-system-resource.ts`，由 System 路由汇总接入。
-两种范围独立维护 children，复用 `application-detail` 页面；System 保留系统侧栏，不携带 workspaceId，
+两种范围独立维护 children，复用 `application-detail` 页面；System 保留系统侧栏，
 不提供 Workspace 共享或 System 共享的智能体详情。System 列表点击名称进入详情。
 菜单为概览、设置、发布渠道、对话用户、对话日志；SIMPLE 的 setting 与高级 workflow-entry 互斥显示。
 发布渠道使用 access 路径、workspace-application-access 路由名，对应 application-detail/access 页面。
 高级设置重定向 workflow-application，保留 workspaceId、applicationId 和 query。
 System 高级设置重定向 `system-resource-workflow-application`，地址为
-`/system/resource/application/:applicationId/workflow`，保留 applicationId 和 query。
+`/system/resource/workspace/:workspaceId/application/:applicationId/workflow`，保留 applicationId、workspaceId 和 query。
 对话日志保留 operation-log 路径和 workspace-application-operation-log 名称。
 
 workflow/application/navigation.ts 按详情子路由 order 查找首个有名称、标题、未隐藏且 canAccess 允许的页面。
@@ -327,9 +331,9 @@ workflow/application/navigation.ts 按详情子路由 order 查找首个有名�
 ### 工具
 
 Workspace 工作流为 `/workspace/:workspaceId/tool/:toolId/workflow`；System 两种入口为
-`/system/resource/tool/:toolId/workflow` 和 `/system/shared/tool/:toolId/workflow`，
+`/system/resource/workspace/:workspaceId/tool/:toolId/workflow` 和 `/system/shared/tool/:toolId/workflow`，
 名称分别 system-resource-workflow-tool、system-shared-workflow-tool，统一复用 ToolWorkflowView。
-工具／模型范围由各路由的 resourceScope 传递；System 不传路由工作空间。
+工具／模型范围由各路由的 resourceScope 传递。
 返回导航集中在 workflow/tool/navigation.ts，Workspace 带可选 folderId，System 返回各自工具列表。
 
 ### 文件夹恢复

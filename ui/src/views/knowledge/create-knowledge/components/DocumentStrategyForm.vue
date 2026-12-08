@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { DocumentStrategy, ModelItem, ModelProviderItem, ToolItem } from '@/api/types'
 import type { FormInstance } from 'element-plus'
-import type { Ref } from 'vue'
 import ProviderApi from '@/api/admin/model-provider'
 import SystemResourceModelApi from '@/api/admin/system/resource-management/model'
 import SystemResourceToolApi from '@/api/admin/system/resource-management/tool/tool'
@@ -14,7 +13,7 @@ import ModelApi from '@/api/admin/workspace/model'
 import ToolApi from '@/api/admin/workspace/tool/tool'
 import SelectModel from '@/components/business/select-model/index.vue'
 import { DOCUMENT_SPLIT_PATTERN_OPTIONS } from '@/constants/document'
-import { isSystemResource, isSystemSharedResource } from '@/utils/resource-context'
+import { getResourceWorkspaceId, isSystemResource, isSystemSharedResource } from '@/utils/resource-context'
 
 defineOptions({ name: 'DocumentStrategyForm' })
 const { t } = useI18n({ useScope: 'global' })
@@ -70,10 +69,10 @@ function getStrategy(): DocumentStrategy {
 }
 
 /* 视觉模型与工具选项 */
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const workspaceFilter = computed(() => {
   if (!isSystemResource()) return {}
-  if (resourceWorkspaceId.value) return { workspace_id: resourceWorkspaceId.value }
+  const workspaceId = getResourceWorkspaceId()
+  if (workspaceId) return { workspace_id: workspaceId }
 })
 const requestModelApi = computed(() => {
   if (isSystemResource()) return SystemResourceModelApi

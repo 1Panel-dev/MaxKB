@@ -917,8 +917,8 @@ System 资源管理的其他页面从路由读取应用、知识库或工具 ID�
 System 共享资源由调用方隐藏智能体选择入口。
 工具使用工作空间、System 资源管理或 System 共享资源的 `getAllTool` 查询。普通工作空间和 System 资源管理在 `auth.isEE` 时提供共享入口，
 Workspace 使用 Shared API 的 `getAllTool`，System 资源管理使用 `getToolListWithShared` 并按共享范围过滤。
-System 资源管理中的智能体和工具选择必须传入资源详情所属空间 `workspaceId`，查询携带 `workspace_id`。
-两者等待所属空间加载后查询。弹窗打开期间所属空间变化时，目录回到“全部”并重新加载。Workspace 与 System 共享不使用此参数。
+System 资源管理中的智能体和工具选择从当前路由读取 `workspaceId`，查询携带 `workspace_id`。
+弹窗打开期间所属工作空间变化时重新查询。
 工具仅展示启用的资源。`toolTypes` 默认包含自定义、工作流和内置工具，
 Skills 场景传入 `[TOOL_TYPE.SKILL]`，并通过 `title` 指定标题。两者支持 `excludedIds`，
 供调用方排除当前智能体或工具，避免直接自引用。弹窗不使用滚动分页。

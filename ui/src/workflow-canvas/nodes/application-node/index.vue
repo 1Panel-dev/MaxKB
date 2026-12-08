@@ -5,10 +5,12 @@ import { useI18n } from 'vue-i18n'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
 import { APPLICATION_TYPE } from '@/api/enums'
+import SystemApplicationApi from '@/api/admin/system/resource-management/application/application'
 import ApplicationApi from '@/api/admin/workspace/application/application'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { WorkflowMode, WorkflowNodeType } from '@/workflow-canvas/types'
+import { isSystemResource } from '@/utils/resource-context'
 
 defineOptions({ name: 'WorkflowApplicationNode' })
 
@@ -135,7 +137,9 @@ function refreshApplicationFields() {
     return
   }
 
-  ApplicationApi.getApplicationDetail(applicationId)
+  const requestApi = isSystemResource() ? SystemApplicationApi : ApplicationApi
+  requestApi
+    .getApplicationDetail(applicationId)
     .then((application) => {
       formData.value.name = application.name
 

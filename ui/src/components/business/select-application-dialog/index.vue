@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationDetail, FolderItem } from '@/api/types'
@@ -12,10 +13,11 @@ import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { isSystemResource, isWorkspaceResource } from '@/utils/resource-context'
 
 const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
 
 defineOptions({ name: 'SelectApplicationDialog' })
 
-const props = withDefaults(defineProps<{ excludedIds?: string[]; workspaceId?: string | null }>(), { excludedIds: () => [] })
+const props = withDefaults(defineProps<{ excludedIds?: string[] }>(), { excludedIds: () => [] })
 
 const emit = defineEmits<{ submit: [application: (Partial<ApplicationDetail> & { id: string })[]] }>()
 const visible = ref(false)
@@ -31,6 +33,7 @@ const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTre
 
 const isSystemResourceScope = computed(() => isSystemResource())
 const isWorkspaceScope = computed(() => isWorkspaceResource())
+const workspaceId = computed(() => (isSystemResourceScope.value ? route.params.workspaceId : undefined))
 
 const selectedApplicationIds = computed(() => selectedApplication.value.map(({ id }) => id))
 
@@ -43,8 +46,7 @@ function toggleApplication(application: ApplicationDetail) {
 // 每次查询一次加载全部结果。
 function refreshApplication() {
   applicationOptions.value = []
-  // System 资源管理按资源所属空间查询，未加载所属空间时不查询。
-  if (isSystemResourceScope.value && !props.workspaceId) return Promise.resolve()
+  if (isSystemResourceScope.value && !workspaceId.value) return Promise.resolve()
   loading.value = true
   appliedSearchKeyword.value = searchKeyword.value.trim()
   const requestApi = isSystemResourceScope.value ? SystemApplicationApi : ApplicationApi
@@ -53,7 +55,7 @@ function refreshApplication() {
       ...(isWorkspaceScope.value || (isSystemResourceScope.value && currentFolder.value.id !== FOLDER_ENTRY_ID.ALL)
         ? { folder_id: currentFolder.value.id }
         : {}),
-      ...(isSystemResourceScope.value ? { workspace_id: props.workspaceId } : {}),
+      ...(isSystemResourceScope.value ? { workspace_id: workspaceId.value } : {}),
       publish_status: 'published',
       ...(appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}),
     })
@@ -88,12 +90,9 @@ function open(application: (Partial<ApplicationDetail> & { id: string })[]) {
   void refreshApplication()
 }
 
-watch(
-  () => props.workspaceId,
-  () => {
-    if (visible.value && isSystemResourceScope.value) void refreshApplication()
-  },
-)
+watch(workspaceId, () => {
+  if (visible.value && isSystemResourceScope.value) void refreshApplication()
+})
 
 function submit() {
   emit('submit', cloneDeep(selectedApplication.value))

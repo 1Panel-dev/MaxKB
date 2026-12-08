@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationResourceOption, ResourceSetting, ToolResourceOption } from '../../types'
 import type { ApplicationDetail, ToolItem } from '@/api/types'
-import type { Ref } from 'vue'
 import { TOOL_TYPE } from '@/api/enums'
 import SelectApplicationDialog from '@/components/business/select-application-dialog/index.vue'
 import SelectToolDialog from '@/components/business/select-tool-dialog/index.vue'
@@ -39,7 +38,6 @@ const mcpDialogRef = useTemplateRef<InstanceType<typeof McpSettingDialog>>('mcpD
 const canSelectApplications = computed(() => props.showApplications && !isSystemSharedResource())
 
 const route = useRoute()
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const toolDialogRef = useTemplateRef<InstanceType<typeof SelectToolDialog>>('toolDialogRef')
 const selectingSkills = ref(false)
 const applicationDialogRef = useTemplateRef<InstanceType<typeof SelectApplicationDialog>>('applicationDialogRef')
@@ -248,7 +246,6 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
 
   <SelectToolDialog
     ref="toolDialogRef"
-    :workspace-id="resourceWorkspaceId"
     :title="selectingSkills ? t('tool.skill.label') : undefined"
     :tool-types="selectingSkills ? [TOOL_TYPE.SKILL] : undefined"
     :excluded-ids="excludedToolIds"
@@ -257,7 +254,6 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
   <SelectApplicationDialog
     v-if="canSelectApplications"
     ref="applicationDialogRef"
-    :workspace-id="resourceWorkspaceId"
     :excluded-ids="excludedApplicationIds"
     @submit="submitApplications"
   />
