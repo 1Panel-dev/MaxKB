@@ -20,38 +20,19 @@ const model = getModel()
 const formRef = useTemplateRef<FormInstance>('formRef')
 const anchorGuard = createAnchorGuard(model)
 const fileTypeOptions = ['TXT', 'DOCX', 'PDF', 'HTML', 'XLS', 'XLSX', 'ZIP', 'CSV', 'MD']
+const minUploadLimit = 1
 
 /* 本地文件限制：初始化补齐旧数据，保留自定义格式和已有配置。 */
 const savedForm = model.properties.node_data as Partial<DataSourceLocalForm> | undefined
 model.properties.node_data = {
-  file_size_limit: 100,
-  file_count_limit: 50,
   ...savedForm,
+  file_size_limit: savedForm?.file_size_limit ?? 100,
+  file_count_limit: savedForm?.file_count_limit ?? 50,
   file_type_list: Array.isArray(savedForm?.file_type_list) ? savedForm.file_type_list : [...fileTypeOptions],
 }
 const formData = computed(() => model.properties.node_data as DataSourceLocalForm)
 const rules = computed<FormRules<DataSourceLocalForm>>(() => ({
   file_type_list: [{ type: 'array', required: true, message: t('workflow.localFile.format.requiredMessage'), trigger: 'change' }],
-  file_count_limit: [
-    { required: true, message: t('common.validation.inputRequired'), trigger: 'change' },
-    {
-      type: 'integer',
-      min: 1,
-      max: 1000,
-      message: t('workflow.localFile.fileCount.rangeMessage', { min: 1, max: 1000 }),
-      trigger: 'change',
-    },
-  ],
-  file_size_limit: [
-    { required: true, message: t('common.validation.inputRequired'), trigger: 'change' },
-    {
-      type: 'integer',
-      min: 1,
-      max: 1000,
-      message: t('workflow.localFile.fileSize.rangeMessage', { min: 1, max: 1000 }),
-      trigger: 'change',
-    },
-  ],
 }))
 
 function validate() {
@@ -95,31 +76,33 @@ onBeforeUnmount(() => anchorGuard.reset())
           </el-select>
         </el-form-item>
         <!-- 设置上传文件数量上限 -->
-        <el-form-item :label="t('workflow.localFile.fileCount.label')" prop="file_count_limit">
+        <el-form-item :label="t('workflow.localFile.fileCount.label')">
           <el-input-number
-            v-model="formData.file_count_limit"
-            :min="1"
+            :model-value="formData.file_count_limit"
+            :min="minUploadLimit"
             :max="1000"
-            :value-on-clear="0"
+            value-on-clear="min"
             controls-position="right"
             align="left"
             class="w-full!"
             :step="1"
             step-strictly
+            @update:model-value="formData.file_count_limit = $event ?? minUploadLimit"
           />
         </el-form-item>
         <!-- 设置单个文件大小上限 -->
-        <el-form-item :label="`${t('workflow.localFile.fileSize.label')}（MB）`" prop="file_size_limit">
+        <el-form-item :label="`${t('workflow.localFile.fileSize.label')}（MB）`">
           <el-input-number
-            v-model="formData.file_size_limit"
-            :min="1"
+            :model-value="formData.file_size_limit"
+            :min="minUploadLimit"
             :max="1000"
-            :value-on-clear="0"
+            value-on-clear="min"
             controls-position="right"
             align="left"
             class="w-full!"
             :step="1"
             step-strictly
+            @update:model-value="formData.file_size_limit = $event ?? minUploadLimit"
           />
         </el-form-item>
       </el-form>

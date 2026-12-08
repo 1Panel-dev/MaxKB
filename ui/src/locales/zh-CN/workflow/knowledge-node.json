@@ -74,12 +74,10 @@
       "requiredMessage": "请选择文件格式"
     },
     "fileCount": {
-      "label": "最多上传文件数",
-      "rangeMessage": "请输入 {min}–{max} 的文件数量"
+      "label": "最多上传文件数"
     },
     "fileSize": {
-      "label": "单个文件大小上限",
-      "rangeMessage": "请输入 {min}–{max} MB 的文件大小"
+      "label": "单个文件大小上限"
     },
     "fileList": "文件列表"
   },

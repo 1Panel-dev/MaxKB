@@ -20,8 +20,7 @@
       "authentication": "身份认证",
       "authenticationHint": "开启后，仅允许授权的对话用户登录当前智能体",
       "whitelist": "嵌入白名单",
-      "whitelistPlaceholder": "请输入允许嵌入第三方的源地址，一行一个，如：",
-      "integerRangeMessage": "请输入 {min}～{max} 的整数"
+      "whitelistPlaceholder": "请输入允许嵌入第三方的源地址，一行一个，如："
     },
     "display": {
       "title": "显示设置",

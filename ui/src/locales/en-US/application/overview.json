@@ -20,8 +20,7 @@
       "authentication": "Authentication",
       "authenticationHint": "When enabled, only authorized chat users can log in to this agent.",
       "whitelist": "Embed allowlist",
-      "whitelistPlaceholder": "Enter the allowed origins for embedding, one per line, for example:",
-      "integerRangeMessage": "Enter an integer from {min} to {max}"
+      "whitelistPlaceholder": "Enter the allowed origins for embedding, one per line, for example:"
     },
     "display": {
       "title": "Display settings",
