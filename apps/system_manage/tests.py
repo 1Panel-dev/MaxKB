@@ -1,9 +1,11 @@
+from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
 from django.http import QueryDict
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
@@ -19,6 +21,7 @@ from common.utils.common import password_encrypt
 from chat.serializers.chat_user_serializer import ChatUserAccessTokenV3Serializer
 from role_setting.models import RolePermission, RoleSetting, UserRoleRelation
 from system_manage.models import ChatUser, UserGroup, UserGroupRelation
+from system_manage.models.chat_user_token_quota import ChatUserTokenQuota, PeriodType, QuotaType
 from system_manage.models.log_management import Log
 from system_manage.serializers import user_group_resource_permission as user_group_resource_permission_serializer
 from system_manage.serializers import user_resource_permission as user_resource_permission_serializer
@@ -712,6 +715,44 @@ class ChatUserEditTests(TestCase):
         operate.re_password({"password": "Password1!", "re_password": "Password1!"}, with_valid=True)
 
         self.assertTrue(UserGroupRelation.objects.filter(user=user, group=group).exists())
+
+
+class ChatUserSortTests(TestCase):
+    def test_descending_used_tokens_orders_users_without_quota_after_quota_usage(self):
+        user_with_usage = ChatUser.objects.create(username="chat-user-with-usage", nick_name="Chat User With Usage")
+        ChatUserTokenQuota.objects.create(user_id=str(user_with_usage.id), used_tokens=569200, total_tokens=569200)
+        ChatUser.objects.create(username="chat-user-without-quota", nick_name="Chat User Without Quota")
+
+        records = ChatUserSerializer.Query(data={"order_by": "-used_tokens"}).page(1, 20)["records"]
+
+        self.assertEqual(
+            ["chat-user-with-usage", "chat-user-without-quota"], [record["username"] for record in records]
+        )
+
+    def test_descending_used_tokens_treats_expired_periodic_quota_as_zero(self):
+        user_with_current_usage = ChatUser.objects.create(
+            username="chat-user-current-usage", nick_name="Chat User Current Usage"
+        )
+        ChatUserTokenQuota.objects.create(user_id=str(user_with_current_usage.id), used_tokens=100, total_tokens=100)
+        user_with_expired_period = ChatUser.objects.create(
+            username="chat-user-expired-period", nick_name="Chat User Expired Period"
+        )
+        ChatUserTokenQuota.objects.create(
+            user_id=str(user_with_expired_period.id),
+            quota_type=QuotaType.PERIODIC,
+            period_type=PeriodType.DAY,
+            period_value=1,
+            used_tokens=569200,
+            total_tokens=569200,
+            period_end=timezone.now() - timedelta(days=1),
+        )
+
+        records = ChatUserSerializer.Query(data={"order_by": "-used_tokens"}).page(1, 20)["records"]
+
+        self.assertEqual(
+            ["chat-user-current-usage", "chat-user-expired-period"],
+            [record["username"] for record in records],
+        )
 
 
 class ThirdPartyChatUserPasswordTests(TestCase):
