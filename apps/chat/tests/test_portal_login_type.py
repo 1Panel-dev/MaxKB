@@ -19,7 +19,7 @@ class PortalLoginTypeFilterTests(TestCase):
         self.local_application = Application.objects.create(
             name="账号登录应用", folder=folder, is_publish=True, is_portal=True
         )
-        ApplicationAccessToken.objects.create(
+        self.local_access_token = ApplicationAccessToken.objects.create(
             application=self.local_application,
             access_token="portal-local-token",
             authentication=True,
@@ -55,6 +55,21 @@ class PortalLoginTypeFilterTests(TestCase):
 
     def test_missing_login_type_returns_only_public_applications(self):
         self.assertEqual(self.authorized_ids(None), {str(self.public_application.id)})
+
+    def test_scan_login_type_matches_database_value(self):
+        for login_type in ("dingtalk", "wecom", "lark", "OAuth2"):
+            with self.subTest(login_type=login_type):
+                self.local_access_token.authentication_value = {
+                    "type": "login",
+                    "login_value": [login_type],
+                }
+                self.local_access_token.save(update_fields=["authentication_value"])
+                self.assertIn(str(self.local_application.id), self.authorized_ids(login_type))
+
+    def test_login_type_match_uses_exact_database_value(self):
+        self.local_access_token.authentication_value = {"type": "login", "login_value": ["dingtalk"]}
+        self.local_access_token.save(update_fields=["authentication_value"])
+        self.assertNotIn(str(self.local_application.id), self.authorized_ids("DINGTALK"))
 
     def test_api_key_returns_all_authorized_applications_regardless_of_login_type(self):
         self.assertEqual(
