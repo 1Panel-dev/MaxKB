@@ -2,7 +2,7 @@ import { computed, inject, ref, shallowRef } from 'vue'
 import { nanoid } from 'nanoid'
 import type { TextToSpeech } from '../../core/speech'
 import type { ChatMessage, ChatRecordMeta, ConversationApiAdapter, ConversationAppInfo, SendMessageOptions, StreamChunk } from '../../core/types'
-import type { ChatFeedback, ChatLogRecord, Dict } from '@/api/types'
+import type { ChatContent, ChatFeedback, ChatLogRecord, Dict } from '@/api/types'
 import type { InjectionKey, Ref } from 'vue'
 import { aggregators } from '../../core/aggregators'
 import { StreamSpeech, isSpeechSupported } from '../../core/speech'
@@ -47,6 +47,7 @@ export function createMessageListStore(deps: MessageListDeps) {
   const streamLoading = ref(false)
   /** 正在流式输出的回答，与 streamLoading 同步复位；内容项据此只在所属回答输出期间显示运行中。 */
   const streamingMessage = shallowRef<ChatMessage | null>(null)
+  const progressContent = shallowRef<ChatContent | null>(null)
 
   // ── 分页 ─────────────────────────────────────────────
   const pageSize = 30
@@ -130,6 +131,10 @@ export function createMessageListStore(deps: MessageListDeps) {
     if (!contentArray) return
     contentArray.forEach((item) => {
       if (!item?.type) return
+      if (item.type === 'PROGRESS') {
+        progressContent.value = item
+        return
+      }
       const aggregator = aggregators[item.type]
       if (!aggregator) return
       const index = message.content.findIndex((content) => content.id === item.id && content.type === item.type)
@@ -140,7 +145,9 @@ export function createMessageListStore(deps: MessageListDeps) {
 
   // ── 流生命周期 + 进度订阅 ────────────────────────────
   let currentStream: ConversationStream | null = null
+  let streamVersion = 0
   const closeStream = () => {
+    progressContent.value = null
     if (currentStream) {
       // 主动取消的流不会回调 onComplete,需在此复位对话加载
       currentStream.cancel()
@@ -174,10 +181,13 @@ export function createMessageListStore(deps: MessageListDeps) {
     onComplete: (e?: unknown) => void,
   ) => {
     closeStream()
+    const version = ++streamVersion
     streamLoading.value = true
     streamingMessage.value = target
     request()
       .then((response) => {
+        // 新流已开始时，迟到的旧响应不能覆盖当前回答。
+        if (version !== streamVersion) return response.body?.cancel()
         currentStream = new ConversationStream(
           response,
           (chunk: StreamChunk) => {
@@ -188,14 +198,17 @@ export function createMessageListStore(deps: MessageListDeps) {
             currentStream = null
             streamLoading.value = false
             streamingMessage.value = null
+            progressContent.value = null
             onComplete(e)
           },
         )
         currentStream.start()
       })
       .catch((e) => {
+        if (version !== streamVersion) return
         streamLoading.value = false
         streamingMessage.value = null
+        progressContent.value = null
         onComplete(e ?? new Error('stream request failed'))
       })
   }
@@ -366,6 +379,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     loading,
     streamLoading,
     streamingMessage: computed(() => streamingMessage.value),
+    progressContent,
     hasMore,
     load,
     loadMore,

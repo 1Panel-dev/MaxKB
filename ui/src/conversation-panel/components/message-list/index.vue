@@ -8,13 +8,25 @@ import ContentList from '../content-list/index.vue'
 import MessageFooter from '../message-footer/index.vue'
 import { formatPrologue } from '../prologue-content/index'
 import PrologueContent from '../prologue-content/index.vue'
+import NodeProgress from './NodeProgress.vue'
 import { SEND_MESSAGE_KEY, useMessageListStore } from './index'
 import ShareFooter from './share/ShareFooter.vue'
 import ShareMessageRow from './share/ShareMessageRow.vue'
 defineProps<{ appName?: string }>()
 
-const { appInfo, messages, messageRecordIds, loading, streamLoading, streamingMessage, hasMore, loadMore, onStreamProgress, sendMessage } =
-  useMessageListStore()
+const {
+  appInfo,
+  messages,
+  messageRecordIds,
+  loading,
+  streamLoading,
+  streamingMessage,
+  progressContent,
+  hasMore,
+  loadMore,
+  onStreamProgress,
+  sendMessage,
+} = useMessageListStore()
 const { isShared } = useConversationListStore()
 // 消息内容项（如表单）经此发起续跑；分享时收回发送能力，内容项只读
 provide(
@@ -74,6 +86,8 @@ const showStreamLoading = computed(() => streamLoading.value && !hasRunningConte
         <template v-else>
           <!-- 智能体头像 -->
           <ApplicationIcon v-if="showAvatar" :icon="avatar" :size="24" class="shrink-0 mb-3" />
+          <!-- 过程 -->
+          <NodeProgress v-if="appInfo?.show_exec && msg === streamingMessage" :progress-content="progressContent" class="mb-3" />
           <ContentList :content-list="msg.content" />
           <!-- 助手消息结束后显示底部信息栏(知识来源/执行详情/tokens/耗时) -->
           <MessageFooter

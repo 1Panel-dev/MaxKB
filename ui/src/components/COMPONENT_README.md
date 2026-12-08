@@ -1058,6 +1058,8 @@ Workspace API 内部使用 `getWorkspaceId()`，System 共享 API 不接收工�
 聊天列表订阅流式进度后调用 `followBottom()`；只读日志无需订阅。
 `message-list` 和 `log-message-list` 使用该容器，保留各自的消息正文与底部信息；聊天列表
 自行展示流式圆点，开场白放入 `prepend` 插槽，日志空状态放入 `empty` 插槽。日志列表不注入发送能力。
+聊天列表 Store 的 `progressContent` 保存当前回答最近收到的完整 `PROGRESS` 分片，流结束时清空。
+开启 `show_exec` 时，回答正文上方显示该分片的节点名。
 消息 Store 的 `loadMore()` 在新增历史记录时返回 `true`，空页、失败或未执行时返回 `false`，
 直接传给滚动容器。新会话及重置时 `hasMore` 为 `false`；已有会话主动加载首页，成功后再更新
 `hasMore`。首页失败后通过重新加载首页重试，不从下一页继续。

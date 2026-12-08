@@ -41,6 +41,7 @@ export interface ChatContent {
   content?: string
   name?: string
   status?: string
+  node_info?: { id: string; name: string | null; status: string } | null
   arguments?: string
   children?: ChatContent[]
   workflowRunId?: string
