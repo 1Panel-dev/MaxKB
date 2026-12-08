@@ -9,8 +9,8 @@ import uuid_utils.compat as uuid
 from django.core.cache import cache
 from django.core import validators
 from django.db import transaction
-from django.db.models import Q, QuerySet, OuterRef, Subquery, CharField
-from django.db.models.functions import Cast
+from django.db.models import BigIntegerField, Case, CharField, F, OuterRef, Q, QuerySet, Subquery, Value, When
+from django.db.models.functions import Cast, Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -171,10 +171,19 @@ class ChatUserSerializer(serializers.Serializer):
             is_active = self.data.get("is_active", None)
             if is_active is not None:
                 query_set = query_set.filter(is_active=is_active)
-            quota_sub = ChatUserTokenQuota.objects.filter(user_id=Cast(OuterRef("pk"), output_field=CharField()))
+            now = timezone.now()
+            quota_sub = ChatUserTokenQuota.objects.filter(
+                user_id=Cast(OuterRef("pk"), output_field=CharField())
+            ).annotate(
+                effective_used_tokens=Case(
+                    When(quota_type=QuotaType.PERIODIC, period_end__lte=now, then=Value(0)),
+                    default=F("used_tokens"),
+                    output_field=BigIntegerField(),
+                )
+            )
             query_set = query_set.annotate(
                 total_tokens=Subquery(quota_sub.values("total_tokens")[:1]),
-                used_tokens=Subquery(quota_sub.values("used_tokens")[:1]),
+                used_tokens=Coalesce(Subquery(quota_sub.values("effective_used_tokens")[:1]), Value(0)),
             )
             query_set = query_set.order_by(self.data.get("order_by") or "-create_time")
             return query_set
