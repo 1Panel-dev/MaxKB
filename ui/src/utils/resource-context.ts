@@ -9,6 +9,7 @@ let hasRouteWorkspace = false
 let routeWorkspaceId: string | undefined
 
 const readWorkspaceId = (route: WorkspaceRouteLike): string | undefined => {
+  if (route.meta.resourceScope === 'system-resource') return
   const value = route.params.workspaceId
   return Array.isArray(value) ? value[0] : value
 }
@@ -18,6 +19,14 @@ const readWorkspaceId = (route: WorkspaceRouteLike): string | undefined => {
  * 取自目标路由参数；不在工作空间上下文下时返回 undefined。
  */
 export const getWorkspaceId = (): string | undefined => (hasRouteWorkspace ? routeWorkspaceId : readWorkspaceId(router.currentRoute.value))
+
+/** 读取 System 资源管理路由中的资源所属工作空间。 */
+export const getResourceWorkspaceId = (): string | undefined => {
+  const route = router.currentRoute.value
+  if (route.meta.resourceScope !== 'system-resource') return
+  const workspaceId = route.params.workspaceId
+  return typeof workspaceId === 'string' && workspaceId ? workspaceId : undefined
+}
 
 /**
  * 在给定路由的工作空间上下文内执行回调，期间 getWorkspaceId 使用该路由的 workspaceId。

@@ -34,14 +34,14 @@ const router = useRouter()
 function handleOpenKnowledge(knowledge: KnowledgeItem) {
   void router.push({
     name: 'system-resource-knowledge-detail',
-    params: { knowledgeId: knowledge.id, type: KNOWLEDGE_TYPE_MAP[knowledge.type] },
+    params: { knowledgeId: knowledge.id, type: KNOWLEDGE_TYPE_MAP[knowledge.type], workspaceId: knowledge.workspace_id },
   })
 }
 
 function handleOpenKnowledgeSetting(knowledge: KnowledgeItem) {
   void router.push({
     name: knowledge.type === KNOWLEDGE_TYPE.BASE ? 'system-resource-knowledge-setting' : 'system-resource-knowledge-base-setting',
-    params: { knowledgeId: knowledge.id, type: KNOWLEDGE_TYPE_MAP[knowledge.type] },
+    params: { knowledgeId: knowledge.id, type: KNOWLEDGE_TYPE_MAP[knowledge.type], workspaceId: knowledge.workspace_id },
   })
 }
 

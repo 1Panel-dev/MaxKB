@@ -7,7 +7,6 @@ import type { ApplicationDetail, ModelItem, ModelProviderItem, ToolItem } from '
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 import type { FormInstance } from 'element-plus'
-import type { Ref } from 'vue'
 import PromptGenerate from '@/workflow-canvas/component/PromptGenerate.vue'
 import ThinkingSetting from '@/workflow-canvas/component/ThinkingSetting.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
@@ -18,6 +17,7 @@ import { handleNodeWheel, isLastNode } from '@/workflow-canvas/core/utils'
 import { useWorkflowStore } from '@/workflow-canvas/store'
 import { WorkflowMode } from '@/workflow-canvas/types'
 import ResourceSetting from './component/resource-setting/index.vue'
+import { getResourceWorkspaceId } from '@/utils/resource-context'
 
 const { t } = useI18n({ useScope: 'global' })
 
@@ -26,9 +26,8 @@ defineOptions({ name: 'WorkflowAiChatNode' })
 const getModel = inject('getModel') as () => WorkflowNodeModel
 const resourceScope = (inject('resourceScope') as string) || 'workspace'
 const workflowMode = inject<WorkflowMode>('workflowMode', WorkflowMode.Application)
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
 const model = getModel()
-const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
+const store = useWorkflowStore(resourceScope)
 
 const formRef = useTemplateRef<FormInstance>('formRef')
 
@@ -155,7 +154,7 @@ function loadResourceOptions() {
   store.getSharedSkillToolList().then((tools) => (sharedSkillOptions.value = tools))
   store.getAllApplication().then((applications) => (applicationOptions.value = applications))
 }
-watch(() => resourceWorkspaceId.value, loadResourceOptions, { immediate: true })
+watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
 </script>
 
 <template>

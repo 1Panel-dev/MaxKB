@@ -154,16 +154,15 @@ System 共享资源的工具菜单通过 `store.force.getToolListWithShared` 查
 
 ### 资源查询（`store/`）
 
-`useWorkflowStore(resourceScope, getResourceWorkspaceId?)` 是画布资源接口适配器，不是 Pinia Store。它自动收集 `store/api/*/index.ts`，
+`useWorkflowStore(resourceScope)` 是画布资源接口适配器。它自动收集 `store/api/*/index.ts`，
 查询方法按范围、方法与查询参数缓存结果并复用在途请求；`store.force.xxx()` 跳过已完成缓存，仍复用同键在途请求。
 `WorkflowCanvas` 卸载时调用 `clearWorkflowStoreCache()` 清空缓存，同一画布内同一查询只请求一次，退出画布后不保留。退出前未返回的请求结果不写回缓存；失败请求不缓存，下次调用重新查询。
 `getAllApplication(folderId?)` 查询已发布智能体。Workspace 传入 `folder_id`，未指定目录时使用
 `FOLDER_ENTRY_ID.ALL`；System 资源管理传入资源所属空间的 `workspace_id`，所属空间未就绪时返回空数组；
 未适配智能体查询的范围返回空数组。
-三类工作流及简易智能体设置通过 `resourceWorkspaceId` 注入资源详情所属工作空间的响应式值。
-工具菜单和 MCP 选择将读取函数传入 Store；System 资源管理工具查询携带该 `workspace_id`，
-详情未加载时不查询，缓存与在途请求按工作空间隔离；Workspace 和 System 共享沿用原查询参数。
-工具和智能体菜单在详情所属工作空间变化后重新查询。
+三类工作流及简易智能体设置通过 System 资源管理路由 `/system/resource/workspace/:workspaceId/…` 读取资源所属工作空间。
+Store 从当前路由获取 System 资源管理工具查询的 `workspace_id`，并按工作空间区分缓存与在途请求。
+工具和智能体菜单在路由中的所属工作空间变化后重新查询。
 `postPromptGenerate` 与 `postChatCompletion` 是流式方法，始终直接转发到对应范围的 Model API，不缓存或去重；
 通过普通 Store 或 `force` 调用都会发起新请求，返回独立的 Response 流。
 模型选项统一调用 `store.getModelListWithShared(query)`，由对应范围 API 查询；Workspace 和
@@ -347,7 +346,7 @@ LLM 节点的工具声明由 `llm-node/component/ToolsSetting.vue` 维护，导�
 AI 对话节点的 `component/resource-setting` 仅渲染技能卡片内的 MCP、工具、Skills 和智能体分组，
 各分组直接在入口使用 `MkCollapse`，普通列表区直接维护，仅选择弹窗独立封装。
 工具和 Skills 的添加入口复用 `SelectToolDialog`，智能体入口使用 `SelectApplicationDialog`；
-工具选择从 `resourceWorkspaceId` 注入读取详情所属空间，通过 `workspaceId` 传给弹窗，简易智能体与 AI 对话节点共用此流程。
+资源选择弹窗从 System 资源管理路由读取所属工作空间，简易智能体与 AI 对话节点共用此流程。
 System 共享资源不展示智能体分组，也不挂载智能体选择弹窗。
 Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。确认后只更新执行用的
 ID 数组，不在节点中保存回显快照；节点加载时清除旧数据遗留的 `tool_list`、`skill_tool_list`、
@@ -361,7 +360,7 @@ AI 对话节点的回显选项来自工作流 Store。`getToolList` / `getSkillT
 `workspace_id`，空间未就绪时返回空数组）；`getSharedToolList` / `getSharedSkillToolList` 通过
 `getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组。
 智能体选项通过 `getAllApplication()` 查询。自有与共享工具分别缓存和存储，传给资源设置时合并；
-节点在 `resourceWorkspaceId` 就绪或切换时重新加载。
+节点在资源所属工作空间就绪或切换时重新加载。
 
 AI 对话节点的提示词、历史记录、视觉理解和输出思考表单直接在节点入口维护，统一使用全局
 `MdEditorMagnify` 和节点表单样式。AI 对话、LLM、图片理解和视频理解的系统提示词生成统一使用
@@ -595,8 +594,7 @@ AI 生成的 validate 工具复用同一入口（`collectWorkflowValidationError
 模型选择支持参数设置，不提供添加模型入口；优先沿用默认 LLM 的参数，切换模型加载对应默认参数。
 模型及参数经 `AgentBindings.getModel` 在每轮补全前读取，父 agent 和委派的子 agent 共用，并通过 `model_params_setting` 传入补全请求；
 会话中切换模型保留上下文，下一轮补全即生效；生成运行中模型选择禁用。
-面板从 `resourceWorkspaceId` 注入读取资源所属空间，以 `AgentBindings.getResourceWorkspaceId` 传给节点 agent，
-资源查询经 `useWorkflowStore(resourceScope, getResourceWorkspaceId)` 与节点回显、选择弹窗保持同一查询范围。
+AI 生成通过 `useWorkflowStore(resourceScope)` 查询资源，与节点回显、选择弹窗使用同一查询范围。
 
 | 位置            | 职责                                                     |
 | --------------- | -------------------------------------------------------- |

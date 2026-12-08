@@ -8,7 +8,6 @@ import type { FormFieldLabel } from '@/components/mk-dynamics-form/type'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { BaseNodeModel } from '@logicflow/core'
 import type { FormInstance } from 'element-plus'
-import type { Ref } from 'vue'
 import { TOOL_TYPE } from '@/api/enums'
 import TooltipLabel from '@/components/mk-dynamics-form/items/label/TooltipLabel.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
@@ -39,8 +38,7 @@ const mcpResource = MCP_RESOURCE[workflowMode] ?? MCP_RESOURCE[WorkflowMode.Appl
 const mcpResourceType = mcpResource.type
 const mcpResourceId = mcpResource.id() || ''
 
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
-const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
+const store = useWorkflowStore(resourceScope)
 
 interface SchemaProperty {
   description?: string

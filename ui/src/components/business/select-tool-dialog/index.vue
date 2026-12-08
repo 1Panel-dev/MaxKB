@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { FolderItem, ToolItem, ToolType } from '@/api/types'
@@ -15,11 +16,12 @@ import { useStore } from '@/stores'
 import { isSystemResource, isSystemSharedResource, isWorkspaceResource } from '@/utils/resource-context'
 
 const { t } = useI18n({ useScope: 'global' })
+const route = useRoute()
 const { auth } = useStore()
 
 defineOptions({ name: 'SelectToolDialog' })
 
-const props = withDefaults(defineProps<{ excludedIds?: string[]; title?: string; toolTypes?: ToolType[]; workspaceId?: string | null }>(), {
+const props = withDefaults(defineProps<{ excludedIds?: string[]; title?: string; toolTypes?: ToolType[] }>(), {
   excludedIds: () => [],
   toolTypes: () => [TOOL_TYPE.CUSTOM, TOOL_TYPE.WORKFLOW, TOOL_TYPE.INTERNAL],
 })
@@ -38,6 +40,7 @@ const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTre
 
 const isWorkspaceScope = computed(() => isWorkspaceResource())
 const isSystemResourceScope = computed(() => isSystemResource())
+const workspaceId = computed(() => (isSystemResourceScope.value ? route.params.workspaceId : undefined))
 
 const selectedToolIds = computed(() => selectedTool.value.map(({ id }) => id))
 
@@ -50,7 +53,7 @@ function toggleTool(tool: ToolItem) {
 // 每次查询一次加载全部结果。
 function refreshTool() {
   toolOptions.value = []
-  if (isSystemResourceScope.value && !props.workspaceId) return Promise.resolve()
+  if (isSystemResourceScope.value && !workspaceId.value) return Promise.resolve()
   loading.value = true
   appliedSearchKeyword.value = searchKeyword.value.trim()
   const folderId = currentFolder.value.id
@@ -64,7 +67,7 @@ function refreshTool() {
         : ToolApi
   const query = {
     tool_type_list: props.toolTypes,
-    ...(isSystemResourceScope.value ? { workspace_id: props.workspaceId } : {}),
+    ...(isSystemResourceScope.value ? { workspace_id: workspaceId.value } : {}),
     ...(!isSharedFolder && (isWorkspaceScope.value || (isSystemResourceScope.value && folderId !== FOLDER_ENTRY_ID.ALL))
       ? { folder_id: folderId }
       : {}),
@@ -108,12 +111,9 @@ function open(tool: (Partial<ToolItem> & { id: string })[]) {
   void refreshTool()
 }
 
-watch(
-  () => props.workspaceId,
-  () => {
-    if (visible.value && isSystemResourceScope.value) void refreshTool()
-  },
-)
+watch(workspaceId, () => {
+  if (visible.value && isSystemResourceScope.value) void refreshTool()
+})
 
 function submit() {
   emit('submit', cloneDeep(selectedTool.value))

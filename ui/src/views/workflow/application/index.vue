@@ -57,10 +57,6 @@ const workflowRef = useTemplateRef<InstanceType<typeof WorkflowCanvas>>('workflo
 
 /* 智能体工作流加载与保存 */
 const applicationDetail = ref<ApplicationDetail>()
-provide(
-  'resourceWorkspaceId',
-  computed(() => applicationDetail.value?.workspace_id),
-)
 const loading = ref(false)
 const savedWorkflow = ref<LogicFlow.GraphData>()
 const saveTime = ref<Date | string>()

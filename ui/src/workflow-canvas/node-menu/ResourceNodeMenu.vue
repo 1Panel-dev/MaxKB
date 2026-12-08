@@ -5,7 +5,6 @@ import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { NodeMenuItem, NodeMenuResourceSource } from './types'
 import type { ApplicationDetail, ApplicationType, FolderItem, ToolItem, ToolType } from '@/api/types'
-import type { Ref } from 'vue'
 import { RESOURCE_TYPE, TOOL_SCOPE, TOOL_TYPE } from '@/api/enums'
 import SharedToolApi from '@/api/admin/workspace/shared/tool'
 import FolderTree from '@/components/business/folder-tree/index.vue'
@@ -16,6 +15,7 @@ import { WorkflowKind } from '@/workflow-canvas/types'
 import { FOLDER_ENTRY_ID } from '@/constants'
 import { useStore } from '@/stores'
 import { isWorkFlow } from '@/utils/common'
+import { getResourceWorkspaceId } from '@/utils/resource-context'
 
 const { t } = useI18n({ useScope: 'global' })
 const { auth } = useStore()
@@ -24,8 +24,7 @@ defineOptions({ name: 'ResourceNodeMenu' })
 
 const route = useRoute()
 const resourceScope = inject<string>('resourceScope', 'workspace')
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
-const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
+const store = useWorkflowStore(resourceScope)
 const isSystemResourceScope = resourceScope === 'system-resource'
 const isSystemSharedScope = resourceScope === 'system-shared'
 const props = defineProps<{
@@ -140,7 +139,7 @@ function loadApplications(folderId?: string) {
 }
 
 function loadResources(folder?: FolderItem) {
-  if (isSystemResourceScope && !resourceWorkspaceId.value) return
+  if (isSystemResourceScope && !getResourceWorkspaceId()) return
 
   const selectedFolderId = folder?.id ?? (isSystemResourceScope ? currentFolderId.value : undefined)
   const folderId = isSystemResourceScope && selectedFolderId === FOLDER_ENTRY_ID.ALL ? undefined : selectedFolderId
@@ -160,9 +159,9 @@ function handleNodeDragStart(event: PointerEvent, node: NodeMenuItem) {
 }
 
 if (isSystemResourceScope) {
-  // 资源详情返回所属空间后，再按当前目录加载资源。
+  // 路由带上资源所属空间后，再按当前目录加载资源。
   watch(
-    resourceWorkspaceId,
+    getResourceWorkspaceId,
     (workspaceId, previousWorkspaceId) => {
       resourceItems.value = []
       if (!workspaceId) return

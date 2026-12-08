@@ -57,7 +57,7 @@ function createDocumentDetailContext() {
     const documentList = {
       name: `${scope}-knowledge-document-list`,
       params: {
-        ...(scope === 'workspace' || scope === 'workspace-shared' ? { workspaceId: route.params.workspaceId } : {}),
+        ...(route.params.workspaceId ? { workspaceId: route.params.workspaceId } : {}),
         knowledgeId: String(route.params.knowledgeId ?? ''),
         type: route.params.type,
       },

@@ -51,7 +51,10 @@ function toChat(application: ApplicationDetail) {
 }
 
 function handleOpenApplication(application: ApplicationDetail) {
-  void router.push({ name: 'system-resource-application-detail', params: { applicationId: application.id, type: application.type } })
+  void router.push({
+    name: 'system-resource-application-detail',
+    params: { applicationId: application.id, type: application.type, workspaceId: application.workspace_id },
+  })
 }
 
 /* 工具分页与筛选 */

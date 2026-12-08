@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 import type { McpSetting, McpSource } from '../../types'
 import type { ToolItem } from '@/api/types'
 import type { FormInstance } from 'element-plus'
-import type { Ref } from 'vue'
 import { TOOL_SCOPE, TOOL_TYPE } from '@/api/enums'
 import { useWorkflowStore } from '@/workflow-canvas/store'
 import { MsgError } from '@/utils/message'
@@ -15,8 +14,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 const emit = defineEmits<{ submit: [setting: McpSetting]; loaded: [tools: ToolItem[]] }>()
 const resourceScope = inject<string>('resourceScope', 'workspace')
-const resourceWorkspaceId = inject<Ref<string | null | undefined>>('resourceWorkspaceId', ref())
-const store = useWorkflowStore(resourceScope, () => resourceWorkspaceId.value)
+const store = useWorkflowStore(resourceScope)
 
 const MCP_SERVER_EXAMPLE = `{
   "math": {

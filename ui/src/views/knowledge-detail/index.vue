@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, provide, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { KnowledgeDetail } from '@/api/types'
 import ResourceDetailLayout from '@/layout/ResourceDetailLayout.vue'
 import { provideKnowledgeDetailContext } from './context'
 import { FOLDER_ENTRY_ID } from '@/constants'
-import { isSystemResource, isSystemSharedResource, isWorkspaceResource, isWorkspaceSharedResource } from '@/utils/resource-context'
+import { getWorkspaceId, isSystemResource, isSystemSharedResource, isWorkspaceResource, isWorkspaceSharedResource } from '@/utils/resource-context'
 
 defineOptions({ name: 'KnowledgeDetailView' })
 
@@ -22,10 +22,6 @@ const { knowledgeId, resourceApi, listRouteName } = provideKnowledgeDetailContex
   knowledge: computed(() => knowledge.value),
   replaceKnowledgeDetail,
 })
-provide(
-  'resourceWorkspaceId',
-  computed(() => knowledge.value?.workspace_id),
-)
 
 const detailSection = computed(() => {
   if (!isSystemResource() && !isWorkspaceResource()) return undefined
@@ -62,7 +58,7 @@ function handleBack() {
 }
 
 watch(
-  [() => route.params.workspaceId, knowledgeId, () => route.meta.resourceScope, detailSection],
+  [getWorkspaceId, knowledgeId, () => route.meta.resourceScope, detailSection],
   () => {
     void loadKnowledgeDetail().catch(() => {})
   },

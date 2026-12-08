@@ -109,7 +109,7 @@ function handleToolUpdate(tool: ToolItem) {
 }
 
 function handleOpenWorkflow(tool: ToolItem, event: MouseEvent) {
-  const target = { name: 'system-resource-workflow-tool', params: { toolId: tool.id } }
+  const target = { name: 'system-resource-workflow-tool', params: { toolId: tool.id, workspaceId: tool.workspace_id } }
   if (event.ctrlKey || event.metaKey) {
     window.open(router.resolve(target).href)
     return

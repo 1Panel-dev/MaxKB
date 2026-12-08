@@ -442,7 +442,7 @@ export function getApplicationsTool(bindings: AgentBindings): AgentTool {
       '它的入参（工作流智能体的开始节点字段）在新增后的返回结果里可见，需要逐个用引用绑定（不支持常量）。',
     parameters: { type: 'object', properties: {} },
     apply: async () => {
-      const applications = await useWorkflowStore(bindings.resourceScope, bindings.getResourceWorkspaceId).getAllApplication()
+      const applications = await useWorkflowStore(bindings.resourceScope).getAllApplication()
       const currentApplicationId = bindings.workflowMode === WorkflowMode.Application || bindings.workflowMode === WorkflowMode.ApplicationLoop ? bindings.resourceId : undefined
       return applications.filter((application) => application.id !== currentApplicationId).map((application) => ({ id: application.id, name: application.name, desc: application.desc }))
     },

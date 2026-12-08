@@ -47,7 +47,7 @@ import SharedScheduledSyncApi from '@/api/admin/workspace/shared/knowledge/sched
 import SharedTagsApi from '@/api/admin/workspace/shared/knowledge/tags'
 import SharedTermbaseApi from '@/api/admin/workspace/shared/knowledge/termbase'
 import { MsgWarning } from '@/utils/message'
-import { getResourceScope, isWorkspaceResource, isWorkspaceSharedResource } from '@/utils/resource-context'
+import { getResourceScope, isWorkspaceResource } from '@/utils/resource-context'
 
 /** 共有方法保持必填，仅部分范围提供的方法按真实缺失情况标记为可选。 */
 type ApiKeys<Api> = Api extends unknown ? keyof Api : never
@@ -226,7 +226,7 @@ function createKnowledgeDetailContext(state: KnowledgeDetailState): KnowledgeDet
   })
   const routeParams = computed(() => {
     const knowledgeId = String(route.params.knowledgeId ?? '')
-    return isWorkspaceResource() || isWorkspaceSharedResource() ? { workspaceId: route.params.workspaceId, knowledgeId } : { knowledgeId }
+    return route.params.workspaceId ? { workspaceId: route.params.workspaceId, knowledgeId } : { knowledgeId }
   })
   return {
     ...state,

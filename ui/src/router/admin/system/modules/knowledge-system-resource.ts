@@ -25,7 +25,7 @@ function firstAccessibleDetail(params: RouteParamsGeneric) {
 /** System 知识库详情路由，由 System 汇总并继承系统布局。 */
 export const systemResourceKnowledgeRoutes: RouteRecordRaw[] = [
   {
-    path: '/system/resource/knowledge/:knowledgeId/:type',
+    path: '/system/resource/workspace/:workspaceId/knowledge/:knowledgeId/:type',
     name: 'system-resource-knowledge-detail',
     component: () => import('@/views/knowledge-detail/index.vue'),
     redirect: (to) => firstAccessibleDetail(to.params),
@@ -88,7 +88,7 @@ export const systemResourceKnowledgeRoutes: RouteRecordRaw[] = [
           if (to.params.type === KNOWLEDGE_TYPE_KEY.WORKFLOW) {
             return {
               name: 'system-resource-workflow-knowledge',
-              params: { knowledgeId: to.params.knowledgeId },
+              params: { knowledgeId: to.params.knowledgeId, workspaceId: to.params.workspaceId },
               query: to.query,
               hash: to.hash,
             }
@@ -239,7 +239,7 @@ export const systemResourceKnowledgeRoutes: RouteRecordRaw[] = [
     ],
   },
   {
-    path: '/system/resource/knowledge/:knowledgeId/:type/document/:documentId',
+    path: '/system/resource/workspace/:workspaceId/knowledge/:knowledgeId/:type/document/:documentId',
     name: 'system-resource-knowledge-paragraph',
     component: () => import('@/views/document-detail/index.vue'),
     meta: {

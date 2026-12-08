@@ -119,8 +119,6 @@ export interface AgentBindings {
   resourceScope: string
   /** 画布所属资源 id（应用 / 工具 / 知识库），MCP 等按资源查询的接口使用 */
   resourceId?: string
-  /** 读取画布资源所属工作空间，传给 useWorkflowStore；系统资源管理按它查询自有工具与 Skills */
-  getResourceWorkspaceId?: () => string | null | undefined
   /** 事件树层级路径（顶层=[]） */
   position?: string[]
   /** 循环轮次上限 */

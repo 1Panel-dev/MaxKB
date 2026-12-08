@@ -135,9 +135,7 @@ function handleGoToDocuments() {
     .push({
       name: `${route.meta.resourceScope}-knowledge-document-list`,
       params: {
-        ...(route.meta.resourceScope === 'workspace' || route.meta.resourceScope === 'workspace-shared'
-          ? { workspaceId: route.params.workspaceId }
-          : {}),
+        ...(route.params.workspaceId ? { workspaceId: route.params.workspaceId } : {}),
         knowledgeId: props.knowledgeId,
         type: KNOWLEDGE_TYPE_KEY.WORKFLOW,
       },

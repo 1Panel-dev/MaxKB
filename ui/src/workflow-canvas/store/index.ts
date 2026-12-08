@@ -14,6 +14,7 @@ import type {
 import { TOOL_TYPE } from '@/api/enums'
 import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { t } from '@/locales'
+import { getResourceWorkspaceId } from '@/utils/resource-context'
 
 export interface McpTool {
   args_schema: Record<string, unknown>
@@ -95,7 +96,7 @@ export function clearWorkflowStoreCache() {
   pendingMap.forEach((pending) => pending.clear())
 }
 
-export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?: () => string | null | undefined): WorkflowStore {
+export function useWorkflowStore(resourceScope: string): WorkflowStore {
   const api: ApiModule | undefined = apiMap[resourceScope]
   if (!api) {
     throw new Error(`[useWorkflowStore] unknown resourceScope: "${resourceScope}"`)
@@ -131,25 +132,23 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
     return promise
   }
 
-  // Workspace 默认查询全部，System 资源管理附带资源所属空间。
-  function buildOwnToolQuery(query: Dict<unknown>): Dict<unknown> | null {
-    if (resourceScope === 'workspace') return { ...query, folder_id: query.folder_id ?? FOLDER_ENTRY_ID.ALL }
+  // System 资源管理的工具列表按资源所属工作空间查询。
+  function buildToolScopeQuery(query?: Dict<unknown>): Dict<unknown> | null | undefined {
     if (resourceScope !== 'system-resource') return query
-    const workspaceId = getResourceWorkspaceId?.()
-    if (getResourceWorkspaceId && !workspaceId) return null
-    return workspaceId ? { ...query, workspace_id: workspaceId } : query
+    const workspaceId = getResourceWorkspaceId()
+    return workspaceId ? { ...query, workspace_id: workspaceId } : null
   }
 
   // 智能体查询范围：Workspace 未指定目录时查全部；System 资源管理按资源所属空间查询，未确定空间时不查询。
   function buildApplicationScopeQuery(folderId?: string): Dict<unknown> | null {
     if (resourceScope === 'workspace') return { folder_id: folderId || FOLDER_ENTRY_ID.ALL }
     if (resourceScope !== 'system-resource') return {}
-    const workspaceId = getResourceWorkspaceId?.()
+    const workspaceId = getResourceWorkspaceId()
     return workspaceId ? { workspace_id: workspaceId, ...(folderId && folderId !== workspaceId ? { folder_id: folderId } : {}) } : null
   }
 
   function getOwnTools(query: Dict<unknown>, force: boolean): Promise<ToolItem[]> {
-    const toolQuery = buildOwnToolQuery(query)
+    const toolQuery = resourceScope === 'workspace' ? { ...query, folder_id: query.folder_id ?? FOLDER_ENTRY_ID.ALL } : buildToolScopeQuery(query)
     if (!requestApi.getAllTool || !toolQuery) return Promise.resolve([])
     return withCache(`tool-all:${JSON.stringify(toolQuery)}`, () => requestApi.getAllTool!(toolQuery), force)
   }
@@ -192,10 +191,8 @@ export function useWorkflowStore(resourceScope: string, getResourceWorkspaceId?:
         )
       },
       getToolListWithShared(query?: Dict<unknown>): Promise<ToolItem[]> {
-        if (!requestApi.getToolListWithShared) return Promise.resolve([])
-        const workspaceId = getResourceWorkspaceId?.()
-        if (resourceScope === 'system-resource' && getResourceWorkspaceId && !workspaceId) return Promise.resolve([])
-        const toolQuery = resourceScope === 'system-resource' && workspaceId ? { ...query, workspace_id: workspaceId } : query
+        const toolQuery = buildToolScopeQuery(query)
+        if (!requestApi.getToolListWithShared || toolQuery === null) return Promise.resolve([])
         return withCache(`tool-list:${JSON.stringify(toolQuery ?? {})}`, () => requestApi.getToolListWithShared!(toolQuery), force)
       },
       getAllTool(query: Dict<unknown> = {}): Promise<ToolItem[]> {

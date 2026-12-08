@@ -69,6 +69,7 @@ function refreshKnowledge() {
   const query = appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}
 
   let request: Promise<KnowledgeItem[]>
+  // TODO 不应该在这里判断 不止是智能体工作流
   if (isSystemApplicationWorkflow.value) {
     const applicationId = route.params.applicationId
     if (typeof applicationId !== 'string' || !applicationId) return Promise.resolve()
@@ -77,6 +78,8 @@ function refreshKnowledge() {
     // 工作空间：共享目录和普通目录分别使用对应的列表接口。
     request = isSharedFolder ? SharedKnowledgeApi.getAllKnowledge(query) : KnowledgeApi.getAllKnowledge({ ...query, folder_id: folderId })
   } else if (isSystemResourceScope.value) {
+    // TODO 系统管理的接口 应该在这里判断 替换getAllKnowledge
+    // 系统管理
     const { applicationId, knowledgeId, toolId } = route.params
     if (!applicationId && !knowledgeId && !toolId) return Promise.resolve()
     request = SystemKnowledgeApi.getAllKnowledge({

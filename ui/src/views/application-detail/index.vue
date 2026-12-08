@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { ApplicationDetail } from '@/api/types'
 import ResourceDetailLayout from '@/layout/ResourceDetailLayout.vue'
 import { provideApplicationDetailContext } from './context'
-import { isWorkspaceResource } from '@/utils/resource-context'
+import { getWorkspaceId, isWorkspaceResource } from '@/utils/resource-context'
 
 defineOptions({ name: 'ApplicationDetailView' })
 /**
@@ -43,7 +43,7 @@ function refreshApplicationDetail(showLoading = true) {
   return requestApi
     .getApplicationDetail(currentApplicationId)
     .then((applicationDetail) => {
-      replaceApplicationDetail(applicationDetail)
+      if (applicationId.value === currentApplicationId) replaceApplicationDetail(applicationDetail)
     })
     .finally(() => {
       if (showLoading) loading.value = false
@@ -51,7 +51,7 @@ function refreshApplicationDetail(showLoading = true) {
 }
 
 watch(
-  [() => route.params.workspaceId, applicationId, () => route.meta.resourceScope],
+  [getWorkspaceId, applicationId, () => route.meta.resourceScope],
   () => {
     application.value = undefined
     void refreshApplicationDetail().catch(() => {})

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationAccessToken } from '@/api/types'
 import type { ResourceDetailPageProps } from '@/layout/ResourceDetailLayout.vue'
@@ -15,7 +14,7 @@ import ButtonDisplaySetting from './display-setting/ButtonDisplaySetting.vue'
 import ButtonEmbedThirdParty from './embed-third-party/ButtonEmbedThirdParty.vue'
 import { copyText } from '@/utils/clipboard'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
-import { isSystemResource } from '@/utils/resource-context.ts'
+import { getWorkspaceId, isSystemResource } from '@/utils/resource-context.ts'
 import perm from '@/permission/index.ts'
 
 defineOptions({ name: 'ApplicationOverviewView' })
@@ -24,8 +23,7 @@ defineProps<ResourceDetailPageProps>()
 defineExpose({ hideHeader: true })
 
 /* 当前智能体的详情、监控与用户排行 */
-const route = useRoute()
-const workspaceId = computed(() => String(route.params.workspaceId ?? ''))
+const workspaceId = computed(() => getWorkspaceId() ?? '')
 const { application, applicationId, resourceApi } = useApplicationDetailContext()
 
 type ApplicationOverviewPermissionMethod =
