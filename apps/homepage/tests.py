@@ -1,7 +1,10 @@
+import io
 import uuid
 
 from django.test import TestCase
 from django.utils import timezone
+from django.utils.translation import override
+from openpyxl import load_workbook
 
 from application.models import Application, ApplicationChatUserStats, ApplicationFolder, Chat, ChatRecord
 from common.auth.constants.role_constants import RoleConstants
@@ -119,3 +122,72 @@ class ApplicationMonitoringTests(TestCase):
         self.assertEqual(trend[0]["chat_record_count"], 1)
         self.assertEqual(trend[0]["customer_num"], 1)
         self.assertEqual(trend[0]["customer_added_count"], 1)
+
+    @override("zh-cn")
+    def test_ranking_exports_match_frontend_headers(self):
+        expected_headers = {
+            HomePageSerializer.ApplicationTokensRanking: (
+                "排名",
+                "智能体名称",
+                "Tokens 消耗",
+                "对话次数",
+                "占比",
+                "活跃用户",
+                "均 Tokens/轮",
+            ),
+            HomePageSerializer.ApplicationQuestionRanking: (
+                "排名",
+                "智能体名称",
+                "对话次数",
+                "占比",
+                "活跃用户",
+                "人均对话轮次",
+            ),
+            HomePageSerializer.ApplicationUserTokenRanking: (
+                "排名",
+                "用户",
+                "Tokens 消耗",
+                "对话次数",
+                "占比",
+                "均 Tokens/轮",
+            ),
+        }
+        for serializer_class, expected in expected_headers.items():
+            with self.subTest(serializer=serializer_class.__name__):
+                response = serializer_class(
+                    data={
+                        "workspace_id": self.workspace_id,
+                        "user_id": self.user.id,
+                        "start_time": self.today,
+                        "end_time": self.today,
+                    }
+                ).export(self.auth)
+                workbook = load_workbook(io.BytesIO(response.content), read_only=True)
+
+                headers = next(workbook.active.iter_rows(values_only=True))
+
+                self.assertEqual(headers, expected)
+
+    @override("zh-cn")
+    def test_tokens_ranking_exports_put_conversations_before_proportion(self):
+        for serializer_class in (
+            HomePageSerializer.ApplicationTokensRanking,
+            HomePageSerializer.ApplicationUserTokenRanking,
+        ):
+            with self.subTest(serializer=serializer_class.__name__):
+                response = serializer_class(
+                    data={
+                        "workspace_id": self.workspace_id,
+                        "user_id": self.user.id,
+                        "start_time": self.today,
+                        "end_time": self.today,
+                    }
+                ).export(self.auth)
+                workbook = load_workbook(io.BytesIO(response.content), read_only=True)
+
+                rows = workbook.active.iter_rows(values_only=True)
+                next(rows)
+                first_row = next(rows)
+
+                self.assertEqual(first_row[3], "1")
+                self.assertEqual(first_row[4], 100)

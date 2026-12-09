@@ -30,7 +30,7 @@ from django.db.models import (
 from django.db.models.functions import Cast, Coalesce, RowNumber
 from django.http import HttpResponse
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _, gettext
+from django.utils.translation import gettext_lazy as _, pgettext
 from rest_framework import serializers
 
 from application.models import Application, ApplicationChatUserStats, Chat, ChatRecord
@@ -317,12 +317,12 @@ class HomePageSerializer(serializers.Serializer):
             workbook = openpyxl.Workbook(write_only=True)
             worksheet = workbook.create_sheet(title="Sheet1")
             headers = [
-                gettext("ranking"),
-                gettext("User Name"),
-                gettext("Token consumption"),
-                gettext("proportion"),
-                gettext("number of questions"),
-                gettext("Average tokens per request"),
+                pgettext("ranking export", "Rank"),
+                pgettext("ranking export", "User"),
+                pgettext("ranking export", "Token usage"),
+                pgettext("ranking export", "Chats"),
+                pgettext("ranking export", "Share"),
+                pgettext("ranking export", "Avg. Tokens/round"),
             ]
             worksheet.append(headers)
             index = 0
@@ -336,8 +336,8 @@ class HomePageSerializer(serializers.Serializer):
                     index,
                     username,
                     format_token_number(total_tokens),
-                    _proportion_percentage(total_tokens, token_count),
                     number_format(chat_record_count),
+                    _proportion_percentage(total_tokens, token_count),
                     format_token_number(_round_ratio(total_tokens, chat_record_count)),
                 ]
                 worksheet.append(row)
@@ -477,12 +477,12 @@ class HomePageSerializer(serializers.Serializer):
             workbook = openpyxl.Workbook(write_only=True)
             worksheet = workbook.create_sheet(title="Sheet1")
             headers = [
-                gettext("ranking"),
-                gettext("Application Name"),
-                gettext("number of questions"),
-                gettext("proportion"),
-                gettext("active users"),
-                gettext("Average Number of Conversation Turns per Person"),
+                pgettext("ranking export", "Rank"),
+                pgettext("ranking export", "Agent name"),
+                pgettext("ranking export", "Chats"),
+                pgettext("ranking export", "Share"),
+                pgettext("ranking export", "Active users"),
+                pgettext("ranking export", "Rounds per user"),
             ]
             worksheet.append(headers)
             index = 0
@@ -596,13 +596,13 @@ class HomePageSerializer(serializers.Serializer):
             workbook = openpyxl.Workbook(write_only=True)
             worksheet = workbook.create_sheet(title="Sheet1")
             headers = [
-                gettext("ranking"),
-                gettext("Application Name"),
-                gettext("Token consumption"),
-                gettext("proportion"),
-                gettext("number of questions"),
-                gettext("active users"),
-                gettext("Average tokens per request"),
+                pgettext("ranking export", "Rank"),
+                pgettext("ranking export", "Agent name"),
+                pgettext("ranking export", "Token usage"),
+                pgettext("ranking export", "Chats"),
+                pgettext("ranking export", "Share"),
+                pgettext("ranking export", "Active users"),
+                pgettext("ranking export", "Avg. Tokens/round"),
             ]
             worksheet.append(headers)
             index = 0
@@ -614,8 +614,8 @@ class HomePageSerializer(serializers.Serializer):
                     index,
                     item.name,
                     format_token_number(total_tokens),
-                    _proportion_percentage(total_tokens, tokens_total),
                     number_format(chat_record_count_total),
+                    _proportion_percentage(total_tokens, tokens_total),
                     number_format(item.chat_user_count),
                     format_token_number(_round_ratio(total_tokens, chat_record_count_total)),
                 ]
