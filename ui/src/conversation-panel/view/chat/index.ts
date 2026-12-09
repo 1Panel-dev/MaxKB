@@ -1,5 +1,6 @@
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { omit } from 'lodash'
 import type { ShareLinkStore } from '../../components/message-list/share/index'
 import type { ConversationApiAdapter, ConversationAppInfo } from '../../core/types'
 import type { GetChatUserProfile, GetFileRequestHeaders } from '../index'
@@ -34,6 +35,8 @@ export interface ChatConversationRouting {
   replaceChatId: (chatId: string) => void
   /** 地址栏参数，作为接口传参来源。 */
   getRouteQuery: () => LocationQuery
+  /** 从地址中移除指定参数，不新增历史记录。 */
+  removeRouteQuery: (key: string) => void
 }
 
 /** 单应用对话：智能体 ID 取自守卫写入的应用认证前置配置，会话地址为 /:accessToken/c/:chatId。 */
@@ -53,6 +56,7 @@ function useApplicationChatRouting(): ChatConversationRouting {
       )
     },
     getRouteQuery: () => route.query,
+    removeRouteQuery: (key) => void router.replace({ query: omit(route.query, key) }),
   }
 }
 
@@ -76,7 +80,7 @@ export function createChatFileRequestHeaders(): GetFileRequestHeaders {
  * 当前会话与地址双向同步，切换智能体时重新加载智能体信息与会话。
  */
 export function createChatConversation(routing: ChatConversationRouting = useApplicationChatRouting()): ChatConversationBundle {
-  const { getApplicationId, getRouteChatId, replaceChatId, getRouteQuery } = routing
+  const { getApplicationId, getRouteChatId, replaceChatId, getRouteQuery, removeRouteQuery } = routing
   const { user } = useStore()
 
   const api: ConversationApiAdapter = {
@@ -190,8 +194,31 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
     if (chatId) list.selectConversation(chatId)
     else list.newConversation()
   })
-  // 地址中带会话 ID 时打开该会话
-  if (getRouteChatId()) list.selectConversation(getRouteChatId())
+  // 地址中带会话 ID 时打开该会话；加载完成时已判断并开始续跑未完成的回答
+  const routeConversationLoaded = getRouteChatId() ? list.selectConversation(getRouteChatId()) : undefined
+
+  // 地址带 question 时自动提问一次：先从地址移除，避免写入会话 ID 时保留参数、刷新后重复发送。
+  // 等智能体信息与地址会话加载完成，下一帧用户输入参数表单绑定校验后再发送；
+  // 未发送（上一个回答仍在生成、必填参数未填等）时填入输入框，由用户手动发送。
+  const routeQuestion = getRouteQuery().question
+  if (typeof routeQuestion === 'string' && routeQuestion.trim()) {
+    removeRouteQuery('question')
+    // 构造时智能体信息必定仍在异步加载
+    const appInfoLoaded = new Promise<void>((resolve) => {
+      const stopAppInfo = watch(appInfo, (info) => {
+        if (!info) return
+        stopAppInfo()
+        resolve()
+      })
+    })
+    void Promise.all([appInfoLoaded, routeConversationLoaded])
+      .then(() => nextTick())
+      .then(() => input.sendQuestion(routeQuestion))
+      .catch(() => false)
+      .then((sent) => {
+        if (!sent) input.question.value = routeQuestion.trim()
+      })
+  }
 
   return { appInfo, list, msgs, input, rightSidebar, share }
 }

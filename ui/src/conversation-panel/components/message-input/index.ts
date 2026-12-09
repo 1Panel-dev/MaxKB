@@ -444,24 +444,28 @@ export function createMessageInputStore(deps: MessageInputDeps) {
       })
   }
 
-  /** 由开场白、回答中的快捷问题或 HTML 渲染发起提问；不读取也不清空输入框与暂存附件。 */
-  const sendQuestion = (content: string, options: QuestionOptions = {}) => {
-    if (disabled.value || streamLoading.value || sending.value || !content.trim()) return
+  /**
+   * 由开场白、回答中的快捷问题、HTML 渲染或地址参数发起提问；不读取也不清空输入框与暂存附件。
+   * 返回是否已提交，未提交时由调用方决定是否保留问题。
+   */
+  const sendQuestion = (content: string, options: QuestionOptions = {}): Promise<boolean> => {
+    if (disabled.value || streamLoading.value || sending.value || !content.trim()) return Promise.resolve(false)
     // 校验与截断期间占用发送状态，避免连续触发时重复提交
     sending.value = true
-    userForm
+    return userForm
       .validate()
       .then(async () => {
         if (options.truncateFromRecordId) {
           // 截断期间新建或切换了会话时放弃发送，避免提问发到其他会话
           const resetSignal = composerResetSignal.value
           await deps.truncateMessages?.(options.truncateFromRecordId)
-          if (resetSignal !== composerResetSignal.value) return
+          if (resetSignal !== composerResetSignal.value) return false
         }
         submitQuestion({ ...options.attachments, type: 'QUESTION', content: content.trim() }, options.formData)
+        return true
       })
       // 校验失败由表单提示，截断失败由请求层提示，均不发送
-      .catch(() => {})
+      .catch(() => false)
       .finally(() => (sending.value = false))
   }
 
