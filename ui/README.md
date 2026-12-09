@@ -9,6 +9,7 @@ Chat 包含单应用与门户认证、智能体列表及正式对话，使用独
 ## 本地开发
 
 Node.js 版本要求为 `^22.18.0 || >=24.12.0`，以 `package.json` 的 `engines` 为准。
+项目使用 npm，仓库忽略 `package-lock.json` 和 `pnpm-lock.yaml`。升级间接依赖时，可在 `package.json` 的 `overrides` 中约束版本，并用 `npm ls <包名> --all` 核对安装结果。
 以下命令均在 `ui/` 目录执行：
 
 ```bash
