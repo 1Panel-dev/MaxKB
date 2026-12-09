@@ -178,7 +178,7 @@ defineExpose({ open, close })
       >
         <el-table-column prop="name" :label="t('common.name.label')" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">
-            <!-- // TODO: 资源跳转 -->
+            <!-- TODO: 资源跳转 -->
             <div class="flex-align-center gap-2">
               <ResourceIcon :resource-type="row.resourceType" :type="row.type" :icon="row.icon" :providers="providers" />
               <span>{{ row.name }}</span>
