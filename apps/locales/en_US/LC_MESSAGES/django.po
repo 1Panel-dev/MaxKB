@@ -103,6 +103,42 @@ msgstr "folder id"
 msgid "Application Name"
 msgstr "Agent Name"
 
+msgctxt "ranking export"
+msgid "Rank"
+msgstr "Rank"
+
+msgctxt "ranking export"
+msgid "User"
+msgstr "User"
+
+msgctxt "ranking export"
+msgid "Agent name"
+msgstr "Agent name"
+
+msgctxt "ranking export"
+msgid "Token usage"
+msgstr "Token usage"
+
+msgctxt "ranking export"
+msgid "Chats"
+msgstr "Chats"
+
+msgctxt "ranking export"
+msgid "Share"
+msgstr "Share"
+
+msgctxt "ranking export"
+msgid "Active users"
+msgstr "Active users"
+
+msgctxt "ranking export"
+msgid "Rounds per user"
+msgstr "Rounds per user"
+
+msgctxt "ranking export"
+msgid "Avg. Tokens/round"
+msgstr "Avg. Tokens/round"
+
 #: apps/application/api/application_api.py:90
 #: apps/application/serializers/application.py:394
 #: apps/application/serializers/application.py:548

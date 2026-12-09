@@ -102,6 +102,42 @@ msgstr "文件夾 ID"
 msgid "Application Name"
 msgstr "智能體名稱"
 
+msgctxt "ranking export"
+msgid "Rank"
+msgstr "排名"
+
+msgctxt "ranking export"
+msgid "User"
+msgstr "用戶"
+
+msgctxt "ranking export"
+msgid "Agent name"
+msgstr "智能體名稱"
+
+msgctxt "ranking export"
+msgid "Token usage"
+msgstr "Tokens 消耗"
+
+msgctxt "ranking export"
+msgid "Chats"
+msgstr "對話次數"
+
+msgctxt "ranking export"
+msgid "Share"
+msgstr "佔比"
+
+msgctxt "ranking export"
+msgid "Active users"
+msgstr "活躍用戶"
+
+msgctxt "ranking export"
+msgid "Rounds per user"
+msgstr "人均對話輪次"
+
+msgctxt "ranking export"
+msgid "Avg. Tokens/round"
+msgstr "均 Tokens/輪"
+
 #: apps/application/api/application_api.py:90
 #: apps/application/serializers/application.py:394
 #: apps/application/serializers/application.py:548
