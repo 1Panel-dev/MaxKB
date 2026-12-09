@@ -5,7 +5,6 @@ import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { FolderItem, KnowledgeItem } from '@/api/types'
 import { KNOWLEDGE_SCOPE, RESOURCE_TYPE } from '@/api/enums'
-import SystemApplicationWorkflowApi from '@/api/admin/system/resource-management/application/workflow'
 import SystemKnowledgeApi from '@/api/admin/system/resource-management/knowledge/knowledge'
 import SystemSharedKnowledgeApi from '@/api/admin/system/shared-resources/knowledge/knowledge'
 import KnowledgeApi from '@/api/admin/workspace/knowledge/knowledge'
@@ -37,19 +36,12 @@ const folderTreeRef = useTemplateRef<InstanceType<typeof FolderTree>>('folderTre
 
 const isWorkspaceScope = computed(() => isWorkspaceResource())
 const isSystemResourceScope = computed(() => isSystemResource())
-const isSystemApplicationWorkflow = computed(() => route.name === 'system-resource-workflow-application')
-const folderKnowledge = computed(() => {
-  const folderId = currentFolder.value.id
-  if (!isSystemApplicationWorkflow.value || folderId === FOLDER_ENTRY_ID.ALL) return knowledgeOptions.value
-  if (folderId === FOLDER_ENTRY_ID.SHARED) return knowledgeOptions.value.filter(({ scope }) => scope === KNOWLEDGE_SCOPE.SHARED)
-  return knowledgeOptions.value.filter(({ scope, folder_id }) => scope === KNOWLEDGE_SCOPE.WORKSPACE && folder_id === folderId)
-})
 
 // 与 v2 一致，以首个已选知识库的 Embedding 模型筛选可选资源。
 const selectedKnowledgeIds = computed(() => selectedKnowledge.value.map(({ id }) => id))
 const embeddingModelId = computed(() => selectedKnowledge.value.find((knowledge) => knowledge.embedding_model_id)?.embedding_model_id)
 const filteredKnowledge = computed(() =>
-  folderKnowledge.value.filter(
+  knowledgeOptions.value.filter(
     (knowledge) => knowledge.embedding_model_id && (!embeddingModelId.value || knowledge.embedding_model_id === embeddingModelId.value),
   ),
 )
@@ -69,17 +61,10 @@ function refreshKnowledge() {
   const query = appliedSearchKeyword.value ? { name: appliedSearchKeyword.value } : {}
 
   let request: Promise<KnowledgeItem[]>
-  // TODO 不应该在这里判断 不止是智能体工作流
-  if (isSystemApplicationWorkflow.value) {
-    const applicationId = route.params.applicationId
-    if (typeof applicationId !== 'string' || !applicationId) return Promise.resolve()
-    request = SystemApplicationWorkflowApi.getWorkflowKnowledge(applicationId, query)
-  } else if (isWorkspaceScope.value) {
+  if (isWorkspaceScope.value) {
     // 工作空间：共享目录和普通目录分别使用对应的列表接口。
     request = isSharedFolder ? SharedKnowledgeApi.getAllKnowledge(query) : KnowledgeApi.getAllKnowledge({ ...query, folder_id: folderId })
   } else if (isSystemResourceScope.value) {
-    // TODO 系统管理的接口 应该在这里判断 替换getAllKnowledge
-    // 系统管理
     const { applicationId, knowledgeId, toolId } = route.params
     if (!applicationId && !knowledgeId && !toolId) return Promise.resolve()
     request = SystemKnowledgeApi.getAllKnowledge({
@@ -120,10 +105,6 @@ function refreshResources() {
 function selectFolder(folder?: FolderItem) {
   if (!folder || folder.id === currentFolder.value.id) return
   selectedFolder.value = folder
-  if (isSystemApplicationWorkflow.value) {
-    knowledgeLayoutRef.value?.setScrollTop(0)
-    return
-  }
   void refreshKnowledge()
 }
 
