@@ -362,6 +362,7 @@ AI 对话节点的回显选项来自工作流 Store。`getToolList` / `getSkillT
 通过各范围的 `getAllTool` 查询自有工具和 Skills（Workspace 带根目录 `folder_id`，System 资源管理带
 `workspace_id`，空间未就绪时返回空数组）；`getSharedToolList` / `getSharedSkillToolList` 通过
 `getAllSharedTool` 查询共享目录，仅 Workspace 的专业版和企业版提供，其余返回空数组。
+MCP 回显通过 `getToolListWithShared({ tool_type: 'MCP' })` 加载，与 `McpSettingDialog` 的查询范围一致。
 智能体选项通过 `getAllApplication()` 查询。自有与共享工具分别缓存和存储，传给资源设置时合并；
 节点在资源所属工作空间就绪或切换时重新加载。
 
