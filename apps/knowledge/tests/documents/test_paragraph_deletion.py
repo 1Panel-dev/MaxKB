@@ -7,7 +7,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import openpyxl
-from common.exception.app_exception import AppApiException
+from common.exception.app_exception import AppApiException, AppUnauthorizedFailed
 from django.test import TestCase
 
 from knowledge.models import (
@@ -193,6 +193,36 @@ class ParagraphDeletionTests(TestCase):
                 self.assertIn(disabled.content, values)
                 workbook.close()
         self.assertTrue(Paragraph.objects.filter(id=deleted.id).exists())
+
+    def test_batch_delete_rejects_document_from_another_knowledge(self):
+        other_knowledge = Knowledge.objects.create(name="Other knowledge", desc="", workspace_id="default")
+        other_document = Document.objects.create(knowledge=other_knowledge, name="Other document", char_length=4)
+        paragraph = self.create_paragraph(knowledge=other_knowledge, document=other_document, content="text")
+        scope = {**self.scope, "document_id": str(other_document.id)}
+
+        for paragraph_ids in ([str(paragraph.id)], []):
+            with self.subTest(paragraph_ids=paragraph_ids), self.assertRaises(AppUnauthorizedFailed):
+                ParagraphSerializers.Batch(data=scope).batch_delete({"id_list": paragraph_ids})
+
+        self.assertTrue(Paragraph.objects.filter(id=paragraph.id).exists())
+        other_document.refresh_from_db()
+        self.assertEqual(other_document.char_length, 4)
+        self.delete_vectors.assert_not_called()
+
+    def test_batch_delete_rejects_mixed_knowledge_even_when_document_ids_match(self):
+        manual = self.create_paragraph()
+        synced = self.create_paragraph(origin=ContentOrigin.SYNCED)
+        other_knowledge = Knowledge.objects.create(name="Other knowledge", desc="", workspace_id="default")
+        mismatched = self.create_paragraph(knowledge=other_knowledge)
+        paragraph_ids = [str(row.id) for row in (manual, synced, mismatched)]
+
+        with self.assertRaises(AppUnauthorizedFailed):
+            ParagraphSerializers.Batch(data=self.scope).batch_delete({"id_list": paragraph_ids})
+
+        self.assertEqual(Paragraph.objects.filter(id__in=paragraph_ids, is_active=True).count(), 3)
+        synced.refresh_from_db()
+        self.assertNotEqual(synced.local_state, LocalState.DELETED)
+        self.delete_vectors.assert_not_called()
 
     def test_batch_string_ids_keep_synced_rows_and_delete_manual_rows(self):
         synced = self.create_paragraph(origin=ContentOrigin.SYNCED, source_key="block-1")

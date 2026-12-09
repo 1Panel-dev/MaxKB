@@ -663,21 +663,26 @@ class ParagraphSerializers(serializers.Serializer):
         @transaction.atomic
         def batch_delete(self, instance: Dict, with_valid=True):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Paragraph, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
             paragraph_id_list = instance.get("id_list")
+            knowledge_id = self.data["knowledge_id"]
             document_id = self.data["document_id"]
-            _lock_paragraph_documents(document_id)
-            paragraph_query_set = QuerySet(Paragraph).filter(id__in=paragraph_id_list, document_id=document_id)
-            if paragraph_query_set.count() != len(set(paragraph_id_list)):
-                raise AppApiException(500, _("Paragraph id does not exist"))
-            manual_ids = list(paragraph_query_set.exclude(origin=ContentOrigin.SYNCED).values_list("id", flat=True))
+            if not Document.objects.select_for_update().filter(id=document_id, knowledge_id=knowledge_id).exists():
+                raise AppUnauthorizedFailed(403, _("The document id is incorrect"))
+            paragraph_query_set = QuerySet(Paragraph).filter(
+                id__in=paragraph_id_list, document_id=document_id, knowledge_id=knowledge_id
+            )
+            paragraphs = list(paragraph_query_set.select_for_update().order_by("id").values_list("id", "origin"))
+            if len(paragraphs) != len(paragraph_id_list):
+                raise AppUnauthorizedFailed(403, _("Paragraph id does not exist"))
+            manual_ids = [paragraph_id for paragraph_id, origin in paragraphs if origin != ContentOrigin.SYNCED]
             paragraph_query_set.filter(origin=ContentOrigin.SYNCED).update(
                 local_state=LocalState.DELETED, is_active=False
             )
             paragraph_query_set.filter(id__in=manual_ids).delete()
             delete_problems_and_mappings(manual_ids)
-            update_document_char_length(self.data.get("document_id"))
+            update_document_char_length(document_id)
             # 删除向量库
             delete_embedding_by_paragraph_ids(paragraph_id_list)
             return True
