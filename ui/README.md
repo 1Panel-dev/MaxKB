@@ -61,8 +61,7 @@ OSS 文件接口。前端业务接口需要可用的后端服务。
 
 `npm run lint` 仅调用 `run-s "lint:*"`，尚无对应子脚本。实际检查使用
 `npx eslint <文件或目录>`。
-导入顺序由项目 ESLint 规则检查，使用 `npx eslint <文件或目录> --fix` 自动整理；
-分组与顺序见 [AGENTS.md](AGENTS.md#import-顺序)。
+需要统一整理导入时，按 [导入顺序约定](AGENTS.md#import-顺序) 处理。
 
 默认构建分别输出 `dist/admin/index.html` 和 `dist/chat/index.html`，HTML 由构建插件统一重命名。
 静态资源使用相对路径（`base: './'`）；部署时仍需为 History 路由配置对应入口回退，
