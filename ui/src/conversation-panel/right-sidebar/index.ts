@@ -1,8 +1,8 @@
-import { computed, inject, ref, toValue, watch } from 'vue'
+import { computed, inject, ref } from 'vue'
 import type { ChatRecordMeta } from '../core/types'
 import type { PreviewFile } from './file-preview/index'
 import type { ChatParagraphSource } from '@/api/types'
-import type { InjectionKey, MaybeRefOrGetter, Ref } from 'vue'
+import type { InjectionKey } from 'vue'
 import { createExecutionDetailStore } from './execution-detail/index'
 import { createFilePreviewStore } from './file-preview/index'
 import { createKnowledgeSourceStore } from './knowledge-source/index'
@@ -17,8 +17,9 @@ export const RIGHT_SIDEBAR_PANEL = {
 export type RightSidebarPanel = (typeof RIGHT_SIDEBAR_PANEL)[keyof typeof RIGHT_SIDEBAR_PANEL]
 
 /**
- * 右侧栏宽度：执行详情、知识来源固定 420px；文件预览默认取对话区一半（420px–960px），可拖动调整并记住。
- * 拖动后的宽度至少 420px，并为对话区保留至少 360px；窗口变窄时按当前上限显示，不改写记住的宽度。cqw 以对话布局宽度为基准。
+ * 右侧栏宽度：执行详情、知识来源固定 420px；文件预览默认取主区一半（420px–960px），可拖动调整并记住。
+ * 拖动后的宽度至少 420px，并为对话区保留至少 360px；窗口变窄或展开左侧栏时按当前上限显示，不改写记住的宽度。
+ * cqw 以主区（对话区 + 右侧栏，不含挤压态左侧栏）宽度为基准。
  */
 const RIGHT_SIDEBAR_WIDTH = 420
 const FILE_PREVIEW_DEFAULT_WIDTH = 'clamp(420px, 50cqw, 960px)'
@@ -64,10 +65,10 @@ export function createRightSidebarStore() {
     return `clamp(${FILE_PREVIEW_MIN_WIDTH}px, ${filePreviewWidth.value}px, calc(100cqw - ${CONVERSATION_MIN_WIDTH}px))`
   })
 
-  // 拖动调整文件预览宽度，按当前布局宽度限定范围后记住
-  const resizeRight = (width: number, layoutWidth: number) => {
+  // 拖动调整文件预览宽度，按当前主区宽度限定范围后记住
+  const resizeRight = (width: number, mainWidth: number) => {
     if (!rightResizable.value) return
-    const maxWidth = Math.max(FILE_PREVIEW_MIN_WIDTH, layoutWidth - CONVERSATION_MIN_WIDTH)
+    const maxWidth = Math.max(FILE_PREVIEW_MIN_WIDTH, mainWidth - CONVERSATION_MIN_WIDTH)
     filePreviewWidth.value = Math.round(Math.min(Math.max(width, FILE_PREVIEW_MIN_WIDTH), maxWidth))
     writeFilePreviewWidth(filePreviewWidth.value)
   }
@@ -119,35 +120,6 @@ export function createRightSidebarStore() {
 }
 
 export type RightSidebarStore = ReturnType<typeof createRightSidebarStore>
-
-/**
- * 挤压态下文件预览与左侧栏互相让位，避免对话区被两侧挤窄：
- * 打开文件预览时收起左侧栏，预览关闭或切到其他面板后恢复由预览收起的左侧栏；预览中展开左侧栏则关闭预览。
- * 抽屉态两侧都覆盖在对话区上，不处理。
- */
-export function bindFilePreviewLeftSide(rightSidebar: RightSidebarStore, leftSideOpen: Ref<boolean>, pushMode: MaybeRefOrGetter<boolean>) {
-  const previewOpen = computed(() => rightSidebar.rightSideOpen.value && rightSidebar.panel.value === RIGHT_SIDEBAR_PANEL.FILE_PREVIEW)
-  let collapsedByPreview = false
-
-  watch(previewOpen, (open) => {
-    if (!toValue(pushMode)) {
-      collapsedByPreview = false
-      return
-    }
-    if (open && leftSideOpen.value) {
-      collapsedByPreview = true
-      leftSideOpen.value = false
-    } else if (!open && collapsedByPreview) {
-      collapsedByPreview = false
-      leftSideOpen.value = true
-    }
-  })
-  watch(leftSideOpen, (open) => {
-    if (!open || !previewOpen.value || !toValue(pushMode)) return
-    collapsedByPreview = false
-    rightSidebar.closeRightSide()
-  })
-}
 
 export const RIGHT_SIDEBAR_KEY: InjectionKey<RightSidebarStore> = Symbol('right-sidebar')
 

@@ -9,7 +9,7 @@ const props = withDefaults(
     leftMode?: SidePanelMode
     rightMode?: SidePanelMode
     leftWidth?: number
-    /** 数字按 px；字符串为 CSS 宽度，可用 cqw 按布局宽度取比例 */
+    /** 数字按 px；字符串为 CSS 宽度，可用 cqw 按主区（对话区 + 右侧栏）宽度取比例 */
     rightWidth?: number | string
     /** 挤压态右侧栏可拖动左边缘调整宽度，宽度由外层按 right-resize 更新 */
     rightResizable?: boolean
@@ -25,8 +25,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   'mask-click': []
-  /** 拖动中的右侧栏宽度与布局宽度（px），由外层限定范围 */
-  'right-resize': [width: number, layoutWidth: number]
+  /** 拖动中的右侧栏宽度与主区宽度（px），由外层限定范围 */
+  'right-resize': [width: number, mainWidth: number]
   'right-resize-reset': []
 }>()
 
@@ -38,7 +38,8 @@ const rightWidthStyle = computed(() => (typeof props.rightWidth === 'number' ? `
 
 const showMask = computed(() => (props.leftMode === 'drawer' && props.leftOpen) || (props.rightMode === 'drawer' && props.rightOpen))
 
-const layoutRef = useTemplateRef<HTMLElement>('layoutRef')
+// 主区（对话区 + 右侧栏）作为尺寸容器，右侧栏的 cqw 与拖动范围不含挤压态左侧栏
+const mainAreaRef = useTemplateRef<HTMLElement>('mainAreaRef')
 const showRightResizeHandle = computed(() => props.rightResizable && props.rightMode === 'push' && props.rightOpen)
 const rightResizing = ref(false)
 
@@ -50,10 +51,10 @@ const startRightResize = (event: PointerEvent) => {
   rightResizing.value = true
 }
 
-// 宽度取布局右边缘到指针的距离，不累计位移，拖出范围再拖回也不会错位
+// 宽度取主区右边缘到指针的距离，不累计位移，拖出范围再拖回也不会错位
 const moveRightResize = (event: PointerEvent) => {
-  if (!rightResizing.value || !layoutRef.value) return
-  const rect = layoutRef.value.getBoundingClientRect()
+  if (!rightResizing.value || !mainAreaRef.value) return
+  const rect = mainAreaRef.value.getBoundingClientRect()
   emit('right-resize', Math.round(rect.right - event.clientX), rect.width)
 }
 
@@ -62,7 +63,7 @@ const endRightResize = () => (rightResizing.value = false)
 
 <template>
   <!-- 布局壳(纯展示):左/主/右三区 + 挤压/抽屉 + 遮罩。状态由外层传入,自身不含业务。 -->
-  <div ref="layoutRef" class="@container relative flex h-full w-full overflow-hidden" :class="{ 'select-none': rightResizing }">
+  <div class="relative flex h-full w-full overflow-hidden" :class="{ 'select-none': rightResizing }">
     <aside
       class="mk-conversation-side-panel left shrink-0 overflow-hidden"
       :class="[leftMode, { open: leftOpen }]"
@@ -71,34 +72,36 @@ const endRightResize = () => (rightResizing.value = false)
       <div class="mk-conversation-side-panel__inner"><slot name="left" /></div>
     </aside>
 
-    <slot name="main" />
+    <div ref="mainAreaRef" class="@container flex min-w-0 flex-1">
+      <slot name="main" />
 
-    <Teleport :to="props.rightDrawerTarget || 'body'" :disabled="!teleportRightDrawer">
-      <aside
-        v-if="hasRight"
-        class="mk-conversation-side-panel right shrink-0 overflow-hidden"
-        :class="[rightMode, { open: rightOpen, resizing: rightResizing }]"
-        :style="{ '--mk-chat-right-width': rightWidthStyle }"
-      >
-        <div class="mk-conversation-side-panel__inner relative">
-          <!-- 拖动调整右侧栏宽度，双击恢复默认宽度 -->
-          <div
-            v-if="showRightResizeHandle"
-            class="mk-conversation-resize-handle"
-            @pointerdown="startRightResize"
-            @pointermove="moveRightResize"
-            @pointerup="endRightResize"
-            @pointercancel="endRightResize"
-            @lostpointercapture="endRightResize"
-            @dblclick="emit('right-resize-reset')"
-          />
-          <div class="h-full" :class="{ 'pointer-events-none': rightResizing }"><slot name="right" /></div>
-        </div>
-      </aside>
+      <Teleport :to="props.rightDrawerTarget || 'body'" :disabled="!teleportRightDrawer">
+        <aside
+          v-if="hasRight"
+          class="mk-conversation-side-panel right shrink-0 overflow-hidden"
+          :class="[rightMode, { open: rightOpen, resizing: rightResizing }]"
+          :style="{ '--mk-chat-right-width': rightWidthStyle }"
+        >
+          <div class="mk-conversation-side-panel__inner relative">
+            <!-- 拖动调整右侧栏宽度，双击恢复默认宽度 -->
+            <div
+              v-if="showRightResizeHandle"
+              class="mk-conversation-resize-handle"
+              @pointerdown="startRightResize"
+              @pointermove="moveRightResize"
+              @pointerup="endRightResize"
+              @pointercancel="endRightResize"
+              @lostpointercapture="endRightResize"
+              @dblclick="emit('right-resize-reset')"
+            />
+            <div class="h-full" :class="{ 'pointer-events-none': rightResizing }"><slot name="right" /></div>
+          </div>
+        </aside>
 
-      <!-- 点击遮罩收起抽屉侧栏 -->
-      <div v-if="showMask" class="mk-conversation-mask" @click="$emit('mask-click')" />
-    </Teleport>
+        <!-- 点击遮罩收起抽屉侧栏 -->
+        <div v-if="showMask" class="mk-conversation-mask" @click="$emit('mask-click')" />
+      </Teleport>
+    </div>
   </div>
 </template>
 

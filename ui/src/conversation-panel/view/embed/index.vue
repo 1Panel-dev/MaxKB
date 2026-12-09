@@ -11,7 +11,7 @@ import ConversationLayout from '../../core/layout/index.vue'
 import { CONVERSATION_LIST_KEY } from '../../left-sidebar/conversation-list/index'
 import ConversationList from '../../left-sidebar/conversation-list/index.vue'
 import ChatPanel from '../../main/chat-panel/index.vue'
-import { RIGHT_SIDEBAR_KEY, bindFilePreviewLeftSide } from '../../right-sidebar/index'
+import { RIGHT_SIDEBAR_KEY } from '../../right-sidebar/index'
 import RightSidebar from '../../right-sidebar/index.vue'
 import { createChatFileRequestHeaders, createChatUserProfileGetter } from '../chat/index'
 import { CHAT_USER_PROFILE_KEY, DEVICE_KEY, FILE_REQUEST_HEADERS_KEY, SHOW_SHARE_KEY, VIEW_KEY, VIEW_TYPE, createDeviceType } from '../index.ts'
@@ -61,8 +61,6 @@ bundle.list.bindLeftSideMode(leftMode)
 const rightMode = computed(() => (isMobile.value ? 'drawer' : 'push'))
 // 左栏为抽屉即手机端
 provide(DEVICE_KEY, createDeviceType(leftMode))
-// 挤压态下文件预览与左侧栏互相让位
-bindFilePreviewLeftSide(bundle.rightSidebar, bundle.list.leftSideOpen, () => leftMode.value === 'push')
 
 const closeDrawers = () => {
   if (leftMode.value === 'drawer') bundle.list.leftSideOpen.value = false
