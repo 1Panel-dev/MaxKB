@@ -39,10 +39,6 @@ const searchFields = computed<OptionItem<string>[]>(() => [
   { label: t('user.username.label'), value: 'username' },
   { label: t('user.email.label'), value: 'email' },
 ])
-const userGroupColumns = computed(() => [
-  { prop: 'user_group_names', label: t('userGroup.title') },
-  ...(auth.isEE ? [{ prop: 'workspace', label: t('workspace.title') }] : []),
-])
 const systemUserSearchQuery = ref<Dict<unknown>>()
 const userSourceLabels = computed<Record<LoginMethod, string>>(() => ({
   ...LOGIN_METHOD_LABELS,
@@ -240,7 +236,15 @@ onMounted(() => loadSystemUsers())
         <el-table-column prop="user_group_names" width="180" :label="t('userGroup.title')">
           <template #default="{ row }">
             <span v-if="!row.user_group_names?.length">-</span>
-            <WorkspaceRelationTags v-else :columns="userGroupColumns" :tags="row.user_group_names" :data="row.user_group_workspace ?? []" />
+            <WorkspaceRelationTags
+              v-else
+              :columns="[
+                { prop: 'user_group_names', label: t('userGroup.title') },
+                ...(auth.isEE ? [{ prop: 'workspace', label: t('workspace.title') }] : []),
+              ]"
+              :tags="row.user_group_names"
+              :data="row.user_group_workspace ?? []"
+            />
           </template>
         </el-table-column>
 
