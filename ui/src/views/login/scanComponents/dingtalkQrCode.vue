@@ -57,13 +57,16 @@ watch(
 </template>
 <style lang="scss" scoped>
 .ding-talk-layout {
+  --ding-talk-qr-bottom-space: 40px;
+
   // 当前 SDK 的二维码外框距 iframe 顶部约 40px，缩放后扣除该留白，外框距标题约 12px。
-  // 扣除 iframe 底部约 40px 的留白，让下方提示与二维码外框保持约 12px 间距。
-  height: calc((280px - 40px) * 7 / 6);
+  height: calc((280px - var(--ding-talk-qr-bottom-space)) * 7 / 6);
   margin: -48px auto 0;
   width: 280px;
 
   :deep(iframe) {
+    // 裁掉底部留白，避免缩放后的 iframe 露出登录卡片。
+    clip-path: inset(0 0 var(--ding-talk-qr-bottom-space));
     display: block;
     transform: scale(calc(7 / 6));
     transform-origin: top center;
