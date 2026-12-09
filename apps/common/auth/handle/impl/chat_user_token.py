@@ -9,6 +9,7 @@
 
 from functools import reduce
 
+from django.core.cache import cache
 from django.db.models import QuerySet, Q
 from django.utils.translation import gettext_lazy as _
 
@@ -19,7 +20,9 @@ from common.auth.constants.operate_constants import Operate
 from common.auth.handle.auth_base_handle import AuthBaseHandle
 from common.auth.struct.auth import Principal, Auth
 from common.constants.authentication_type import AuthenticationType
+from common.constants.cache_version import Cache_Version
 from common.exception.app_exception import AppAuthenticationFailed, AppUnauthorizedFailed
+from maxkb.const import CONFIG
 from system_manage.models import (
     ResourceChatUserGroupAuthorize,
     ResourceType,
@@ -38,6 +41,23 @@ login_type_list = [
     Operate.LDAP.value,
     Operate.OAUTH2.value,
 ]
+
+
+def is_login_session(login_type):
+    """登录方式签发的令牌对应服务端会话；匿名令牌只标识访客身份，不受会话约束。"""
+    return bool(login_type) and login_type.upper() in login_type_list
+
+
+def validate_chat_user_session(token, chat_user):
+    """登录态令牌必须存在服务端会话，退出登录、过期、修改密码或停用用户后立即失效。"""
+    version, get_key = Cache_Version.CHAT_USER_TOKEN.value
+    key = get_key(token)
+    session_user = cache.get(key, version=version)
+    if session_user is None:
+        raise AppAuthenticationFailed(1002, _("Login expired"))
+    if chat_user is None or not chat_user.is_active or getattr(session_user, "password", None) != chat_user.password:
+        raise AppAuthenticationFailed(1002, _("Authentication information is incorrect"))
+    cache.touch(key, timeout=CONFIG.get_session_timeout(), version=version)
 
 
 def get_auth(login_type, user_id, application_id, check_login_type=True):
@@ -125,12 +145,13 @@ class ChatUserToken(AuthBaseHandle):
         _type = (
             ChatUserType.CHAT_USER if login_type_list.__contains__(login_type.upper()) else ChatUserType.ANONYMOUS_USER
         )
-        auth = get_auth(login_type, user_id, application_id)
         chat_user = None
         if _type == AuthenticationType.CHAT_USER.value:
             chat_user = QuerySet(ChatUser).filter(id=user_id).first()
             if not chat_user:
                 raise AppAuthenticationFailed(1002, _("Authentication information is incorrect! illegal user"))
+            validate_chat_user_session(token, chat_user)
+        auth = get_auth(login_type, user_id, application_id)
         if application_id:
             # 指定了 application_id（v2 流程）时，直接校验该应用是否有权限，无权限直接抛错，
             # 避免返回一个空权限的 Principal 造成静默失败。

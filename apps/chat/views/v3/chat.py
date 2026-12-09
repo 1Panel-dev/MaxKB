@@ -441,10 +441,11 @@ class ResetCurrentUserPasswordView(APIView):
                 raise AppApiException(500, _("Invalid encrypted data"))
         serializer_obj = RePasswordSerializer(data=request_data)
         if serializer_obj.reset_password(request.user.id, request.user.kwargs.get("source")):
+            # 校验令牌时比对密码，旧会话（含其他设备）已全部失效；这里一并清掉当前会话
             version, get_key = Cache_Version.CHAT_USER_TOKEN.value
             auth = request.META.get("HTTP_AUTHORIZATION")
-            cache.delete(get_key(token=auth), version=version)
-            return clear_file_auth_cookie(result.success(True), request.query_params.get("accessToken"))
+            cache.delete(get_key(token=auth[7:]), version=version)
+            return clear_file_auth_cookie(request, result.success(True), request.query_params.get("accessToken"))
         return result.error(_("Failed to change password"))
 
 
@@ -537,7 +538,7 @@ class BaseAuthView(APIView):
                 application_id=str(application_id) if application_id else None,
             ).to_token()
             version, get_key = Cache_Version.CHAT_USER_TOKEN.value
-            cache.set(get_key(token), user, timeout=60 * 60 * 2, version=version)
+            cache.set(get_key(token), user, timeout=CONFIG.get_session_timeout(), version=version)
             status = 200
             return token
         finally:

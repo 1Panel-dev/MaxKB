@@ -15,11 +15,15 @@ from common.auth.constants.operate_constants import Operate
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
 from common.auth.handle.impl.user_token import get_auth
-from common.auth.handle.impl.chat_user_token import get_auth as get_chat_auth
+from common.auth.handle.impl.chat_user_token import (
+    get_auth as get_chat_auth,
+    is_login_session,
+    validate_chat_user_session,
+)
 from common.auth.struct.permission import Permission
 from common.constants.authentication_type import AuthenticationType
 from common.database_model_manage.database_model_manage import DatabaseModelManage
-from common.exception.app_exception import AppApiException, AppUnauthorizedFailed, NotFound404
+from common.exception.app_exception import AppApiException, AppAuthenticationFailed, AppUnauthorizedFailed, NotFound404
 from django.db.models import QuerySet, CharField
 from django.http import HttpResponse
 from django.utils.translation import gettext
@@ -46,7 +50,12 @@ from knowledge.services.image_documents import get_image_document_thumbnail
 from knowledge.services.paragraph_assets import IMAGE_PATTERN
 from maxkb.const import CONFIG
 from rest_framework import serializers
-from system_manage.models import ChatUserApiKey, WorkspaceUserGroupResourcePermission, WorkspaceUserResourcePermission
+from system_manage.models import (
+    ChatUser,
+    ChatUserApiKey,
+    WorkspaceUserGroupResourcePermission,
+    WorkspaceUserResourcePermission,
+)
 from system_manage.models.resource_mapping import ResourceMapping, ResourceType
 from tools.models import Tool, ToolScope, ToolType
 from tools.serializers.tool import UploadedFileField
@@ -277,9 +286,16 @@ def parse_file_token(mk_file_auth):
         return ChatToken(str(chat_user.id), AuthenticationType.CHAT_USER, chat_user.source, check_login_type=False)
     else:
         try:
-            return parse_token(token=mk_file_auth)
+            token = parse_token(token=mk_file_auth)
         except Exception:
             _deny()
+        # 文件凭证 cookie 与登录令牌相同，同样受服务端会话约束，退出登录或改密后不能再下载文件
+        if AuthenticationType(token.type) == AuthenticationType.CHAT_USER and is_login_session(token.login_type):
+            try:
+                validate_chat_user_session(mk_file_auth, ChatUser.objects.filter(id=token.id).first())
+            except AppAuthenticationFailed:
+                _deny()
+        return token
 
 
 def auth(file, mk_file_auth, *, allow_content_read=True):
