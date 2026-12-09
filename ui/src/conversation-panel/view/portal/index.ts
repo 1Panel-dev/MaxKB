@@ -1,5 +1,6 @@
 import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { omit } from 'lodash'
 import type { PortalConversationListStore } from '../../left-sidebar/portal-conversation-list/index'
 import type { ChatConversationBundle, ChatConversationRouting } from '../chat/index'
 import ConversationApi from '@/api/chat/conversation'
@@ -33,6 +34,7 @@ function usePortalChatRouting(): ChatConversationRouting {
       )
     },
     getRouteQuery: () => route.query,
+    removeRouteQuery: (key) => void router.replace({ query: omit(route.query, key) }),
   }
 }
 
