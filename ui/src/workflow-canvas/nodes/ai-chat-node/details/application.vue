@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { ExecutionNodeDetail } from '@/workflow-canvas/execution-details/types'
 import MkVideo from '@/components/global/mk-media-preview/MkVideo.vue'
 import ImageUploadCard from '@/components/mk-drag-upload/ImageUploadCard.vue'
+import MarkdownRenderer from '@/conversation-panel/components/markdown-renderer/index.vue'
 import BaseHeader from '@/workflow-canvas/execution-details/BaseHeader.vue'
 import DetailContainer from '@/workflow-canvas/execution-details/DetailContainer.vue'
 import { getFileIconUrl } from '@/utils/icon'
@@ -95,7 +96,7 @@ defineProps<{
     <div class="mk-gray-card-sm">
       <h6 class="mb-2">{{ t('workflow.answer.aiLabel') }}</h6>
       <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
-        <MdPreview v-if="data.answer" :model-value="data.answer" noImgZoomIn />
+        <MarkdownRenderer v-if="data.answer" :source="data.answer" />
         <template v-else>-</template>
       </el-scrollbar>
     </div>

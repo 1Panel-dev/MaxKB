@@ -6,6 +6,7 @@ import type { ChatFile } from '@/api/types'
 import type { ExecutionNodeDetail } from '@/workflow-canvas/execution-details/types'
 import EchartsItem from '@/conversation-panel/components/content/items/echarts.vue'
 import FileItem from '@/conversation-panel/components/content/items/file.vue'
+import MarkdownRenderer from '@/conversation-panel/components/markdown-renderer/index.vue'
 import BaseHeader from '@/workflow-canvas/execution-details/BaseHeader.vue'
 import DetailContainer from '@/workflow-canvas/execution-details/DetailContainer.vue'
 import { REPLY_CONTENT_TYPE_LABELS } from '../constant'
@@ -45,7 +46,7 @@ const toolAnswer = computed(() => (contentType.value === 'TOOL' ? JSON.stringify
           <EchartsItem v-else-if="contentType === 'ECHARTS'" :content="{ content: String(data.answer) }" />
           <FileItem v-else-if="contentType === 'FILE'" :content="{ file_list: fileList }" />
           <div v-else-if="contentType === 'TOOL'" class="whitespace-pre-wrap break-all">{{ toolAnswer }}</div>
-          <MdPreview v-else :model-value="data.answer" noImgZoomIn />
+          <MarkdownRenderer v-else :source="String(data.answer)" />
         </el-scrollbar>
       </div>
     </div>
