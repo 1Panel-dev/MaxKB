@@ -31,7 +31,7 @@ from common.exception.app_exception import AppApiException
 from common.utils.count_tokens import count_local_tokens
 from common.utils.partial_json import complete_json
 from models_provider.models import Model
-from models_provider.tools import get_model_credential, get_model_instance_by_model_workspace_id
+from models_provider.tools import get_model_instance_by_model_workspace_id, get_workspace_model_default_form_data
 
 
 class LLMNodeSerializer(serializers.Serializer):
@@ -60,15 +60,6 @@ class LLMNodeSerializer(serializers.Serializer):
         model_id = self.data.get("model_id")
         if not model_id or not QuerySet(Model).filter(id=model_id).exists():
             raise AppApiException(500, _("The model of the node does not exist"))
-
-
-def _get_default_model_params_setting(model_id):
-    model = QuerySet(Model).filter(id=model_id).first()
-    if model is None:
-        # 模型已删除或不可见(如默认模型/引用变量指向了失效的模型)
-        raise AppApiException(500, _("The model of the node does not exist"))
-    credential = get_model_credential(model.provider, model.model_type, model.model_name)
-    return credential.get_model_params_setting_form(model.model_name).get_default_form_data()
 
 
 class ToolCallAccumulator:
@@ -185,6 +176,7 @@ class LLMNode(INode):
         node_params = self.get_parameters()
         self.is_result = node_params.get("is_result", False)
 
+        workspace_id = workflow_params.get("workspace_id")
         model_id = node_params.get("model_id")
         model_params_setting = node_params.get("model_params_setting")
         model_id_type = node_params.get("model_id_type", "custom")
@@ -202,10 +194,8 @@ class LLMNode(INode):
         if not model_id:
             raise Exception(_("Model is not allowed to be empty"))
         if model_params_setting is None:
-            model_params_setting = _get_default_model_params_setting(model_id)
-        chat_model = get_model_instance_by_model_workspace_id(
-            model_id, workflow_params.get("workspace_id"), **(model_params_setting or {})
-        )
+            model_params_setting = get_workspace_model_default_form_data(model_id, workspace_id)
+        chat_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
         message_list = self._build_messages(node_params)
         self.data["message_list"] = [_message_to_dict(m) for m in message_list]

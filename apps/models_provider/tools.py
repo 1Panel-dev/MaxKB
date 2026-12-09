@@ -12,6 +12,7 @@ import json
 from typing import Dict
 
 from common.config.embedding_config import ModelManage
+from common.exception.app_exception import NotFound404
 from common.utils.rsa_util import rsa_long_decrypt
 from django.core.cache import cache
 from common.database_model_manage.database_model_manage import DatabaseModelManage
@@ -118,17 +119,30 @@ def is_valid_credential(
     )
 
 
-def get_model_by_id(_id, workspace_id):
-    model = QuerySet(Model).filter(id=_id).first()
-    # 归还链接到连接池
-    connection.close()
+def workspace_models(workspace_id):
+    """Models owned by this workspace and system models shared with it."""
+    if not workspace_id:
+        return Model.objects.none()
+    local = Model.objects.filter(workspace_id=workspace_id)
     get_authorized_model = DatabaseModelManage.get_model("get_authorized_model")
-    authorized = model is not None and model.workspace_id != workspace_id and get_authorized_model is not None
-    if authorized:
-        model = get_authorized_model(QuerySet(Model).filter(id=_id), workspace_id).first()
+    if workspace_id == "None" or get_authorized_model is None:
+        return local
+    return local | get_authorized_model(Model.objects.filter(workspace_id="None"), workspace_id)
+
+
+def get_model_by_id(_id, workspace_id):
+    model = workspace_models(workspace_id).filter(id=_id).first()
+    if not connection.in_atomic_block:
+        connection.close()
     if model is None:
-        raise Exception(_("Model does not exist"))
+        raise NotFound404(404, _("Model does not exist"))
     return model
+
+
+def get_workspace_model_default_form_data(model_id, workspace_id):
+    model = get_model_by_id(model_id, workspace_id)
+    credential = get_model_credential(model.provider, model.model_type, model.model_name)
+    return credential.get_model_params_setting_form(model.model_name).get_default_form_data()
 
 
 def get_model_default_params(model):

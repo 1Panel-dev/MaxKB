@@ -35,8 +35,7 @@ from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.exception.app_exception import ChatException
 from knowledge.models import Document
-from models_provider.models import Model
-from models_provider.tools import get_model_credential
+from models_provider.tools import get_workspace_model_default_form_data
 from system_manage.models.resource_mapping import ResourceMapping
 from tools.models import ToolRecord
 
@@ -286,11 +285,7 @@ class ChatInfo:
         model_id = self.application.model_id
         model_params_setting = None
         if model_id is not None:
-            model = QuerySet(Model).filter(id=model_id).first()
-            if model is None:
-                raise Exception(_("Model does not exist"))
-            credential = get_model_credential(model.provider, model.model_type, model.model_name)
-            model_params_setting = credential.get_model_params_setting_form(model.model_name).get_default_form_data()
+            model_params_setting = get_workspace_model_default_form_data(model_id, self.application.workspace_id)
         return {
             "knowledge_id_list": self.knowledge_id_list,
             "exclude_document_id_list": self.exclude_document_id_list,

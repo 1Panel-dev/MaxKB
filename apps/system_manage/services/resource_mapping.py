@@ -104,6 +104,16 @@ def get_workflow_resource(workflow, node_handle):
     return []
 
 
+def get_application_config_model_ids(application):
+    ids = [application.model_id, application.long_term_model_id, application.tts_model_id, application.stt_model_id]
+    ids.extend(
+        setting.get("model_id")
+        for setting in (application.default_model_setting or {}).values()
+        if isinstance(setting, dict)
+    )
+    return [model_id for model_id in ids if model_id]
+
+
 application_instance_field_call_dict = {
     "TOOL": [
         lambda instance: instance.mcp_tool_ids or [],
@@ -113,18 +123,7 @@ application_instance_field_call_dict = {
     "APPLICATION": [
         lambda instance: instance.application_ids or [],
     ],
-    "MODEL": [
-        lambda instance: [instance.model_id] if instance.model_id else [],
-        lambda instance: [instance.long_term_model_id] if instance.long_term_model_id else [],
-        lambda instance: [instance.tts_model_id] if instance.tts_model_id else [],
-        lambda instance: [instance.stt_model_id] if instance.stt_model_id else [],
-        # 智能体/工作流各节点的默认模型（default_model_setting 中的 model_id）
-        lambda instance: [
-            item.get("model_id")
-            for item in (instance.default_model_setting or {}).values()
-            if item and isinstance(item, dict) and item.get("model_id")
-        ],
-    ],
+    "MODEL": [get_application_config_model_ids],
 }
 knowledge_instance_field_call_dict = {
     "MODEL": [lambda instance: [instance.embedding_model_id] if instance.embedding_model_id else []],

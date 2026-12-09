@@ -18,6 +18,7 @@ import tempfile
 import zipfile
 from functools import reduce
 from typing import Dict, List
+from uuid import UUID
 
 import requests
 import uuid_utils.compat as uuid
@@ -33,7 +34,7 @@ from common.cache_data.application_access_token_cache import del_application_acc
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.db.search import native_page_search, native_search
 from common.utils.workflow_reference import get_authorized_tool_ids
-from common.exception.app_exception import AppApiException
+from common.exception.app_exception import AppApiException, NotFound404
 from common.field.common import UploadedFileField
 from common.utils.common import (
     _remove_empty_lines,
@@ -59,12 +60,12 @@ from knowledge.serializers.knowledge import KnowledgeModelSerializer, KnowledgeS
 from application.workflow.backend.sandbox_mcp import SandboxMCPBackend
 from maxkb.conf import PROJECT_DIR
 from maxkb.const import CONFIG
-from models_provider.models import Model
-from models_provider.tools import get_model_instance_by_model_workspace_id
+from models_provider.tools import get_model_instance_by_model_workspace_id, workspace_models
 from rest_framework import serializers, status
 from rest_framework.utils.formatting import lazy_format
 from system_manage.models import AuthTargetType, WorkspaceUserResourcePermission, WorkspaceUserGroupResourcePermission
 from system_manage.models.resource_mapping import ResourceMapping
+from system_manage.services.resource_mapping import get_application_config_model_ids
 from system_manage.serializers.resource_mapping_serializers import ResourceMappingSerializer
 from system_manage.serializers.user_resource_permission import UserResourcePermissionSerializer
 from tools.models import Tool, ToolScope, ToolType, ToolWorkflow
@@ -83,6 +84,44 @@ def _walk_workflow_nodes(work_flow, collector):
         collector(node_data)
         if node.get("type") == "loop-node":
             _walk_workflow_nodes(node_data.get("loop_body"), collector)
+
+
+def workflow_model_fields(work_flow):
+    fields = []
+
+    def collect(node_data):
+        for field in ("model_id", "stt_model_id", "tts_model_id", "long_term_model_id", "reranker_model_id"):
+            if node_data.get(field):
+                fields.append((node_data, field))
+
+    _walk_workflow_nodes(work_flow, collect)
+    return fields
+
+
+def model_uuid(value):
+    try:
+        return UUID(str(value))
+    except ValueError:
+        return None
+
+
+def validate_application_models(application):
+    model_ids = get_application_config_model_ids(application)
+    model_ids.extend(node[field] for node, field in workflow_model_fields(application.work_flow))
+    requested = {model_uuid(model_id) for model_id in model_ids}
+    if requested and workspace_models(application.workspace_id).filter(pk__in=requested).count() != len(requested):
+        raise NotFound404(404, _("Model does not exist"))
+
+
+def clear_unavailable_imported_models(work_flow, workspace_id):
+    # 模板和导出包可跨环境导入。保留有权使用的模型，其他节点留给用户重新选型。
+    fields = workflow_model_fields(work_flow)
+    if fields:
+        ids = {model_uuid(data[field]) for data, field in fields}
+        available = set(workspace_models(workspace_id).filter(pk__in=ids).values_list("pk", flat=True))
+        for data, field in fields:
+            if model_uuid(data[field]) not in available:
+                data[field] = None
 
 
 def get_bound_tool_ids(instance: Dict) -> List[str]:
@@ -293,9 +332,8 @@ class KnowledgeSettingSerializer(serializers.Serializer):
     no_references_setting = NoReferencesSetting(required=True, label=_("Segment settings not referenced"))
 
 
-class ModelKnowledgeAssociation(serializers.Serializer):
+class KnowledgeAssociation(serializers.Serializer):
     user_id = serializers.UUIDField(required=True, label=_("User ID"))
-    model_id = serializers.CharField(required=False, allow_null=True, allow_blank=True, label=_("Model id"))
     knowledge_id_list = serializers.ListSerializer(
         required=False,
         child=serializers.UUIDField(required=True, label=_("Knowledge base id")),
@@ -304,11 +342,7 @@ class ModelKnowledgeAssociation(serializers.Serializer):
 
     def is_valid(self, *, raise_exception=True):
         super().is_valid(raise_exception=True)
-        model_id = self.data.get("model_id")
         user_id = self.data.get("user_id")
-        if model_id is not None and len(model_id) > 0:
-            if not QuerySet(Model).filter(id=model_id).exists():
-                raise AppApiException(500, f"{_('Model does not exist')}【{model_id}】")
         knowledge_id_list = list(set(self.data.get("knowledge_id_list", [])))
         exist_knowledge_id_list = [
             str(knowledge.id) for knowledge in QuerySet(Knowledge).filter(id__in=knowledge_id_list, user_id=user_id)
@@ -394,8 +428,8 @@ class ApplicationCreateSerializer(serializers.Serializer):
                 problem_optimization=False,
                 type=ApplicationTypeChoices.WORK_FLOW,
                 stt_model_enable=application.get("stt_model_enable", False),
-                stt_model_id=application.get("stt_model", None),
-                tts_model_id=application.get("tts_model", None),
+                stt_model_id=application.get("stt_model_id", application.get("stt_model")) or None,
+                tts_model_id=application.get("tts_model_id", application.get("tts_model")) or None,
                 tts_model_enable=application.get("tts_model_enable", False),
                 tts_model_params_setting=application.get("tts_model_params_setting", {}),
                 tts_type=application.get("tts_type", "BROWSER"),
@@ -468,10 +502,9 @@ class ApplicationCreateSerializer(serializers.Serializer):
 
         def is_valid(self, *, user_id=None, raise_exception=False):
             super().is_valid(raise_exception=True)
-            ModelKnowledgeAssociation(
+            KnowledgeAssociation(
                 data={
                     "user_id": user_id,
-                    "model_id": self.data.get("model_id"),
                     "knowledge_id_list": self.data.get("knowledge_id_list"),
                 }
             ).is_valid()
@@ -495,9 +528,9 @@ class ApplicationCreateSerializer(serializers.Serializer):
                 model_params_setting=application.get("model_params_setting", {}),
                 problem_optimization_prompt=application.get("problem_optimization_prompt", None),
                 stt_model_enable=application.get("stt_model_enable", False),
-                stt_model_id=application.get("stt_model", None),
+                stt_model_id=application.get("stt_model_id", application.get("stt_model")) or None,
                 stt_autosend=application.get("stt_autosend", False),
-                tts_model_id=application.get("tts_model", None),
+                tts_model_id=application.get("tts_model_id", application.get("tts_model")) or None,
                 tts_model_enable=application.get("tts_model_enable", False),
                 tts_model_params_setting=application.get("tts_model_params_setting", {}),
                 tts_type=application.get("tts_type", "BROWSER"),
@@ -805,6 +838,7 @@ class ApplicationSerializer(serializers.Serializer):
         wq.is_valid(raise_exception=True)
         validate_bound_tool_permissions(user_id, workspace_id, instance)
         application_model = wq.to_application_model(user_id, workspace_id, instance)
+        validate_application_models(application_model)
         application_model.save()
         # 插入认证信息
         ApplicationAccessToken(
@@ -836,6 +870,7 @@ class ApplicationSerializer(serializers.Serializer):
             for knowledge_id in knowledge_id_list
         ]
         # 插入应用
+        validate_application_models(application_model)
         application_model.save()
         # 插入认证信息
         ApplicationAccessToken(
@@ -901,6 +936,7 @@ class ApplicationSerializer(serializers.Serializer):
         validate_application_bindings(user_id, workspace_id, application)
         application_model = self.to_application(application, workspace_id, user_id, update_tool_map, folder_id)
         tool_model_list = [self.to_tool(f, workspace_id, user_id) for f in tool_list]
+        clear_unavailable_imported_models(application_model.work_flow, workspace_id)
         application_model.save()
         # 插入授权数据
         UserResourcePermissionSerializer(
@@ -1290,6 +1326,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
         application = (
             QuerySet(Application).filter(id=self.data.get("application_id"), workspace_id=workspace_id).first()
         )
+        validate_application_models(application)
         validate_application_bindings(
             user_id, workspace_id, {"work_flow": application.work_flow, "application_ids": application.application_ids}
         )
@@ -1463,30 +1500,9 @@ class ApplicationOperateSerializer(serializers.Serializer):
         if check_bound_resource_permissions:
             validate_bound_tool_permissions(self.data.get("user_id"), self.data.get("workspace_id"), instance)
 
-        if instance.get("model_id") is None or len(instance.get("model_id")) == 0:
-            application.model_id = None
-        else:
-            model = QuerySet(Model).filter(id=instance.get("model_id")).first()
-            if model is None:
-                raise AppApiException(500, _("Model does not exist"))
-        if instance.get("stt_model_id") is None or len(instance.get("stt_model_id")) == 0:
-            application.stt_model_id = None
-        else:
-            model = QuerySet(Model).filter(id=instance.get("stt_model_id")).first()
-            if model is None:
-                raise AppApiException(500, _("Model does not exist"))
-        if instance.get("tts_model_id") is None or len(instance.get("tts_model_id")) == 0:
-            application.tts_model_id = None
-        else:
-            model = QuerySet(Model).filter(id=instance.get("tts_model_id")).first()
-            if model is None:
-                raise AppApiException(500, _("Model does not exist"))
-        if instance.get("long_term_model_id") is None or len(instance.get("long_term_model_id")) == 0:
-            application.long_term_model_id = None
-        else:
-            model = QuerySet(Model).filter(id=instance.get("long_term_model_id")).first()
-            if model is None:
-                raise AppApiException(500, _("Model does not exist"))
+        for field in ("model_id", "stt_model_id", "tts_model_id", "long_term_model_id"):
+            if not instance.get(field):
+                setattr(application, field, None)
         if "work_flow" in instance:
             # 把工作流中的字段提取到表上
             self.update_work_flow_model(instance)
@@ -1541,6 +1557,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
         for update_key in update_keys:
             if update_key in instance and instance.get(update_key) is not None:
                 application.__setattr__(update_key, instance.get(update_key))
+        validate_application_models(application)
         application.save()
         # 当前用户可修改关联的知识库列表
         application_knowledge_id_list = [
@@ -1620,6 +1637,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
                 for n in node.get("properties", {}).get("node_data", {}).get("loop_body", {}).get("nodes", []):
                     hand_node(n, update_tool_map)
         validate_application_bindings(self.data.get("user_id"), app.workspace_id, {"work_flow": work_flow})
+        clear_unavailable_imported_models(work_flow, app.workspace_id)
         app.work_flow = work_flow
         application = mk_instance.application
         app.name = application.get("name")

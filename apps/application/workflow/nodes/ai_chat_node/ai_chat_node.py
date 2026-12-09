@@ -49,7 +49,7 @@ from common.utils.messages_util import to_ai_message_list, to_human_message_list
 from common.utils.shared_resource_auth import filter_authorized_ids
 from common.utils.tool_code import ToolExecutor
 from models_provider.models import Model
-from models_provider.tools import get_model_credential, get_model_instance_by_model_workspace_id
+from models_provider.tools import get_model_instance_by_model_workspace_id, get_workspace_model_default_form_data
 from common.exception.app_exception import AppApiException
 
 
@@ -172,13 +172,6 @@ class ChatNodeSerializer(serializers.Serializer):
         model_id = self.data.get("model_id")
         if not model_id or not QuerySet(Model).filter(id=model_id).exists():
             raise AppApiException(500, _("The model of the node does not exist"))
-
-
-def _get_default_model_params_setting(model_id):
-    model = QuerySet(Model).filter(id=model_id).first()
-    credential = get_model_credential(model.provider, model.model_type, model.model_name)
-    model_params_setting = credential.get_model_params_setting_form(model.model_name).get_default_form_data()
-    return model_params_setting
 
 
 def _get_node_message(chat_record, runtime_node_id):
@@ -369,7 +362,7 @@ class AIChatNode(INode):
             raise Exception(_("Model is not allowed to be empty"))
 
         if model_params_setting is None and model_id:
-            model_params_setting = _get_default_model_params_setting(model_id)
+            model_params_setting = get_workspace_model_default_form_data(model_id, workspace_id)
 
         if model_setting is None:
             model_setting = {
