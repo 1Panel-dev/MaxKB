@@ -98,6 +98,12 @@ class BaseChatOpenAI(ChatOpenAI):
     # 仅作用于 is_valid_credential 期间构造的临时校验实例，不影响真实推理。
     credential_validation_timeout: ClassVar[float] = 5.0
 
+    def __init__(self, **data):
+        default_headers = dict(data.get("default_headers") or {})
+        default_headers["User-Agent"] = "MaxKB"
+        data["default_headers"] = default_headers
+        super().__init__(**data)
+
     def get_last_generation_info(self) -> Optional[Dict[str, Any]]:
         return self.usage_metadata
 
