@@ -109,6 +109,7 @@ FILE_REFERENCE_EXAMPLE 只保存 JSON 示例，字段、地址与文件 ID 保�
 `tool_type: 'MCP'` 筛选；AI 对话的 `McpSettingDialog` 每次打开通过
 `store.force.getToolListWithShared` 刷新同类选项，通过 `loaded`
 将工具详情提供给资源区回显；取消不修改已选配置。Workspace 普通目录使用 `store.force.getAllTool` 查询工具。
+Workspace 共享画布的 MCP 节点使用工作流保存的工具列表，隐藏获取 MCP 工具入口。
 System 资源管理显示当前工作流所属工作空间的文件夹树，选择子文件夹时按该目录筛选工具、数据源或已发布智能体。
 工具和数据源通过 `store.force.getAllTool` 查询子文件夹，Store 补充所属工作空间 ID。
 工具和数据源的“全部”包含已授权的共享资源，“共享”入口只显示其中的共享资源。
@@ -167,6 +168,7 @@ Store 从当前路由获取 System 资源管理工具查询的 `workspace_id`，
 通过普通 Store 或 `force` 调用都会发起新请求，返回独立的 Response 流。
 模型选项统一调用 `store.getModelListWithShared(query)`，由对应范围 API 查询；Workspace 和
 System 资源管理合并普通与共享模型，System 共享范围仅返回标记 `source: 'shared'` 的共享模型。
+当前范围未提供模型列表、供应商列表或模型参数表单查询时，对应的 Store 方法返回空数组。
 强制刷新使用 `store.force.getModelListWithShared(query)`。动态表单配置器通过
 `getSelectModelList` 注入使用该能力，循环体转发同名注入。
 主画布从 `resourceScope` 注入读取范围（默认 `workspace`），通过节点上下文传递为 `resourceScope`。
@@ -348,6 +350,7 @@ AI 对话节点的 `component/resource-setting` 仅渲染技能卡片内的 MCP�
 工具和 Skills 的添加入口复用 `SelectToolDialog`，智能体入口使用 `SelectApplicationDialog`；
 资源选择弹窗从 System 资源管理路由读取所属工作空间，简易智能体与 AI 对话节点共用此流程。
 System 共享资源不展示智能体分组，也不挂载智能体选择弹窗。
+技能区沿用上层注入的 `resourceScope`，在 Workspace 共享画布隐藏添加入口和对应弹窗，保留已选资源的回显。
 Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。确认后只更新执行用的
 ID 数组，不在节点中保存回显快照；节点加载时清除旧数据遗留的 `tool_list`、`skill_tool_list`、
 `application_list`。取消不更新节点。
