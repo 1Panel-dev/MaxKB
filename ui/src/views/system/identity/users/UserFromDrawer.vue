@@ -106,7 +106,7 @@ function loadRoleSettingOptions() {
 
 // 用户组相关
 const selectedWorkspaceIds = computed(() => {
-  if (!hasRoleSetting.value) {
+  if (!hasRoleSetting.value || auth.isPE) {
     return [DEFAULT_WORKSPACE_ID]
   }
   return [...new Set(userForm.role_setting.flatMap(({ workspace_ids }) => workspace_ids))]
