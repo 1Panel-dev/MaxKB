@@ -212,7 +212,6 @@ watch([() => props.currentRole.id, locale], ([roleId], [previousRoleId]) => load
 </template>
 
 <style scoped lang="scss">
-// TODO checkbox 换行 翻译完事之后再看是否需要调整
 .permission-option {
   :deep(.el-checkbox__input) {
     margin-top: 3px;

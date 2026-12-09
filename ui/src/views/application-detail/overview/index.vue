@@ -62,7 +62,7 @@ const apiQuery = computed(() => {
   }
   return ''
 })
-// TODO：访问链接还有问题
+
 const accessUrl = computed(() => (accessToken.value ? `${window.location.origin}${chatBasePath}/${accessToken.value}/${apiQuery.value}` : ''))
 
 function toUrl(url?: string) {
