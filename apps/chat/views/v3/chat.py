@@ -8,6 +8,7 @@
 """
 
 import json
+import uuid
 
 from django.core.cache import cache
 from django.http import HttpResponse
@@ -20,7 +21,7 @@ from rest_framework.request import Request
 from rest_framework.views import APIView
 from common.bus import emit
 from application.api.application_api import SpeechToTextAPI, TextToSpeechAPI
-from application.models import ChatUserType, ChatSourceChoices, ApplicationAccessToken, ChatRecord
+from application.models import ChatUserType, ChatSourceChoices, ApplicationAccessToken, Chat, ChatRecord
 from chat.api.chat_api import ChatAPI
 from chat.api.chat_authentication_api import ChatAuthenticationAPI, ChatAuthenticationProfileAPI, ChatOpenAPI, OpenAIAPI
 from chat.serializers.chat import (
@@ -37,13 +38,13 @@ from chat.serializers.chat_authentication import (
     ChatAuthProfileSerializer,
 )
 from common.auth import ChatTokenAuth
-from common.auth.authentication import has_permissions
+from common.auth.authentication import get_is_permissions, has_permissions
 from common.auth.common import ChatToken
 from common.auth.constants.chat_permission_constants import ChatPermissionConstants
 from common.auth.constants.operate_constants import Operate
 from common.constants.authentication_type import AuthenticationType
 from common.constants.cache_version import Cache_Version
-from common.exception.app_exception import AppApiException
+from common.exception.app_exception import AppApiException, AppUnauthorizedFailed
 from common.log.log import _get_ip_address, log, record_log
 from common.result import DefaultResultSerializer, ResultStringSerializer, result
 from common.utils.rsa_util import decrypt
@@ -274,7 +275,17 @@ class CancelWorkflowView(APIView):
         tags=[_("V3 Chat")],  # type: ignore
     )
     def post(self, request: Request, chat_id: str):
-        emit("cancel_chat", {"chat_id": str(chat_id)})
+        # 只能取消自己的对话，且当前令牌仍有权访问该对话所属应用
+        try:
+            chat_id = str(uuid.UUID(chat_id))
+        except ValueError:
+            raise AppUnauthorizedFailed(403, _("No permission to access"))
+        chat = Chat.objects.filter(id=chat_id, chat_user_id=str(request.user.id)).only("application_id").first()
+        if chat is None or not get_is_permissions(request, application_id=str(chat.application_id))(
+            ChatPermissionConstants.get_aggregate_permissions()
+        ):
+            raise AppUnauthorizedFailed(403, _("No permission to access"))
+        emit("cancel_chat", {"chat_id": chat_id})
         return result.success({"status": "cancelled", "chat_id": chat_id})
 
 
