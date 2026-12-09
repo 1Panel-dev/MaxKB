@@ -32,7 +32,6 @@ const exportApplication = (applicationId: string, applicationName: string) => {
 }
 
 /** 导出系统资源管理智能体为 Skills 压缩包；文件名优先使用后端返回的技能名称。 */
-// TODO：当前仓库未提供 System 路由，需在部署环境确定 export_skills 路径。
 const exportApplicationSkills = (applicationId: string, applicationName: string, baseUrl?: string) => {
   return getExportFile(`${applicationName}.zip`, `${prefix}/${applicationId}/export_skills`, baseUrl ? { base_url: baseUrl } : undefined)
 }
@@ -55,7 +54,6 @@ const putAccessToken = (applicationId: string, payload: ApplicationAccessTokenPa
   put<ApplicationAccessTokenPayload, ApplicationAccessToken>(`${prefix}/${applicationId}/access_token`, payload)
 
 /** 启用或禁用 System 资源管理智能体后端 API 访问，返回保存后的状态。 */
-// TODO：当前仓库未提供 System 路由，需在部署环境确认 enable_api_key 路径及响应协议。
 const putEnableApiKey = (applicationId: string, payload: ApplicationApiKeyEnablePayload) =>
   put<ApplicationApiKeyEnablePayload, ApplicationApiKeyEnable>(`${prefix}/${applicationId}/enable_api_key`, payload)
 
