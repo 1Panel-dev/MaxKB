@@ -6,11 +6,13 @@ import type { TableColumnCtx } from 'element-plus'
 import { ROLE_TYPE } from '@/api/enums'
 import RoleApi from '@/api/admin/system/role'
 import AddMemberDrawer from '../AddMemberDrawer.vue'
+import { useStore } from '@/stores'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
 import perm from '@/permission/index.ts'
 
 const props = defineProps<{ currentRole: RoleItem }>()
 const { t } = useI18n({ useScope: 'global' })
+const { auth } = useStore()
 const loading = ref(false)
 const members = ref<RoleMember[]>([])
 const paginationConfig = ref({ currentPage: 1, pageSize: 20, total: 0 })
@@ -147,7 +149,7 @@ watch(
       <el-table-column prop="nick_name" :label="t('user.name.label')" min-width="180" show-overflow-tooltip />
       <el-table-column prop="username" :label="t('user.username.label')" min-width="180" show-overflow-tooltip />
       <el-table-column
-        v-if="currentRole.type !== ROLE_TYPE.ADMIN"
+        v-if="auth.isEE && currentRole.type !== ROLE_TYPE.ADMIN"
         prop="workspace_name"
         :label="t('workspace.title')"
         class-name="border-l!"
