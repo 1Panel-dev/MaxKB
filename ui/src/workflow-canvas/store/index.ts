@@ -28,9 +28,9 @@ type ApiModule = {
   getAllApplication?: (query?: Dict<unknown>) => Promise<ApplicationDetail[]>
   getApplicationDetail?: (applicationId: string) => Promise<ApplicationDetail>
   getAllTags?: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
-  getModelListWithShared: (query?: Dict<unknown>) => Promise<ModelItem[]>
-  getProviderList: () => Promise<ModelProviderItem[]>
-  getModelParamsForm: (modelId: string) => Promise<DynamicFormField[]>
+  getModelListWithShared?: (query?: Dict<unknown>) => Promise<ModelItem[]>
+  getProviderList?: () => Promise<ModelProviderItem[]>
+  getModelParamsForm?: (modelId: string) => Promise<DynamicFormField[]>
   getMcpTools?: (resourceType: string, resourceId: string, mcpServers: string) => Promise<McpTool[]>
   getToolListWithShared?: (query?: Dict<unknown>) => Promise<ToolItem[]>
   /** 当前范围自有工具的不分页列表，与工具选择弹窗非共享目录一致 */
@@ -174,13 +174,16 @@ export function useWorkflowStore(resourceScope: string): WorkflowStore {
         return withCache(`application:${applicationId}`, () => requestApi.getApplicationDetail!(applicationId), force)
       },
       getModelListWithShared(query?: Dict<unknown>): Promise<ModelItem[]> {
-        return withCache(`model:${JSON.stringify(query ?? {})}`, () => requestApi.getModelListWithShared(query), force)
+        if (!requestApi.getModelListWithShared) return Promise.resolve([])
+        return withCache(`model:${JSON.stringify(query ?? {})}`, () => requestApi.getModelListWithShared!(query), force)
       },
       getProviderList(): Promise<ModelProviderItem[]> {
-        return withCache('provider', () => requestApi.getProviderList(), force)
+        if (!requestApi.getProviderList) return Promise.resolve([])
+        return withCache('provider', () => requestApi.getProviderList!(), force)
       },
       getModelParamsForm(modelId: string): Promise<DynamicFormField[]> {
-        return withCache(`modelParamsForm:${modelId}`, () => requestApi.getModelParamsForm(modelId), force)
+        if (!requestApi.getModelParamsForm) return Promise.resolve([])
+        return withCache(`modelParamsForm:${modelId}`, () => requestApi.getModelParamsForm!(modelId), force)
       },
       getMcpTools(resourceType: string, resourceId: string, mcpServers: string): Promise<McpTool[]> {
         if (!requestApi.getMcpTools) return Promise.resolve([])

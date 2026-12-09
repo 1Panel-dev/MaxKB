@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationResourceOption, ResourceSetting, ToolResourceOption } from '../../types'
 import type { ApplicationDetail, ToolItem } from '@/api/types'
+import type { ResourceScope } from '@/router/admin/types'
 import { TOOL_TYPE } from '@/api/enums'
 import SelectApplicationDialog from '@/components/business/select-application-dialog/index.vue'
 import SelectToolDialog from '@/components/business/select-tool-dialog/index.vue'
@@ -35,6 +36,8 @@ const emit = defineEmits<{ update: [setting: Partial<ResourceSetting>] }>()
 
 const mcpDialogRef = useTemplateRef<InstanceType<typeof McpSettingDialog>>('mcpDialogRef')
 
+const resourceScope = inject<ResourceScope>('resourceScope', 'workspace')
+const canAddResources = resourceScope !== 'workspace-shared'
 const canSelectApplications = computed(() => props.showApplications && !isSystemSharedResource())
 
 const route = useRoute()
@@ -97,8 +100,7 @@ const selectedTools = computed(() => props.setting.tool_ids.map((id) => resolveT
 const selectedSkills = computed(() => props.setting.skill_tool_ids.map((id) => resolveTool(props.skillOptions, id)))
 const selectedApplications = computed(() =>
   props.setting.application_ids.map((id) => {
-    const application =
-      props.applicationOptions.find((option) => option.id === id) ?? pickedApplications.value.find((option) => option.id === id)
+    const application = props.applicationOptions.find((option) => option.id === id) ?? pickedApplications.value.find((option) => option.id === id)
     return { ...application, id, icon: application?.icon, name: application?.name }
   }),
 )
@@ -122,7 +124,10 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
             {{ t('tool.mcp.label') }}
             <span v-if="mcpCount">（{{ mcpCount }}）</span>
           </span>
-          <el-button text type="primary" @click.stop="mcpDialogRef?.open(setting)"><MkIcon name="icon_add_outlined" /></el-button>
+          <!-- 添加 MCP -->
+          <el-button v-if="canAddResources" text type="primary" @click.stop="mcpDialogRef?.open(setting)">
+            <MkIcon name="icon_add_outlined" />
+          </el-button>
         </div>
       </template>
 
@@ -160,7 +165,8 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
             {{ t('tool.title') }}
             <span v-if="selectedTools.length">（{{ selectedTools.length }}）</span>
           </span>
-          <el-button text type="primary" @click.stop="openToolDialog(false)">
+          <!-- 添加工具 -->
+          <el-button v-if="canAddResources" text type="primary" @click.stop="openToolDialog(false)">
             <MkIcon name="icon_add_outlined" />
           </el-button>
         </div>
@@ -190,7 +196,8 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
             {{ t('tool.skill.label') }}
             <span v-if="selectedSkills.length">（{{ selectedSkills.length }}）</span>
           </span>
-          <el-button text type="primary" @click.stop="openToolDialog(true)">
+          <!-- 添加 Skills -->
+          <el-button v-if="canAddResources" text type="primary" @click.stop="openToolDialog(true)">
             <MkIcon name="icon_add_outlined" />
           </el-button>
         </div>
@@ -220,7 +227,8 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
             {{ t('application.title') }}
             <span v-if="selectedApplications.length">（{{ selectedApplications.length }}）</span>
           </span>
-          <el-button text type="primary" @click.stop="applicationDialogRef?.open(selectedApplications)">
+          <!-- 添加智能体 -->
+          <el-button v-if="canAddResources" text type="primary" @click.stop="applicationDialogRef?.open(selectedApplications)">
             <MkIcon name="icon_add_outlined" />
           </el-button>
         </div>
@@ -245,6 +253,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
   </div>
 
   <SelectToolDialog
+    v-if="canAddResources"
     ref="toolDialogRef"
     :title="selectingSkills ? t('tool.skill.label') : undefined"
     :tool-types="selectingSkills ? [TOOL_TYPE.SKILL] : undefined"
@@ -252,10 +261,10 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
     @submit="submitToolDialog"
   />
   <SelectApplicationDialog
-    v-if="canSelectApplications"
+    v-if="canAddResources && canSelectApplications"
     ref="applicationDialogRef"
     :excluded-ids="excludedApplicationIds"
     @submit="submitApplications"
   />
-  <McpSettingDialog ref="mcpDialogRef" @loaded="loadedMcpOptions = $event" @submit="updateSetting" />
+  <McpSettingDialog v-if="canAddResources" ref="mcpDialogRef" @loaded="loadedMcpOptions = $event" @submit="updateSetting" />
 </template>

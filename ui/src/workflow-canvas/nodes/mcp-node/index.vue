@@ -386,7 +386,7 @@ onMounted(() => {
             <div class="flex-between">
               <span>{{ t('tool.title') }}</span>
               <!-- 获取 MCP 工具 -->
-              <el-button type="primary" text @click="getTools">
+              <el-button v-if="resourceScope !== 'workspace-shared'" type="primary" text @click="getTools">
                 <MkIcon name="icon_refresh_outlined" />
               </el-button>
             </div>
