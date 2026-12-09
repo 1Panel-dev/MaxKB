@@ -125,7 +125,8 @@ class TriggerTaskRecordOperateSerializer(serializers.Serializer):
                     "meta": tool_record.meta,
                     "state": tool_record.state,
                     "run_time": tool_record.run_time,
-                    "details": {
+                    "details": tool_record.meta.get("details")
+                    or {
                         "tool_call": {
                             "index": 1,
                             "result": tool_record.meta.get("output"),
