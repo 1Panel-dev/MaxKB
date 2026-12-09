@@ -48,6 +48,7 @@ from users.serializers.user import is_workspace_manage, is_workspace_manage_perm
 
 from knowledge.models import (
     Document,
+    DocumentResourceType,
     DocumentTag,
     File,
     FileSourceType,
@@ -634,25 +635,36 @@ class KnowledgeSerializer(serializers.Serializer):
             delete_embedding_by_knowledge(self.data.get("knowledge_id"))
             return True
 
-        def export_excel(self, with_valid=True):
-            if with_valid:
-                self.is_valid(raise_exception=True)
-            document_list = QuerySet(Document).filter(knowledge_id=self.data.get("knowledge_id"))
+        def _get_document_export_workbook(self):
+            knowledge_id = self.data.get("knowledge_id")
+            document_list = (
+                QuerySet(Document)
+                .filter(knowledge_id=knowledge_id, resource_type=DocumentResourceType.DOCUMENT)
+                .only("id", "name")
+            )
+            document_ids = [document.id for document in document_list]
+            if not document_ids:
+                return DocumentSerializers.Operate.get_workbook({}, {}), []
             paragraph_list = native_search(
-                QuerySet(Paragraph).filter(knowledge_id=self.data.get("knowledge_id")),
+                QuerySet(Paragraph).filter(knowledge_id=knowledge_id, document_id__in=document_ids),
                 get_file_content(
                     os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
                 ),
             )
             problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(knowledge_id=self.data.get("knowledge_id")),
+                QuerySet(ProblemParagraphMapping).filter(knowledge_id=knowledge_id, document_id__in=document_ids),
                 get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
                 with_table_name=True,
             )
             data_dict, document_dict = DocumentSerializers.Operate.merge_problem(
                 paragraph_list, problem_mapping_list, document_list
             )
-            workbook = DocumentSerializers.Operate.get_workbook(data_dict, document_dict)
+            return DocumentSerializers.Operate.get_workbook(data_dict, document_dict), paragraph_list
+
+        def export_excel(self, with_valid=True):
+            if with_valid:
+                self.is_valid(raise_exception=True)
+            workbook, _ = self._get_document_export_workbook()
             response = HttpResponse(content_type="application/vnd.ms-excel")
             response["Content-Disposition"] = 'attachment; filename="knowledge.xlsx"'
             workbook.save(response)
@@ -662,32 +674,15 @@ class KnowledgeSerializer(serializers.Serializer):
             if with_valid:
                 self.is_valid(raise_exception=True)
             knowledge = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id")).first()
-            document_list = QuerySet(Document).filter(knowledge_id=self.data.get("knowledge_id"))
-            paragraph_list = native_search(
-                QuerySet(Paragraph).filter(knowledge_id=self.data.get("knowledge_id")),
-                get_file_content(
-                    os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
-                ),
-            )
-            problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(knowledge_id=self.data.get("knowledge_id")),
-                get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
-                with_table_name=True,
-            )
-            data_dict, document_dict = DocumentSerializers.Operate.merge_problem(
-                paragraph_list, problem_mapping_list, document_list
-            )
-            res = [parse_image(paragraph.get("content")) for paragraph in paragraph_list]
-
-            workbook = DocumentSerializers.Operate.get_workbook(data_dict, document_dict)
+            workbook, paragraph_list = self._get_document_export_workbook()
             response = HttpResponse(content_type="application/zip")
             response["Content-Disposition"] = f'attachment; filename="{knowledge.name}.zip"'
             zip_buffer = io.BytesIO()
             with TemporaryDirectory() as tempdir:
                 knowledge_file = os.path.join(tempdir, "knowledge.xlsx")
                 workbook.save(knowledge_file)
-                for r in res:
-                    write_image(tempdir, r)
+                for paragraph in paragraph_list:
+                    write_image(tempdir, parse_image(paragraph["content"]))
                 zip_dir(tempdir, zip_buffer)
             response.write(zip_buffer.getvalue())
             return response
