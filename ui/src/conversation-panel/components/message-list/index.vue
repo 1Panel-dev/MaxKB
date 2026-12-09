@@ -28,10 +28,10 @@ const {
   sendMessage,
 } = useMessageListStore()
 const { isShared } = useConversationListStore()
-// 消息内容项（如表单）经此发起续跑；分享时收回发送能力，内容项只读
+// 消息内容项（如表单）经此发起续跑；分享或回答生成中收回发送能力，内容项不可提交
 provide(
   SEND_MESSAGE_KEY,
-  computed(() => (isShared.value ? null : sendMessage)),
+  computed(() => (isShared.value || streamLoading.value ? null : sendMessage)),
 )
 const scrollRef = ref<InstanceType<typeof ReverseInfiniteScroll>>()
 
