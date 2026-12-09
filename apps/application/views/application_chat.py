@@ -339,17 +339,31 @@ class DebugHistoricalConversation(APIView):
     class Operate(APIView):
         authentication_classes = [TokenAuth]
 
+        @has_permissions(
+            PermissionConstants.APPLICATION_READ.get_workspace_application_permission(),
+            PermissionConstants.APPLICATION_READ.get_workspace_permission_workspace_manage_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
         def delete(self, request: Request, workspace_id: str, application_id: str, chat_id: str):
-            from django.db.models import QuerySet
-            from application.models import Chat
+            from chat.serializers.chat_record import HistoricalConversationOperateSerializer
 
-            QuerySet(Chat).filter(id=chat_id, application_id=application_id).update(is_deleted=True)
-            return result.success(True)
+            # 调试对话只属于发起人本人，按 chat_user_id 限定，防止改动他人的对话
+            return result.success(
+                HistoricalConversationOperateSerializer(
+                    data={"application_id": application_id, "chat_user_id": str(request.user.id), "chat_id": chat_id}
+                ).logic_delete()
+            )
 
+        @has_permissions(
+            PermissionConstants.APPLICATION_READ.get_workspace_application_permission(),
+            PermissionConstants.APPLICATION_READ.get_workspace_permission_workspace_manage_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
         def put(self, request: Request, workspace_id: str, application_id: str, chat_id: str):
-            from django.db.models import QuerySet
-            from application.models import Chat
+            from chat.serializers.chat_record import HistoricalConversationOperateSerializer
 
-            abstract = request.data.get("abstract", "")
-            QuerySet(Chat).filter(id=chat_id, application_id=application_id).update(abstract=abstract)
-            return result.success(True)
+            return result.success(
+                HistoricalConversationOperateSerializer(
+                    data={"application_id": application_id, "chat_user_id": str(request.user.id), "chat_id": chat_id}
+                ).edit_abstract(request.data)
+            )
