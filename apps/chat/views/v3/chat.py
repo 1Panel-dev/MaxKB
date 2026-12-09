@@ -83,6 +83,7 @@ class OpenAIView(APIView):
         responses=None,
         tags=[_("V3 Chat")],  # type: ignore
     )
+    @has_permissions(ChatPermissionConstants.get_aggregate_permissions())
     def post(self, request: Request, application_id: str):
         ip_address = _get_ip_address(request)
         return OpenAIChatSerializer(
