@@ -526,6 +526,17 @@ def _auth_system(file, user_id, *, allow_content_read=True):
             return
         if allow_content_read and knowledge.scope == KnowledgeScope.SHARED:
             check = get_is_permissions(SimpleNamespace(user=user, auth=user_auth))
+            if (
+                file.source_type == FileSourceType.DOCUMENT
+                and check(PermissionConstants.SHARED_KNOWLEDGE_IMAGE_READ)
+                and Document.objects.filter(
+                    id=file.source_id,
+                    knowledge_id=knowledge.id,
+                    resource_type=DocumentResourceType.IMAGE,
+                    meta__source_file_id=str(file.id),
+                ).exists()
+            ):
+                return
             if check(PermissionConstants.SHARED_KNOWLEDGE_DOCUMENT_READ) and _is_embedded_document_image(
                 file, knowledge.id
             ):

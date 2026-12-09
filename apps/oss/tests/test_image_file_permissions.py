@@ -9,7 +9,16 @@ from rest_framework.test import APIRequestFactory
 from common.auth.constants.permission_constants import PermissionConstants
 from common.constants.authentication_type import AuthenticationType
 from common.exception.app_exception import AppUnauthorizedFailed, NotFound404
-from knowledge.models import Document, DocumentResourceType, File, FileSourceType, Knowledge, KnowledgeFolder, Paragraph
+from knowledge.models import (
+    Document,
+    DocumentResourceType,
+    File,
+    FileSourceType,
+    Knowledge,
+    KnowledgeFolder,
+    KnowledgeScope,
+    Paragraph,
+)
 from oss.serializers.file import FileSerializer, _auth_system
 from oss.views.file import FileRetrievalView
 from system_manage.models import WorkspaceUserResourcePermission
@@ -74,6 +83,64 @@ class ImageFilePermissionTests(TestCase):
     def test_image_permission_does_not_grant_file_deletion(self):
         with self.assertRaises(AppUnauthorizedFailed):
             _auth_system(self.file, str(self.user.id), allow_content_read=False)
+
+    @override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+    def test_shared_image_reader_can_view_thumbnail_and_original(self):
+        self.knowledge.scope = KnowledgeScope.SHARED
+        self.knowledge.workspace_id = "None"
+        self.knowledge.save(update_fields=["scope", "workspace_id"])
+        self.document.meta = {"source_file_id": str(self.file.id)}
+        self.document.save(update_fields=["meta"])
+        File.objects.bulk_create([self.file])
+        self.auth.roles = {"EXTENDS_ADMIN"}
+        self.auth.permissions = {"SYSTEM_SHARED_KNOWLEDGE": PermissionConstants.SHARED_KNOWLEDGE_IMAGE_READ.value.bit()}
+        self.enterContext(patch("oss.serializers.file.CONFIG.get", return_value="1"))
+        self.enterContext(
+            patch(
+                "oss.serializers.file.parse_file_token",
+                return_value=SimpleNamespace(type=AuthenticationType.SYSTEM_USER, id=str(self.user.id)),
+            )
+        )
+        source = BytesIO()
+        Image.new("RGB", (128, 64)).save(source, "PNG")
+        self.enterContext(patch.object(File, "get_bytes", return_value=source.getvalue()))
+        for params, expected_size in (({"variant": "thumbnail", "v": "0"}, (64, 32)), ({}, (128, 64))):
+            with self.subTest(params=params):
+                request = APIRequestFactory().get(f"/oss/file/{self.file.id}", params)
+                request.COOKIES["mk_file_auth"] = "file-session"
+                response = FileRetrievalView.as_view()(request, file_id=str(self.file.id))
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response["Content-Type"], "image/png")
+                with Image.open(BytesIO(response.content)) as image:
+                    self.assertEqual(image.size, expected_size)
+
+    def test_shared_image_read_requires_the_shared_image_source(self):
+        self.auth.roles = {"EXTENDS_ADMIN"}
+        self.auth.permissions = {"SYSTEM_SHARED_KNOWLEDGE": PermissionConstants.SHARED_KNOWLEDGE_IMAGE_READ.value.bit()}
+        self.document.meta = {"source_file_id": str(self.file.id)}
+        self.document.save(update_fields=["meta"])
+        with self.assertRaises(AppUnauthorizedFailed):
+            _auth_system(self.file, self.user.id)
+
+        self.knowledge.scope = KnowledgeScope.SHARED
+        self.knowledge.save(update_fields=["scope"])
+        for permission in (
+            PermissionConstants.SHARED_KNOWLEDGE_DOCUMENT_READ,
+            PermissionConstants.RESOURCE_KNOWLEDGE_IMAGE_READ,
+        ):
+            with self.subTest(permission=permission.name), self.assertRaises(AppUnauthorizedFailed):
+                self.auth.permissions = {permission.value.get_resource_permission_key(None): permission.value.bit()}
+                _auth_system(self.file, self.user.id)
+        self.auth.permissions = {"SYSTEM_SHARED_KNOWLEDGE": PermissionConstants.SHARED_KNOWLEDGE_IMAGE_READ.value.bit()}
+        with self.assertRaises(AppUnauthorizedFailed):
+            _auth_system(self.file, self.user.id, allow_content_read=False)
+        other = File(file_name="other.png", source_type=FileSourceType.DOCUMENT, source_id=str(self.document.id))
+        with self.assertRaises(AppUnauthorizedFailed):
+            _auth_system(other, self.user.id)
+        self.document.resource_type = DocumentResourceType.DOCUMENT
+        self.document.save(update_fields=["resource_type"])
+        with self.assertRaises(AppUnauthorizedFailed):
+            _auth_system(self.file, self.user.id)
 
     def test_custom_user_requires_matching_knowledge_role_grant(self):
         self.auth.roles = {"EXTENDS_USER:w:image-workspace"}
