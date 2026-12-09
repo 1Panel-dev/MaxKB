@@ -1569,7 +1569,7 @@ msgstr "The chat id is incorrect"
 #: apps/resource_manage/permissions.py:122
 #: apps/resource_manage/permissions.py:130
 #: apps/resource_manage/permissions.py:134
-#: apps/resource_manage/views/dataset_lark_views.py:50
+#: apps/resource_manage/views/knowledge_lark_views.py:50
 #: apps/resource_manage/views/document.py:324
 #: apps/resource_manage/views/document.py:548
 #: apps/resource_manage/views/document.py:566
@@ -6322,7 +6322,7 @@ msgstr "Create document"
 #: apps/knowledge/views/document.py:1169 apps/knowledge/views/document.py:1210
 #: apps/knowledge/views/document.py:1252 apps/knowledge/views/document.py:1293
 #: apps/knowledge/views/document.py:1332 apps/knowledge/views/document.py:1346
-#: apps/resource_manage/views/dataset_lark_views.py:68
+#: apps/resource_manage/views/knowledge_lark_views.py:68
 #: apps/resource_manage/views/document.py:974
 #: apps/shared/views/shared_document.py:857
 #: apps/xpack/views/knowledge_lark_views.py:98
@@ -10613,9 +10613,9 @@ msgstr "Get system knowledge chat user group page List"
 msgid "Get system knowledge chat user page group List"
 msgstr "Get system knowledge chat user page group List"
 
-#: apps/resource_manage/views/dataset_lark_views.py:28
-#: apps/resource_manage/views/dataset_lark_views.py:29
-#: apps/resource_manage/views/dataset_lark_views.py:30
+#: apps/resource_manage/views/knowledge_lark_views.py:28
+#: apps/resource_manage/views/knowledge_lark_views.py:29
+#: apps/resource_manage/views/knowledge_lark_views.py:30
 #: apps/shared/views/shared_dataset_lark_views.py:51
 #: apps/shared/views/shared_dataset_lark_views.py:52
 #: apps/shared/views/shared_dataset_lark_views.py:53
@@ -10625,7 +10625,7 @@ msgstr "Get system knowledge chat user page group List"
 msgid "Update a lark knowledge base"
 msgstr "Update a lark knowledge base"
 
-#: apps/resource_manage/views/dataset_lark_views.py:34
+#: apps/resource_manage/views/knowledge_lark_views.py:34
 #: apps/resource_manage/views/knowledge_workflow.py:69
 #: apps/resource_manage/views/knowledge_workflow.py:92
 #: apps/resource_manage/views/knowledge_workflow.py:111
@@ -10635,9 +10635,9 @@ msgstr "Update a lark knowledge base"
 msgid "System Knowledge Base"
 msgstr "System Knowledge Base"
 
-#: apps/resource_manage/views/dataset_lark_views.py:63
-#: apps/resource_manage/views/dataset_lark_views.py:64
-#: apps/resource_manage/views/dataset_lark_views.py:65
+#: apps/resource_manage/views/knowledge_lark_views.py:63
+#: apps/resource_manage/views/knowledge_lark_views.py:64
+#: apps/resource_manage/views/knowledge_lark_views.py:65
 #: apps/shared/views/shared_dataset_lark_views.py:100
 #: apps/shared/views/shared_dataset_lark_views.py:101
 #: apps/shared/views/shared_dataset_lark_views.py:102
@@ -10647,9 +10647,9 @@ msgstr "System Knowledge Base"
 msgid "Import documents to the lark knowledge base"
 msgstr "Import documents to the lark knowledge base"
 
-#: apps/resource_manage/views/dataset_lark_views.py:89
-#: apps/resource_manage/views/dataset_lark_views.py:90
-#: apps/resource_manage/views/dataset_lark_views.py:91
+#: apps/resource_manage/views/knowledge_lark_views.py:89
+#: apps/resource_manage/views/knowledge_lark_views.py:90
+#: apps/resource_manage/views/knowledge_lark_views.py:91
 #: apps/shared/views/shared_dataset_lark_views.py:79
 #: apps/shared/views/shared_dataset_lark_views.py:80
 #: apps/shared/views/shared_dataset_lark_views.py:81
@@ -10659,9 +10659,9 @@ msgstr "Import documents to the lark knowledge base"
 msgid "Get document list from lark"
 msgstr "Get document list from lark"
 
-#: apps/resource_manage/views/dataset_lark_views.py:94
-#: apps/resource_manage/views/dataset_lark_views.py:115
-#: apps/resource_manage/views/dataset_lark_views.py:139
+#: apps/resource_manage/views/knowledge_lark_views.py:94
+#: apps/resource_manage/views/knowledge_lark_views.py:115
+#: apps/resource_manage/views/knowledge_lark_views.py:139
 #: apps/resource_manage/views/document.py:512
 #: apps/resource_manage/views/document.py:999
 #: apps/resource_manage/views/document.py:1024
@@ -10680,9 +10680,9 @@ msgstr "Get document list from lark"
 msgid "System Knowledge Base/Documentation"
 msgstr "System Knowledge Base/Documentation"
 
-#: apps/resource_manage/views/dataset_lark_views.py:110
-#: apps/resource_manage/views/dataset_lark_views.py:111
-#: apps/resource_manage/views/dataset_lark_views.py:112
+#: apps/resource_manage/views/knowledge_lark_views.py:110
+#: apps/resource_manage/views/knowledge_lark_views.py:111
+#: apps/resource_manage/views/knowledge_lark_views.py:112
 #: apps/shared/views/shared_dataset_lark_views.py:126
 #: apps/shared/views/shared_dataset_lark_views.py:127
 #: apps/shared/views/shared_dataset_lark_views.py:128
@@ -10692,9 +10692,9 @@ msgstr "System Knowledge Base/Documentation"
 msgid "Synchronize lark document"
 msgstr "Synchronize lark document"
 
-#: apps/resource_manage/views/dataset_lark_views.py:133
-#: apps/resource_manage/views/dataset_lark_views.py:134
-#: apps/resource_manage/views/dataset_lark_views.py:135
+#: apps/resource_manage/views/knowledge_lark_views.py:133
+#: apps/resource_manage/views/knowledge_lark_views.py:134
+#: apps/resource_manage/views/knowledge_lark_views.py:135
 #: apps/shared/views/shared_dataset_lark_views.py:149
 #: apps/shared/views/shared_dataset_lark_views.py:150
 #: apps/shared/views/shared_dataset_lark_views.py:151

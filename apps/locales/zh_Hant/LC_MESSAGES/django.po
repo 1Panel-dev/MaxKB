@@ -1568,7 +1568,7 @@ msgstr "對話 ID 不正確"
 #: apps/resource_manage/permissions.py:122
 #: apps/resource_manage/permissions.py:130
 #: apps/resource_manage/permissions.py:134
-#: apps/resource_manage/views/dataset_lark_views.py:50
+#: apps/resource_manage/views/knowledge_lark_views.py:50
 #: apps/resource_manage/views/document.py:324
 #: apps/resource_manage/views/document.py:548
 #: apps/resource_manage/views/document.py:566
@@ -6312,7 +6312,7 @@ msgstr "創建文檔"
 #: apps/knowledge/views/document.py:1169 apps/knowledge/views/document.py:1210
 #: apps/knowledge/views/document.py:1252 apps/knowledge/views/document.py:1293
 #: apps/knowledge/views/document.py:1332 apps/knowledge/views/document.py:1346
-#: apps/resource_manage/views/dataset_lark_views.py:68
+#: apps/resource_manage/views/knowledge_lark_views.py:68
 #: apps/resource_manage/views/document.py:974
 #: apps/shared/views/shared_document.py:857
 #: apps/xpack/views/knowledge_lark_views.py:98
@@ -10417,9 +10417,9 @@ msgstr "獲取系統知識庫對話使用者組分頁列表"
 msgid "Get system knowledge chat user page group List"
 msgstr "獲取系統知識庫對話使用者分頁使用者組列表"
 
-#: apps/resource_manage/views/dataset_lark_views.py:28
-#: apps/resource_manage/views/dataset_lark_views.py:29
-#: apps/resource_manage/views/dataset_lark_views.py:30
+#: apps/resource_manage/views/knowledge_lark_views.py:28
+#: apps/resource_manage/views/knowledge_lark_views.py:29
+#: apps/resource_manage/views/knowledge_lark_views.py:30
 #: apps/shared/views/shared_dataset_lark_views.py:51
 #: apps/shared/views/shared_dataset_lark_views.py:52
 #: apps/shared/views/shared_dataset_lark_views.py:53
@@ -10429,7 +10429,7 @@ msgstr "獲取系統知識庫對話使用者分頁使用者組列表"
 msgid "Update a lark knowledge base"
 msgstr "更新飛書知識庫"
 
-#: apps/resource_manage/views/dataset_lark_views.py:34
+#: apps/resource_manage/views/knowledge_lark_views.py:34
 #: apps/resource_manage/views/knowledge_workflow.py:69
 #: apps/resource_manage/views/knowledge_workflow.py:92
 #: apps/resource_manage/views/knowledge_workflow.py:111
@@ -10439,9 +10439,9 @@ msgstr "更新飛書知識庫"
 msgid "System Knowledge Base"
 msgstr "系統知識庫"
 
-#: apps/resource_manage/views/dataset_lark_views.py:63
-#: apps/resource_manage/views/dataset_lark_views.py:64
-#: apps/resource_manage/views/dataset_lark_views.py:65
+#: apps/resource_manage/views/knowledge_lark_views.py:63
+#: apps/resource_manage/views/knowledge_lark_views.py:64
+#: apps/resource_manage/views/knowledge_lark_views.py:65
 #: apps/shared/views/shared_dataset_lark_views.py:100
 #: apps/shared/views/shared_dataset_lark_views.py:101
 #: apps/shared/views/shared_dataset_lark_views.py:102
@@ -10451,9 +10451,9 @@ msgstr "系統知識庫"
 msgid "Import documents to the lark knowledge base"
 msgstr "導入文檔到飛書知識庫"
 
-#: apps/resource_manage/views/dataset_lark_views.py:89
-#: apps/resource_manage/views/dataset_lark_views.py:90
-#: apps/resource_manage/views/dataset_lark_views.py:91
+#: apps/resource_manage/views/knowledge_lark_views.py:89
+#: apps/resource_manage/views/knowledge_lark_views.py:90
+#: apps/resource_manage/views/knowledge_lark_views.py:91
 #: apps/shared/views/shared_dataset_lark_views.py:79
 #: apps/shared/views/shared_dataset_lark_views.py:80
 #: apps/shared/views/shared_dataset_lark_views.py:81
@@ -10463,9 +10463,9 @@ msgstr "導入文檔到飛書知識庫"
 msgid "Get document list from lark"
 msgstr "獲取飛書文檔列表"
 
-#: apps/resource_manage/views/dataset_lark_views.py:94
-#: apps/resource_manage/views/dataset_lark_views.py:115
-#: apps/resource_manage/views/dataset_lark_views.py:139
+#: apps/resource_manage/views/knowledge_lark_views.py:94
+#: apps/resource_manage/views/knowledge_lark_views.py:115
+#: apps/resource_manage/views/knowledge_lark_views.py:139
 #: apps/resource_manage/views/document.py:512
 #: apps/resource_manage/views/document.py:999
 #: apps/resource_manage/views/document.py:1024
@@ -10484,9 +10484,9 @@ msgstr "獲取飛書文檔列表"
 msgid "System Knowledge Base/Documentation"
 msgstr "系統知識庫/文件"
 
-#: apps/resource_manage/views/dataset_lark_views.py:110
-#: apps/resource_manage/views/dataset_lark_views.py:111
-#: apps/resource_manage/views/dataset_lark_views.py:112
+#: apps/resource_manage/views/knowledge_lark_views.py:110
+#: apps/resource_manage/views/knowledge_lark_views.py:111
+#: apps/resource_manage/views/knowledge_lark_views.py:112
 #: apps/shared/views/shared_dataset_lark_views.py:126
 #: apps/shared/views/shared_dataset_lark_views.py:127
 #: apps/shared/views/shared_dataset_lark_views.py:128
@@ -10496,9 +10496,9 @@ msgstr "系統知識庫/文件"
 msgid "Synchronize lark document"
 msgstr "同步飛書文檔"
 
-#: apps/resource_manage/views/dataset_lark_views.py:133
-#: apps/resource_manage/views/dataset_lark_views.py:134
-#: apps/resource_manage/views/dataset_lark_views.py:135
+#: apps/resource_manage/views/knowledge_lark_views.py:133
+#: apps/resource_manage/views/knowledge_lark_views.py:134
+#: apps/resource_manage/views/knowledge_lark_views.py:135
 #: apps/shared/views/shared_dataset_lark_views.py:149
 #: apps/shared/views/shared_dataset_lark_views.py:150
 #: apps/shared/views/shared_dataset_lark_views.py:151
