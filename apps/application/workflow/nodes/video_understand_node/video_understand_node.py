@@ -349,6 +349,7 @@ class VideoUnderstandNode(INode):
             {
                 "question": self.data.get("question"),
                 "answer": self.get_context("answer"),
+                "history_message": self.data.get("history_message"),
                 "video_list": self.data.get("video_list"),
                 "reasoning_content": self.data.get("reasoning_content"),
                 "message_tokens": self.data.get("message_tokens"),
