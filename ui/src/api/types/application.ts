@@ -52,7 +52,6 @@ export interface ApplicationAuthenticationConfig extends Dict<unknown> {
   type?: 'login' | 'password'
   login_value?: string[]
   max_attempts?: number
-  // TODO：默认登录方式、账号锁定字段待后台联调。
   default_value?: string
   failed_attempts?: number
   lock_time?: number
