@@ -13,17 +13,15 @@ from drf_spectacular.utils import extend_schema
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from application.api.application_api import ApplicationCreateAPI
 from common import result
 from common.auth import TokenAuth
 from common.auth.authentication import has_permissions
-from common.auth.constants.compare_constants import CompareConstants
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
-from common.auth.struct.aggregate_permission import ViewPermission
 from common.log.log import log
 from common.result import DefaultResultSerializer
 from trigger.models import Trigger
+from trigger.permissions import source_trigger_permission
 from trigger.serializers.task_source_trigger import (
     TaskSourceTriggerListSerializer,
     TaskSourceTriggerOperateSerializer,
@@ -299,24 +297,7 @@ class TaskSourceTriggerView(APIView):
         responses=TaskSourceTriggerCreateAPI.get_response(),
         tags=[_("Trigger")],  # type: ignore
     )
-    @has_permissions(
-        lambda r, kwargs: PermissionConstants[
-            f"{kwargs.get('source_type')}_TRIGGER_CREATE"
-        ]._build_workspace_permission(resource_id_key="source_id"),
-        lambda r, kwargs: PermissionConstants[
-            f"{kwargs.get('source_type')}_TRIGGER_CREATE"
-        ].get_workspace_permission_workspace_manage_role(),
-        ViewPermission(
-            [RoleConstants.USER.get_workspace_role()],
-            [
-                lambda r, kwargs: PermissionConstants[kwargs.get("source_type")]._build_workspace_permission(
-                    resource_id_key="source_id"
-                )(r, **kwargs)
-            ],
-            compare=CompareConstants.AND,
-        ),
-        RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-    )
+    @has_permissions(source_trigger_permission("CREATE"))
     @log(
         menu="Trigger",
         operate="Create trigger in source",
@@ -324,15 +305,14 @@ class TaskSourceTriggerView(APIView):
     )
     def post(self, request: Request, workspace_id: str, source_type: str, source_id: str):
         return result.success(
-            TaskSourceTriggerSerializer(data={"workspace_id": workspace_id, "user_id": request.user.id}).insert(
-                {
-                    **request.data,
-                    "source_id": source_id,
+            TaskSourceTriggerSerializer(
+                data={
                     "workspace_id": workspace_id,
-                    "is_active": True,
+                    "user_id": request.user.id,
                     "source_type": source_type,
+                    "source_id": source_id,
                 }
-            )
+            ).insert({**request.data, "is_active": True})
         )
 
     @extend_schema(
@@ -344,24 +324,16 @@ class TaskSourceTriggerView(APIView):
         responses=DefaultResultSerializer,
         tags=[_("Trigger")],  # type: ignore
     )
-    @has_permissions(
-        lambda r, kwargs: PermissionConstants[f"{kwargs.get('source_type')}_TRIGGER_READ"]._build_workspace_permission(
-            resource_id_key="source_id"
-        ),
-        lambda r, kwargs: PermissionConstants[
-            f"{kwargs.get('source_type')}_TRIGGER_READ"
-        ].get_workspace_permission_workspace_manage_role(),
-        RoleConstants.USER.get_workspace_role(),
-        RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-    )
+    @has_permissions(source_trigger_permission("READ"))
     def get(self, request: Request, workspace_id: str, source_type: str, source_id: str):
         return result.success(
             TaskSourceTriggerListSerializer(
+                context={"request": request},
                 data={
                     "workspace_id": workspace_id,
                     "source_id": source_id,
                     "source_type": source_type,
-                }
+                },
             ).list()
         )
 
@@ -377,25 +349,17 @@ class TaskSourceTriggerView(APIView):
             responses=result.DefaultResultSerializer,
             tags=[_("Trigger")],  # type: ignore
         )
-        @has_permissions(
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_READ"
-            ]._build_workspace_permission(resource_id_key="source_id"),
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_READ"
-            ].get_workspace_permission_workspace_manage_role(),
-            RoleConstants.USER.get_workspace_role(),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(source_trigger_permission("READ"))
         def get(self, request: Request, workspace_id: str, source_type: str, source_id: str, trigger_id: str):
             return result.success(
                 TaskSourceTriggerOperateSerializer(
+                    context={"request": request},
                     data={
                         "trigger_id": trigger_id,
                         "workspace_id": workspace_id,
                         "source_id": source_id,
                         "source_type": source_type,
-                    }
+                    },
                 ).one()
             )
 
@@ -409,24 +373,7 @@ class TaskSourceTriggerView(APIView):
             responses=result.DefaultResultSerializer,
             tags=[_("Trigger")],  # type: ignore
         )
-        @has_permissions(
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_EDIT"
-            ]._build_workspace_permission(resource_id_key="source_id"),
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_EDIT"
-            ].get_workspace_permission_workspace_manage_role(),
-            ViewPermission(
-                [RoleConstants.USER.get_workspace_role()],
-                [
-                    lambda r, kwargs: PermissionConstants[kwargs.get("source_type")]._build_workspace_permission(
-                        resource_id_key="source_id"
-                    )(r, **kwargs)
-                ],
-                compare=CompareConstants.AND,
-            ),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(source_trigger_permission("EDIT"))
         @log(
             menu="Trigger",
             operate="Modify the source point trigger",
@@ -435,12 +382,13 @@ class TaskSourceTriggerView(APIView):
         def put(self, request: Request, workspace_id: str, source_type: str, source_id: str, trigger_id: str):
             return result.success(
                 TaskSourceTriggerOperateSerializer(
+                    context={"request": request},
                     data={
                         "trigger_id": trigger_id,
                         "workspace_id": workspace_id,
                         "source_id": source_id,
                         "source_type": source_type,
-                    }
+                    },
                 ).edit(request.data)
             )
 
@@ -453,24 +401,7 @@ class TaskSourceTriggerView(APIView):
             responses=result.DefaultResultSerializer,
             tags=[_("Trigger")],  # type: ignore
         )
-        @has_permissions(
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_DELETE"
-            ]._build_workspace_permission(resource_id_key="source_id"),
-            lambda r, kwargs: PermissionConstants[
-                f"{kwargs.get('source_type')}_TRIGGER_DELETE"
-            ].get_workspace_permission_workspace_manage_role(),
-            ViewPermission(
-                [RoleConstants.USER.get_workspace_role()],
-                [
-                    lambda r, kwargs: PermissionConstants[kwargs.get("source_type")]._build_workspace_permission(
-                        resource_id_key="source_id"
-                    )(r, **kwargs)
-                ],
-                compare=CompareConstants.AND,
-            ),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(source_trigger_permission("DELETE"))
         @log(
             menu="Trigger",
             operate="Delete the source point trigger",
@@ -479,11 +410,12 @@ class TaskSourceTriggerView(APIView):
         def delete(self, request: Request, workspace_id: str, source_type: str, source_id: str, trigger_id: str):
             return result.success(
                 TaskSourceTriggerOperateSerializer(
+                    context={"request": request},
                     data={
                         "trigger_id": trigger_id,
                         "workspace_id": workspace_id,
                         "source_id": source_id,
                         "source_type": source_type,
-                    }
+                    },
                 ).delete()
             )
