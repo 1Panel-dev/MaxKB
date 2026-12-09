@@ -52,6 +52,7 @@ class BaseAuthViewTest(SimpleTestCase):
             patch("chat.views.v3.chat.cache.set") as cache_set,
             patch("chat.views.v3.chat.record_log") as record_log,
             patch("common.auth.common.get_key", return_value="test-signing-key"),
+            patch("chat.views.v3.chat.CONFIG.get_session_timeout", return_value=7200),
         ):
             filter_access_token.return_value.select_related.return_value.first.return_value = application_access_token
             filter_access_token.return_value.values_list.return_value.first.return_value = "application-id"

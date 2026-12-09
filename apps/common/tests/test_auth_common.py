@@ -60,7 +60,7 @@ class TokenHandlerSourceTests(SimpleTestCase):
         self.assertEqual(principal.kwargs["source"], "OIDC")
 
     def test_chat_token_handler_exposes_login_source(self):
-        user = SimpleNamespace(id="chat-user", source="LOCAL")
+        user = SimpleNamespace(id="chat-user", source="LOCAL", is_active=True, password="password-hash")
 
         def token_details():
             return {
@@ -71,9 +71,11 @@ class TokenHandlerSourceTests(SimpleTestCase):
             }
 
         with (
+            patch.object(chat_user_token, "cache") as session_cache,
             patch.object(chat_user_token, "QuerySet") as query_set,
             patch.object(chat_user_token, "get_auth", return_value=Auth(set(), {})),
         ):
+            session_cache.get.return_value = SimpleNamespace(password="password-hash")
             query_set.return_value.filter.return_value.first.return_value = user
             principal, _ = ChatUserToken().handle(None, "token", token_details)
 

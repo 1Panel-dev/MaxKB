@@ -409,7 +409,7 @@ class ResetCurrentUserPasswordView(APIView):
         if serializer_obj.reset_password(request.user.id, request.user.kwargs.get("source")):
             version, get_key = Cache_Version.CHAT_USER_TOKEN.value
             auth = request.META.get("HTTP_AUTHORIZATION")
-            cache.delete(get_key(token=auth), version=version)
+            cache.delete(get_key(token=auth[7:]), version=version)
             return result.success(True)
         return result.error(_("Failed to change password"))
 
