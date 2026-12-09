@@ -7,6 +7,7 @@ import type { ApplicationDetail, ModelItem, ModelProviderItem, ToolItem } from '
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 import type { FormInstance } from 'element-plus'
+import { TOOL_TYPE } from '@/api/enums'
 import PromptGenerate from '@/workflow-canvas/component/PromptGenerate.vue'
 import ThinkingSetting from '@/workflow-canvas/component/ThinkingSetting.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
@@ -42,6 +43,7 @@ const sharedSkillOptions = ref<ToolItem[]>([])
 const applicationOptions = ref<ApplicationDetail[]>([])
 const toolOptions = computed(() => [...ownToolOptions.value, ...sharedToolOptions.value])
 const skillOptions = computed(() => [...ownSkillOptions.value, ...sharedSkillOptions.value])
+const mcpOptions = ref<ToolItem[]>([])
 
 const defaultThinkingSetting: ReasoningSettingData = {
   reasoning_content_enable: false,
@@ -152,6 +154,7 @@ function loadResourceOptions() {
   store.getSharedToolList().then((tools) => (sharedToolOptions.value = tools))
   store.getSkillToolList().then((tools) => (ownSkillOptions.value = tools))
   store.getSharedSkillToolList().then((tools) => (sharedSkillOptions.value = tools))
+  store.getToolListWithShared({ tool_type: TOOL_TYPE.MCP }).then((tools) => (mcpOptions.value = tools))
   store.getAllApplication().then((applications) => (applicationOptions.value = applications))
 }
 watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
@@ -297,6 +300,7 @@ watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
             :application-options="applicationOptions"
             :skill-options="skillOptions"
             :tool-options="toolOptions"
+            :mcp-options="mcpOptions"
             @update="updateNodeData"
           />
         </div>
