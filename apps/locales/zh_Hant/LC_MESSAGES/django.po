@@ -412,6 +412,13 @@ msgstr "知識庫列表"
 msgid "Model does not exist"
 msgstr "模型不存在"
 
+msgid "Long-term memory model"
+msgstr "長期記憶模型"
+
+#, python-brace-format
+msgid "Select an available model for: {locations}"
+msgstr "請為以下位置重新選擇可用模型：{locations}"
+
 #: apps/application/serializers/application.py:346
 msgid "The knowledge base id does not exist"
 msgstr "知識庫 ID 不存在"

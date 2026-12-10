@@ -34,7 +34,7 @@ from common.cache_data.application_access_token_cache import del_application_acc
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.db.search import native_page_search, native_search
 from common.utils.workflow_reference import get_authorized_tool_ids
-from common.exception.app_exception import AppApiException, NotFound404
+from common.exception.app_exception import AppApiException, BadRequest400, NotFound404
 from common.field.common import UploadedFileField
 from common.utils.common import (
     _remove_empty_lines,
@@ -65,7 +65,6 @@ from rest_framework import serializers, status
 from rest_framework.utils.formatting import lazy_format
 from system_manage.models import AuthTargetType, WorkspaceUserResourcePermission, WorkspaceUserGroupResourcePermission
 from system_manage.models.resource_mapping import ResourceMapping
-from system_manage.services.resource_mapping import get_application_config_model_ids
 from system_manage.serializers.resource_mapping_serializers import ResourceMappingSerializer
 from system_manage.serializers.user_resource_permission import UserResourcePermissionSerializer
 from tools.models import Tool, ToolScope, ToolType, ToolWorkflow
@@ -75,27 +74,23 @@ from users.models import User
 from users.serializers.user import is_workspace_manage_permission_read
 
 
-def _walk_workflow_nodes(work_flow, collector):
-    """遍历工作流节点(含 loop-node 嵌套),对每个节点的 node_data 调用 collector。"""
-    if not work_flow:
-        return
-    for node in work_flow.get("nodes", []) or []:
+def _workflow_nodes(work_flow):
+    for node in (work_flow or {}).get("nodes", []) or []:
         node_data = (node.get("properties") or {}).get("node_data") or {}
-        collector(node_data)
+        yield node, node_data
         if node.get("type") == "loop-node":
-            _walk_workflow_nodes(node_data.get("loop_body"), collector)
+            yield from _workflow_nodes(node_data.get("loop_body"))
 
 
-def workflow_model_fields(work_flow):
-    fields = []
-
-    def collect(node_data):
+def workflow_model_fields(work_flow, default_model_setting=None):
+    for node, node_data in _workflow_nodes(work_flow):
         for field in ("model_id", "stt_model_id", "tts_model_id", "long_term_model_id", "reranker_model_id"):
             if node_data.get(field):
-                fields.append((node_data, field))
-
-    _walk_workflow_nodes(work_flow, collect)
-    return fields
+                name = (node.get("properties") or {}).get("stepName") or node.get("id") or node.get("type")
+                yield node_data, field, name
+    for model_type, setting in (default_model_setting or {}).items():
+        if isinstance(setting, dict) and setting.get("model_id"):
+            yield setting, "model_id", f"{_('Default model setting')} ({model_type})"
 
 
 def model_uuid(value):
@@ -105,23 +100,132 @@ def model_uuid(value):
         return None
 
 
-def validate_application_models(application):
-    model_ids = get_application_config_model_ids(application)
-    model_ids.extend(node[field] for node, field in workflow_model_fields(application.work_flow))
-    requested = {model_uuid(model_id) for model_id in model_ids}
-    if requested and workspace_models(application.workspace_id).filter(pk__in=requested).count() != len(requested):
-        raise NotFound404(404, _("Model does not exist"))
+def unavailable_model_ids(workspace_id, model_ids):
+    requested = {model_uuid(value) for value in model_ids}
+    if not requested:
+        return set()
+    return requested.difference(workspace_models(workspace_id).filter(pk__in=requested).values_list("pk", flat=True))
 
 
-def clear_unavailable_imported_models(work_flow, workspace_id):
-    # 模板和导出包可跨环境导入。保留有权使用的模型，其他节点留给用户重新选型。
-    fields = workflow_model_fields(work_flow)
-    if fields:
-        ids = {model_uuid(data[field]) for data, field in fields}
-        available = set(workspace_models(workspace_id).filter(pk__in=ids).values_list("pk", flat=True))
-        for data, field in fields:
-            if model_uuid(data[field]) not in available:
+APPLICATION_MODEL_FIELDS = {
+    "model_id": _("Model"),
+    "stt_model_id": _("Speech recognition model ID"),
+    "tts_model_id": _("Text to speech model ID"),
+    "long_term_model_id": _("Long-term memory model"),
+}
+
+# A node can retain its custom selection when it switches to a default or a variable.
+NODE_MODEL_SELECTION = {
+    "ai-chat-node": ("model_id", "LLM"),
+    "llm-node": ("model_id", "LLM"),
+    "intent-node": ("model_id", "LLM"),
+    "question-node": ("model_id", "LLM"),
+    "parameter-extraction-node": ("model_id", "LLM"),
+    "image-understand-node": ("model_id", "IMAGE"),
+    "video-understand-node": ("model_id", "IMAGE"),
+    "image-generate-node": ("model_id", "TTI"),
+    "text-to-video-node": ("model_id", "TTV"),
+    "image-to-video-node": ("model_id", "ITV"),
+    "speech-to-text-node": ("stt_model_id", "STT"),
+    "text-to-speech-node": ("tts_model_id", "TTS"),
+    "reranker-node": ("reranker_model_id", "RERANKER"),
+}
+
+
+def node_model_sources(node, data, base_node):
+    if node is base_node:
+        yield "stt_model_id", "STT", data.get("stt_model_id_type", "custom") if data.get("stt_model_enable") else "off"
+        yield "tts_model_id", "TTS", data.get("tts_type", "CUSTOM") if data.get("tts_model_enable") else "off"
+        yield (
+            "long_term_model_id",
+            "LLM",
+            data.get("long_term_model_id_type", "custom") if data.get("long_term_enable") else "off",
+        )
+    elif selection := NODE_MODEL_SELECTION.get(node.get("type")):
+        field, model_type = selection
+        source = data.get(field + "_type")
+        if source == "default" or (source == "reference" and data.get(field + "_reference")):
+            yield field, model_type, source
+
+
+def clear_inactive_model_bindings(application, missing, stored_defaults):
+    defaults = application.default_model_setting or {}
+    base_node = get_base_node_work_flow(application.work_flow or {})
+    used_defaults = set()
+    for node, data in _workflow_nodes(application.work_flow):
+        for field, model_type, source in node_model_sources(node, data, base_node):
+            setting = {}
+            if source in ("default", "DEFAULT"):
+                used_defaults.add(model_type)
+                setting = defaults.get(model_type)
+                # Several nodes fall back to the custom ID when no default is configured.
+                if not isinstance(setting, dict) or not setting.get("model_id"):
+                    continue
+            elif source not in ("reference", "off", "BROWSER"):
+                continue
+            stale_selection = data.get(field) and model_uuid(data[field]) in missing
+            if stale_selection:
                 data[field] = None
+            # Base-node selections are also copied to columns used by the speech
+            # and memory services. Drop or replace an unavailable copy as well.
+            if node is not base_node:
+                continue
+            bound_id = getattr(application, field)
+            if stale_selection or (bound_id and model_uuid(bound_id) in missing):
+                setattr(application, field, setting.get("model_id"))
+                setattr(
+                    application,
+                    field.removesuffix("_id") + "_params_setting",
+                    setting.get("model_params_setting") or {},
+                )
+
+    # Permit an obsolete, unused default to disappear on save. A newly submitted
+    # default is still an explicit binding, even before a node starts using it.
+    for model_type, setting in defaults.items():
+        previous = stored_defaults.get(model_type)
+        if model_type in used_defaults or not isinstance(setting, dict) or not isinstance(previous, dict):
+            continue
+        model_id = setting.get("model_id")
+        if model_id and model_id == previous.get("model_id") and model_uuid(model_id) in missing:
+            setting["model_id"] = None
+
+
+def validate_application_models(application, *, editing=False, stored_defaults=None):
+    fields = list(workflow_model_fields(application.work_flow, application.default_model_setting))
+    model_ids = [getattr(application, field) for field in APPLICATION_MODEL_FIELDS if getattr(application, field)]
+    model_ids.extend(data[field] for data, field, _name in fields)
+    missing = unavailable_model_ids(application.workspace_id, model_ids)
+    if not missing:
+        return
+    if application.type == ApplicationTypeChoices.WORK_FLOW and stored_defaults is not None:
+        clear_inactive_model_bindings(application, missing, stored_defaults)
+    bindings = [(data[field], name) for data, field, name in fields]
+    bindings.extend((getattr(application, field), label) for field, label in APPLICATION_MODEL_FIELDS.items())
+    locations = dict.fromkeys(
+        str(name or _("Model")) for value, name in bindings if value and model_uuid(value) in missing
+    )
+    if not locations:
+        return
+    if editing:
+        message = _("Select an available model for: {locations}").format(locations=", ".join(locations))
+        raise BadRequest400(400, message)
+    raise NotFound404(404, _("Model does not exist"))
+
+
+def clear_unavailable_workflow_models(work_flow, workspace_id, default_model_setting=None):
+    fields = list(workflow_model_fields(work_flow, default_model_setting))
+    missing = unavailable_model_ids(workspace_id, (data[field] for data, field, _name in fields))
+    for data, field, _name in fields:
+        if model_uuid(data[field]) in missing:
+            data[field] = None
+
+
+def get_speech_model(model_id, workspace_id, field, params):
+    try:
+        return get_model_instance_by_model_workspace_id(model_id, workspace_id, **params)
+    except NotFound404 as exc:
+        message = _("Select an available model for: {locations}").format(locations=APPLICATION_MODEL_FIELDS[field])
+        raise BadRequest400(400, message) from exc
 
 
 def get_bound_tool_ids(instance: Dict) -> List[str]:
@@ -135,7 +239,7 @@ def get_bound_tool_ids(instance: Dict) -> List[str]:
     if instance.get("mcp_tool_id"):
         tool_ids.add(str(instance.get("mcp_tool_id")))
 
-    def collect(node_data):
+    for _node, node_data in _workflow_nodes(instance.get("work_flow")):
         for key in ("tool_lib_id", "mcp_tool_id"):
             if node_data.get(key):
                 tool_ids.add(str(node_data.get(key)))
@@ -143,7 +247,6 @@ def get_bound_tool_ids(instance: Dict) -> List[str]:
             for tool_id in node_data.get(key) or []:
                 tool_ids.add(str(tool_id))
 
-    _walk_workflow_nodes(instance.get("work_flow"), collect)
     return list(tool_ids)
 
 
@@ -156,13 +259,12 @@ def get_bound_application_ids(instance: Dict) -> List[str]:
     for app_id in instance.get("application_ids") or []:
         application_ids.add(str(app_id))
 
-    def collect(node_data):
+    for _node, node_data in _workflow_nodes(instance.get("work_flow")):
         if node_data.get("application_id"):
             application_ids.add(str(node_data["application_id"]))
         for app_id in node_data.get("application_ids") or []:
             application_ids.add(str(app_id))
 
-    _walk_workflow_nodes(instance.get("work_flow"), collect)
     return list(application_ids)
 
 
@@ -213,7 +315,7 @@ def validate_bound_tool_permissions(user_id: str, workspace_id: str, instance: D
 
 
 def get_base_node_work_flow(work_flow):
-    node_list = work_flow.get("nodes")
+    node_list = work_flow.get("nodes") or []
     base_node_list = [node for node in node_list if node.get("id") == "base-node"]
     if len(base_node_list) > 0:
         return base_node_list[-1]
@@ -936,7 +1038,7 @@ class ApplicationSerializer(serializers.Serializer):
         validate_application_bindings(user_id, workspace_id, application)
         application_model = self.to_application(application, workspace_id, user_id, update_tool_map, folder_id)
         tool_model_list = [self.to_tool(f, workspace_id, user_id) for f in tool_list]
-        clear_unavailable_imported_models(application_model.work_flow, workspace_id)
+        clear_unavailable_workflow_models(application_model.work_flow, workspace_id)
         application_model.save()
         # 插入授权数据
         UserResourcePermissionSerializer(
@@ -1326,7 +1428,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
         application = (
             QuerySet(Application).filter(id=self.data.get("application_id"), workspace_id=workspace_id).first()
         )
-        validate_application_models(application)
+        validate_application_models(application, stored_defaults=application.default_model_setting or {})
         validate_application_bindings(
             user_id, workspace_id, {"work_flow": application.work_flow, "application_ids": application.application_ids}
         )
@@ -1345,7 +1447,9 @@ class ApplicationOperateSerializer(serializers.Serializer):
             application.work_flow = work_flow
         application.publish_time = timezone.now()
         application.is_publish = True
-        application.save()
+        # The draft owns its resource mappings; only the published snapshot needs
+        # the normalized model bindings when publishing without an editor save.
+        application.save(update_fields=["name", "desc", "prologue", "publish_time", "is_publish", "update_time"])
         work_flow_version = ApplicationVersion(
             work_flow=application.work_flow,
             application=application,
@@ -1458,21 +1562,9 @@ class ApplicationOperateSerializer(serializers.Serializer):
         knowledge_node_list = ApplicationOperateSerializer.get_search_node(instance.get("work_flow"))
         for knowledge_node in knowledge_node_list:
             node_data = knowledge_node.get("properties").get("node_data")
-            # 全部知识库id
-            all_knowledge_id_list = node_data.get("all_knowledge_id_list") or []
             # 用户修改的知识库id
             knowledge_id_list = node_data.get("knowledge_id_list") or []
-            # 用户可以看到的知识库
-            knowledge_list = node_data.get("knowledge_list") or []
-
             no_permission_knowledge_id_list = node_data.get("no_permission_knowledge_id_list") or []
-
-            view_knowledge_id_list = [knowledge.get("id") for knowledge in knowledge_list]
-            other_knowledge_id_list = [
-                knowledge_id
-                for knowledge_id in all_knowledge_id_list
-                if not view_knowledge_id_list.__contains__(knowledge_id)
-            ]
             node_data["knowledge_id_list"] = no_permission_knowledge_id_list + knowledge_id_list
 
     def move(self, folder_id: str):
@@ -1493,6 +1585,13 @@ class ApplicationOperateSerializer(serializers.Serializer):
 
         application = QuerySet(Application).get(id=application_id)
         validate_edit_folder(instance, application)
+        if instance.keys() <= {"name", "desc", "icon", "prologue", "clean_time", "file_clean_time", "folder_id"}:
+            changed = [key for key, value in instance.items() if key != "folder_id" and value is not None]
+            for key in changed:
+                setattr(application, key, instance[key])
+            if changed:
+                application.save(update_fields=[*changed, "update_time"])
+            return self.one(with_valid=False)
         #  处理工作流模板逻辑
         if "work_flow_template" in instance:
             return self.update_template_workflow(instance, application)
@@ -1500,18 +1599,18 @@ class ApplicationOperateSerializer(serializers.Serializer):
         if check_bound_resource_permissions:
             validate_bound_tool_permissions(self.data.get("user_id"), self.data.get("workspace_id"), instance)
 
-        for field in ("model_id", "stt_model_id", "tts_model_id", "long_term_model_id"):
-            if not instance.get(field):
-                setattr(application, field, None)
         if "work_flow" in instance:
             # 把工作流中的字段提取到表上
             self.update_work_flow_model(instance)
+        stored_defaults = application.default_model_setting or {}
+        for field in APPLICATION_MODEL_FIELDS:
+            if field in instance or "work_flow" in instance:
+                setattr(application, field, instance.get(field) or None)
         if "mcp_servers" in instance and len(instance.get("mcp_servers", {})) > 0:
             ToolExecutor().validate_mcp_transport(json.dumps(instance.get("mcp_servers")))
         update_keys = [
             "name",
             "desc",
-            "model_id",
             "multiple_rounds_dialogue",
             "prologue",
             "status",
@@ -1519,8 +1618,6 @@ class ApplicationOperateSerializer(serializers.Serializer):
             "model_setting",
             "problem_optimization",
             "dialogue_number",
-            "stt_model_id",
-            "tts_model_id",
             "tts_model_enable",
             "stt_model_enable",
             "tts_type",
@@ -1545,7 +1642,6 @@ class ApplicationOperateSerializer(serializers.Serializer):
             "application_ids",
             "skill_tool_ids",
             "long_term_enable",
-            "long_term_model_id",
             "long_term_model_params_setting",
             "long_term_trigger_setting",
             "long_term_trigger_type",
@@ -1557,7 +1653,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
         for update_key in update_keys:
             if update_key in instance and instance.get(update_key) is not None:
                 application.__setattr__(update_key, instance.get(update_key))
-        validate_application_models(application)
+        validate_application_models(application, editing=True, stored_defaults=stored_defaults)
         application.save()
         # 当前用户可修改关联的知识库列表
         application_knowledge_id_list = [
@@ -1637,7 +1733,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
                 for n in node.get("properties", {}).get("node_data", {}).get("loop_body", {}).get("nodes", []):
                     hand_node(n, update_tool_map)
         validate_application_bindings(self.data.get("user_id"), app.workspace_id, {"work_flow": work_flow})
-        clear_unavailable_imported_models(work_flow, app.workspace_id)
+        clear_unavailable_workflow_models(work_flow, app.workspace_id)
         app.work_flow = work_flow
         application = mk_instance.application
         app.name = application.get("name")
@@ -1699,6 +1795,9 @@ class ApplicationOperateSerializer(serializers.Serializer):
             ]
             knowledge_id_list = [k.get("id") for k in knowledge_list]
         else:
+            clear_unavailable_workflow_models(
+                application.work_flow, application.workspace_id, application.default_model_setting
+            )
             self.update_knowledge_node(application.work_flow, available_knowledge_dict)
             update_form_knowledge_fields(application.work_flow)
 
@@ -1842,8 +1941,8 @@ class ApplicationOperateSerializer(serializers.Serializer):
                 QuerySet(ApplicationVersion).filter(application_id=application_id).order_by("-create_time").first()
             )
         if application.stt_model_enable:
-            model = get_model_instance_by_model_workspace_id(
-                application.stt_model_id, application.workspace_id, **application.stt_model_params_setting
+            model = get_speech_model(
+                application.stt_model_id, application.workspace_id, "stt_model_id", application.stt_model_params_setting
             )
             text = model.speech_to_text(instance.get("file"))
             return text
@@ -1860,8 +1959,8 @@ class ApplicationOperateSerializer(serializers.Serializer):
                 QuerySet(ApplicationVersion).filter(application_id=application_id).order_by("-create_time").first()
             )
         if application.tts_model_enable:
-            model = get_model_instance_by_model_workspace_id(
-                application.tts_model_id, application.workspace_id, **application.tts_model_params_setting
+            model = get_speech_model(
+                application.tts_model_id, application.workspace_id, "tts_model_id", application.tts_model_params_setting
             )
             content = _remove_empty_lines(instance.get("text", ""))
 
@@ -1873,7 +1972,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
             self.is_valid(raise_exception=True)
             PlayDemoTextRequest(data=instance).is_valid(raise_exception=True)
         tts_model_id = instance.pop("tts_model_id")
-        model = get_model_instance_by_model_workspace_id(tts_model_id, self.data.get("workspace_id"), **instance)
+        model = get_speech_model(tts_model_id, self.data.get("workspace_id"), "tts_model_id", instance)
         return model.text_to_speech(text)
 
 

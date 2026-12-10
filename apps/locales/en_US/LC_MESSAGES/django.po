@@ -413,6 +413,13 @@ msgstr "Knowledge Base List"
 msgid "Model does not exist"
 msgstr "Model does not exist"
 
+msgid "Long-term memory model"
+msgstr "Long-term memory model"
+
+#, python-brace-format
+msgid "Select an available model for: {locations}"
+msgstr "Select an available model for: {locations}"
+
 #: apps/application/serializers/application.py:346
 msgid "The knowledge base id does not exist"
 msgstr "The knowledge base id does not exist"
