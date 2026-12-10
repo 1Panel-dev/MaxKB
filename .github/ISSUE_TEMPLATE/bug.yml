@@ -1,7 +1,7 @@
 name: 'Bug Report'
 description: 'Report an Bug'
 title: "[Bug] "
-assignees: zyyfit
+assignees: Shenguobin0102
 body:
   - type: markdown
     attributes:
