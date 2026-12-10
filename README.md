@@ -44,12 +44,12 @@ Access MaxKB web interface at `http://your_server_ip:8080` with default admin cr
 
 <table style="border-collapse: collapse; border: 1px solid black;">
   <tr>
-    <td style="padding: 5px;background-color:#fff;">< img src= "https://github.com/user-attachments/assets/c5798528-7e50-4941-8b81-7a79e3483ea1" alt="MaxKB Demo1"   /></td>
-    <td style="padding: 5px;background-color:#fff;">< img src= "https://github.com/user-attachments/assets/99b47be5-e558-425c-8dc5-9e9bb4d3ea9f" alt="MaxKB Demo2"   /></td>
+    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/c5798528-7e50-4941-8b81-7a79e3483ea1" alt="MaxKB Demo1"   /></td>
+    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/99b47be5-e558-425c-8dc5-9e9bb4d3ea9f" alt="MaxKB Demo2"   /></td>
   </tr>
   <tr>
-    <td style="padding: 5px;background-color:#fff;">< img src= "https://github.com/user-attachments/assets/94cc3f5f-51f4-42c1-947f-506f4bfac6ef" alt="MaxKB Demo3"   /></td>
-    <td style="padding: 5px;background-color:#fff;">< img src= "https://github.com/user-attachments/assets/4e98fc92-e365-4445-b46b-9b321701e01b" alt="MaxKB Demo4"   /></td>
+    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/94cc3f5f-51f4-42c1-947f-506f4bfac6ef" alt="MaxKB Demo3"   /></td>
+    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/4e98fc92-e365-4445-b46b-9b321701e01b" alt="MaxKB Demo4"   /></td>
   </tr>
 </table>
 
