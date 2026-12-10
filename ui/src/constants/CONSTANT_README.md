@@ -48,8 +48,9 @@
 `DOCUMENT_SPLIT_PATTERNS` 保存与后端一致的固定标识及正则值，供工作流 Agent 识别参数，不随语言变化。
 `DOCUMENT_SPLIT_PATTERN_OPTIONS` 在同一文件提供文档策略表单与工作流分段节点共用的响应式标签，正则值引用固定定义；`#`、`-` 等纯符号原样展示，提交时使用正则 `value`。
 
-`file-type.ts` 维护图片、文档、视频和音频的文件扩展名常量，扩展名统一使用大写。
-使用方判断文件类型时先将后缀转换为大写，再与对应常量匹配。
+`file-type.ts` 维护图片、文档、视频、音频和代码扩展名，统一使用大写；匹配前先规范化后缀。
+`CODE_LANGUAGE_BY_EXTENSION` 映射代码后缀与高亮语言，`CODE_EXTENSIONS` 由它派生，
+`CODE_LANGUAGES_WITH_ICON` 指定使用专属图标的语言；其余代码使用通用代码图标。
 
 `application.ts` 的 `APPLICATION_DISPLAY_SETTING_DEFAULT` 维护智能体显示设置默认值，专业版显示设置弹窗的
 初始与恢复默认、调试面板（社区版或接口未返回的字段）共用；常量只读，使用方修改前先深拷贝。默认免责声明使用响应式展示配置直接调用 `t()`，深拷贝后作为普通草稿，已有配置与用户输入不随界面语言重写。

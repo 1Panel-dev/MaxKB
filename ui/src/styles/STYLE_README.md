@@ -22,13 +22,10 @@ Element Plus 覆盖、主题变量和应用样式。Chat 入口还显式引入 E
 
 ## 对话模块公共样式
 
-`src/conversation-panel/index.scss` 是对话模块公共样式入口，由模块内各
-`view/*/index.vue` 在 `<style lang="scss">` 中通过
-`@use '../../index.scss';` 引入，不在脚本或应用入口重复引入。
-仅放置对话模块内复用的样式，公共类名使用 `conversation-panel-` 前缀，标题栏、主面板、侧栏和遮罩
-使用 `mk-conversation-` 前缀；其他组件专属布局、定位和交互样式继续保留在所属组件的 scoped
-样式中。公共入口不使用 scoped，通过带模块前缀的类名直接匹配子组件，无需 `:deep()`。
-不依赖工作流页面的祖先选择器，确保挂载到 body 的 Debug 面板仍能匹配。
+conversation-panel/index.scss 由模块 view/\*/index.vue 的非 scoped 样式通过 @use '../../index.scss' 引入，
+不在应用入口或脚本重复加载。仅维护对话共享样式：公共类用 conversation-panel-，标题栏、主区、侧栏和遮罩用
+mk-conversation-；组件专属样式保留 scoped。模块前缀直接匹配子组件，不用 :deep() 或依赖工作流祖先选择器，
+确保 Teleport 到 body 的 Debug 面板仍能匹配。
 
 对话标题栏统一使用 `mk-conversation-header`，以 N100 为底色，通过同色渐变叠加 5% 主题色。
 目前 Debug 标题栏已接入。聊天与只读展示主面板统一使用 `mk-conversation-main`，

@@ -157,7 +157,7 @@ System 共享资源的工具菜单通过 `store.force.getToolListWithShared` 查
 
 `useWorkflowStore(resourceScope)` 是画布资源接口适配器。它自动收集 `store/api/*/index.ts`，
 查询方法按范围、方法与查询参数缓存结果并复用在途请求；`store.force.xxx()` 跳过已完成缓存，仍复用同键在途请求。
-`WorkflowCanvas` 卸载时调用 `clearWorkflowStoreCache()` 清空缓存，同一画布内同一查询只请求一次，退出画布后不保留。退出前未返回的请求结果不写回缓存；失败请求不缓存，下次调用重新查询。
+`WorkflowCanvas` 卸载时调用 `clearWorkflowStoreCache()` 清空缓存；同一画布内普通查询复用缓存，退出画布后不保留。退出前未返回的请求结果不写回缓存；失败请求不缓存，下次调用重新查询。
 `getAllApplication(folderId?)` 查询已发布智能体。Workspace 传入 `folder_id`，未指定目录时使用
 `FOLDER_ENTRY_ID.ALL`；System 资源管理传入资源所属空间的 `workspace_id`，所属空间未就绪时返回空数组；
 未适配智能体查询的范围返回空数组。
@@ -175,7 +175,7 @@ System 资源管理合并普通与共享模型，System 共享范围仅返回标
 
 当前 `workspace` 适配智能体列表、模型、供应商、模型参数、MCP 工具、共享工具选项、工具详情和标签查询；
 `system-resource` 与 `system-shared` 独立提供系统模型、供应商、参数表单、工具选项与详情、MCP 和标签查询，
-`system-resource` 另提供智能体列表查询；两者不继承 Workspace 适配器，不要求路由工作空间。System MCP 查询要求部署提供对应
+两者不继承 Workspace 适配器；`system-resource` 另提供智能体列表查询，其工具和智能体查询需要路由中的资源所属工作空间，`system-shared` 不依赖路由工作空间。System MCP 查询要求部署提供对应
 `/system/resource/<resourceType>/<id>/mcp_tools` 或 `/system/shared/<resourceType>/<id>/mcp_tools` 扩展接口，尚未完成运行验证。
 `workspace-shared` 仍为空占位。选择弹窗的资源范围和交互以组件文档为准。
 节点资源查询可调用此适配器或既有业务 API；工作流加载、保存与发布仍由 View 编排，核心层不承载请求。
@@ -226,8 +226,7 @@ Vue `computed` 的 `set` 和原生 `Map.set()` 按各自 API 正常使用。
 ### 模型选择
 
 单模型选择复用 `SelectModel` 的 `canEditParams` 和 `v-model:model-params`，由其维护参数按钮、
-弹窗及切换模型后的默认值。`ToolWorkflowView`、`KnowledgeWorkflowView` 提供
-`getModelParamsForm` 注入接口；`ApplicationWorkflowView` 当前未提供该注入。Teleport 节点继承
+弹窗及切换模型后的默认值。三类工作流 View 均提供 `getModelParamsForm` 注入接口。Teleport 节点继承
 页面上下文，默认模型抽屉单独提供参数接口，核心层不选择业务接口。
 AI 对话及基本信息的语音组件通过局部更新事件回写，父节点合并最新数据，避免连续更新被旧 Props 覆盖。
 语音输入、播放参数分别使用 `stt_model_params_setting`、`tts_model_params_setting`。
@@ -380,11 +379,8 @@ Store 适配器统一选择 Workspace、System 资源管理或 System 共享资�
 输入框底部复用 `SelectModel`，可独立调整本次生成使用的模型和参数，
 不回写节点配置。选项通过当前范围 Store 查询 LLM 和 IMAGE 模型，生成请求提交弹窗当前的
 `model_params_setting`；未选模型或选项、参数加载期间禁止发送。
-公共组件统一维护主题输入、会话消息与 `ConversationStream`；重新生成在历史中追加用户消息
-`Re generate` 后请求，停止通过 `cancel()` 终止读取，关闭动画结束后清理会话。
-点击替换后通过 `replace` 交由节点回写系统提示词。
-Enter 发送、组合键换行、输入法保护、纯空白校验及文本粘贴统一遵循公共组件约定，
-键盘和粘贴事件停止冒泡，避免触发画布快捷键或节点粘贴。
+主题输入、流式会话、停止、重新生成、键盘与关闭清理统一遵循
+[GenerateContent 约定](../components/COMPONENT_README.md#generatecontent)；`replace` 事件由节点回写系统提示词。
 AI 对话、图片理解、视频理解及同类入口复用 `component/ThinkingSetting.vue`。
 组件通过 `v-model` 接收 `types.ts` 的 `ReasoningSettingData`，由节点的输出思考开关以 `v-if` 挂载，
 遵循通用设置弹窗规则；开始、结束标签当前不设必填。
@@ -411,7 +407,8 @@ AI 对话、图片理解、视频理解及同类入口复用 `component/Thinking
 `NodeSearchScope` 复用知识库选择，保留知识库快照及缺少详情的关联 ID；标签条件使用
 `MkFormList` 并设置 `minRows` 为 `0`，节点模型统一将新建及已有节点宽度设为 `455`。
 `store/api/workspace/index.ts` 独立维护 `getAllTags(knowledgeIds)`，使用 `knowledge_ids[]` 查询
-所选知识库的全部文档标签，返回 `KnowledgeTagGroup[]`。文档标签选项通过工作流 Store 的 `force.getAllTags(knowledgeIds)` 查询，刷新时跳过已有标签缓存。
+所选知识库的全部文档标签，返回 `KnowledgeTagGroup[]`。节点调用 Store 的 `getKnowledgeTags(knowledgeIds)`，沿用查询缓存；
+需要跳过已完成缓存时使用 `force.getKnowledgeTags(knowledgeIds)`。
 多路召回优先使用 `getRerankerModels` 注入，当前页面未提供时回退到
 `store.getModelListWithShared({ model_type: 'RERANKER' })`。添加模型后触发 `refreshModels()`，
 该回退仍读取缓存，不能视为强制刷新。
@@ -464,23 +461,17 @@ MkFormList 的排序、增删均以 `cloneDeep` 回写；MkTable 保留普通行
 
 ### 执行详情（`Execution-details/`）
 
-节点执行详情与画布节点注册同源，通过节点类型分发：
+执行详情与节点注册共用同一清单，不另建类型映射：
 
-- `Execution-details/index.vue`（`ExecutionDetailContent`）是顶层分发层：接收 `detail` 数组和 `workflowMode`，
-  按 `index` 升序，逐项按节点类型渲染对应节点的详情组件。类型到详情组件的映射来自
-  `import.meta.glob('../nodes/*/index.ts')` 收集的默认导出中的 `details` 字段，与画布节点注册同一份
-  清单，不按目录名推断，不单独维护映射表。未注册详情的类型当前跳过渲染。
-- `Execution-details/DetailContainer.vue` 是与节点类型无关的布局容器：提供 `#header` 具名
-  插槽、折叠体默认插槽承载节点内容，以及 `showContentOnError` 决定失败时是否仍
-  展示内容（默认失败只显示错误日志块）。
-- `DetailContainer` 的卡片标题与空白区域均可点击切换展开状态；内部 `MkCollapse` 使用
-  `trigger="indicator"`，箭头独立切换并阻止冒泡，避免重复切换。通过 `v-model:expanded` 绑定
-  `show`，默认收起；内容保留 `v-if="show"`，收起时卸载节点详情。内容区阻止点击冒泡，
-  保留链接、表单、轮次选择及嵌套详情的独立交互。
-- `Execution-details/BaseHeader.vue` 是公共头部：节点图标、名称、耗时和状态图标；是否显示 tokens 由
-  节点通过 `show-tokens` 布尔控制，tokens 数值由 `BaseHeader` 从 `data` 自行计算，容器不参与该判断。
-- 详情载荷类型 `ExecutionNodeDetail` 在 `Execution-details/types.ts`，以开放索引签名承载各节点动态字段，仅显式
-  声明外层卡片通用字段；分发和模式统一使用 `WorkflowMode` 枚举，不自造字符串联合类型。
+| 文件                        | 职责与接口                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Execution-details/index.vue | 接收 detail、workflowMode，按 index 升序，从 nodes/\*/index.ts 默认导出的 details 分发；未注册则跳过 |
+| DetailContainer.vue         | 公共布局，header／默认插槽；showContentOnError 控制失败时保留内容，默认只显示错误日志                |
+| BaseHeader.vue              | 节点图标、名称、耗时和状态；show-tokens 控制显示，数值从 data 计算                                   |
+| types.ts                    | ExecutionNodeDetail 仅声明外层通用字段，开放索引承载节点动态字段；模式复用 WorkflowMode              |
+
+DetailContainer 默认收起，标题与空白区域切换展开；MkCollapse 的 indicator 独立处理箭头并阻止冒泡。
+展开绑定 v-model:expanded，内容以 v-if 卸载；内容区隔离点击，保留链接、表单、轮次和嵌套详情交互。
 
 每个节点的详情入口统一为 `nodes/<node-type>/details/index.vue`，并在该节点 `index.ts` 的默认导出中通过
 `details` 字段注册（LogicFlow 注册忽略该额外字段）：

@@ -100,8 +100,8 @@ Admin 与 Chat 分别维护请求客户端和业务接口。
 ## 接口命名
 
 - 业务接口函数使用“HTTP 方法 + 业务名称”的 camelCase 名称，使调用处能直接识别请求方式，
-  例如 `getCaptcha`、`postLogin`、`postLogout`、`getWorkspaceDetail`、`postTool`、
-  `putRole` 和 `deleteKnowledge`。
+  例如 `getCaptcha`、`postLogin`、`postLogout`、`getKnowledgeDetail`、`postTool`、
+  `putDocument` 和 `deleteKnowledge`。
 - 前缀与实际请求方法保持一致：查询使用 `get`，创建和业务动作使用 `post`，完整更新使用
   `put`，删除使用 `delete`。局部更新接口真实采用 PATCH 时使用 `patch`。
 - 文件导出是直接触发浏览器下载的业务动作，使用 `exportXxx` 命名，例如 `exportTool`。
@@ -133,8 +133,8 @@ Admin 与 Chat 分别维护请求客户端和业务接口。
 - loading 不作为业务 API 或 Admin、Chat 底层请求封装的参数；JSON 请求、文件上传和下载均遵循此规则。
   由调用接口的页面、组件或 Store 在请求前开启 loading，并在 Promise 的 `finally` 中释放，确保成功和失败都恢复状态。
 - 流式 POST 请求使用 `postStream` 返回原始 `Response`，由业务组件按具体协议解析数据块；
-  参数顺序为 `postStream(base, path, data?, config?)`，`config.signal` 用于取消请求。
-  鉴权、语言请求头和错误状态仍由请求基础设施统一处理。
+  Admin 参数为 `postStream(base, path, data?, signal?: AbortSignal)`；Chat 仅接收前三个参数。
+  两者统一附加鉴权与语言请求头，原始响应及流内错误由消费方处理。
 - 上传、下载和其他特殊请求在真实需求出现时独立设计，不提前塞入普通 JSON 请求客户端。
 
 ## 业务协议与范围差异
@@ -174,7 +174,7 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 
 ### 平台许可证
 
-`admin/system/license.ts` 通过 GET、PUT `/license/profile` 查询和更新授权信息，
+`admin/auth/license.ts` 通过 GET、PUT `/license/profile` 查询和更新授权信息，
 更新使用 FormData 的 `license_file` 字段。`LicenseProfile` 与 `LicenseInfo` 从 `@/api/types`
 导入，查询结果直接读取 `license`。关于弹窗仅商业版本查询授权，更新入口沿用系统许可证权限；
 更新成功后重新查询展示，关闭弹窗时刷新页面以应用授权与权限。
@@ -308,7 +308,8 @@ ToolGenerateCodePayload，无需已创建资源 ID。类型在 types/tool.ts，�
 
 Workspace、System 资源管理和 System 共享资源均把 `postPromptGenerate(modelId, payload)` 放在对应范围的
 `model.ts`，请求结构共用 `PromptGeneratePayload`（含 `model_params_setting`）。
-路径为 `/workspace/<workspaceId>/model/<modelId>/prompt_generate` 与 `/system/model/<modelId>/prompt_generate`，
+路径为 `/workspace/<workspaceId>/model/<modelId>/prompt_generate`、
+`/system/resource/model/<modelId>/prompt_generate` 与 `/system/shared/model/<modelId>/prompt_generate`；
 System 接口不依赖工作空间 ID。
 均返回原始 SSE Response，由公共生成组件读取。画布的 `PromptGenerate` 通过
 `useWorkflowStore(resourceScope).postPromptGenerate` 调用；三个范围的 Store 适配器分别引用对应的
@@ -321,7 +322,7 @@ Workspace、System 资源管理和 System 共享资源均在对应范围的 `mod
 路径为 `/workspace/<workspaceId>/model/<modelId>/chat_completion`、`/system/resource/model/<modelId>/chat_completion` 与
 `/system/shared/model/<modelId>/chat_completion`；当前后端仅实现 Workspace 接口，System 接口需部署提供对应扩展。
 均返回原始 SSE Response，事件为 `delta`、`reasoning`、`tool_call`、`completion` 与 `error`；`signal` 用于中止在途请求，
-`postStream` 的第四个可选参数透传给 `fetch`。工作流 AI 生成通过 `useWorkflowStore(resourceScope).postChatCompletion` 调用，
+`postStream` 的第四个可选参数作为 `fetch` 的 `signal`。工作流 AI 生成通过 `useWorkflowStore(resourceScope).postChatCompletion` 调用，
 Store 直接转发，不缓存或去重。
 
 ### 知识库维护
@@ -330,7 +331,7 @@ Workspace、System 资源管理、System 共享各自的 knowledge.ts 保留真�
 知识库生成问题 PUT `/<id>/generate_related`，配置为 RelatedQuestionsConfig + state_list；文档生成
 PUT `/<id>/document/batch_generate_related`，单项也传 document_id_list，不改成分段协议。
 
-getKnowledgeMcpConfig 查询 external_service 并格式化 mcp_config；putKnowledgeKeywordIndex PUT tokenize 提交索引。
+putKnowledgeKeywordIndex 通过 PUT tokenize 提交分词索引；MCP 配置查询见下文“知识库权限与详情范围”。
 exportKnowledgeExcel、exportKnowledgeZip、exportKnowledge 下载文档 Excel、带图片文档 ZIP、可导入知识库 ZIP；
 exportKnowledge 第三个参数为 withSourceFile，通过查询参数 with_source_file 传入是否包含源文件。
 postKnowledgeImport 以 FormData file、folder_id 上传，响应 knowledge_id、type。
@@ -466,7 +467,7 @@ API Key 按三个入口分别维护：
 两套智能体方法以 `applicationId` 为首参，仅 Workspace 接口在内部读取工作空间 ID；头像菜单接口不接收资源 ID。
 分页使用 `ParamsPage` 和 `ResponsePage<ApiKeyRecord>`；创建 POST 空对象，由后端生成密钥；
 修改只提交需要更新的配置，启停仅提交 `is_active`。Workspace 智能体删除返回空数据，其他两套沿用 V2 布尔类型；调用方不依赖返回值判断成功。
-共用业务类型在 `types/api-key.ts`，`remark` 字段待后端补充返回与持久化；
+共用业务类型在 `types/api-key.ts`；Workspace 智能体密钥的 `remark` 已由后端保存并返回。
 两套系统接口沿用 V2 路径，仍需对应部署联调；头像菜单密钥与系统资源管理智能体密钥不能互相替代。
 
 Workspace 与 System 资源管理的 `application/overview.ts` 独立维护概览接口，资源前缀分别为
@@ -505,7 +506,7 @@ Workspace 智能体分页方法只接收分页与查询条件，从当前资源�
 
 ### 对话接口
 
-Admin 调试接口在 `admin/workspace/conversation.ts`，正式 Chat 接口在 `chat/conversation.ts`，
+Admin 调试接口在 Workspace 及 System 资源管理的 `conversation.ts`，正式 Chat 接口在 `chat/conversation.ts`，
 使用各自请求客户端。对话面板由各视图（`view/debug`、`view/chat`、`view/portal`）选择对应 API，不拼 URL。
 Chat 协议及认证接口见 [chat/README.md](chat/README.md)。
 
@@ -747,7 +748,7 @@ Workflow 与 ChatUser API。System 智能体接口统一使用 `/system/resource
 详情 GET、配置 PUT 使用 `/<applicationId>`，发布 PUT 使用 `/<applicationId>/publish`；
 概览统计使用 GET `application_stats`；用户排行分页、汇总与导出约定见上文“智能体概览”，待后台对齐。
 发布历史使用 GET `/<applicationId>/application_version`，版本编辑使用 PUT 追加版本 ID。
-DebugPanel 与日志正文仍使用现有 Workspace conversation／聊天记录实现，尚未按 System 范围适配。
+DebugPanel 按当前资源范围选择 Workspace 或 System 资源管理 Conversation API。
 
 `workspace/application/chat-log.ts` 和 `system/resource-management/application/chat-log.ts` 使用 Admin 请求客户端，
 前缀分别为 `/workspace/<workspaceId>/application` 和 `/system/resource/application`。日志分页请求
@@ -763,7 +764,7 @@ Workspace 清除策略通过 PUT `batch_clean_time` 提交当前智能体的单�
 知识库及目标文档选项通过当前范围 Knowledge／Document API 查询，文档使用 `getAllDocuments(knowledgeId)`。
 System 资源管理的修正内容及添加知识库弹窗查询 `getAllKnowledge` 时传入当前 `application_id`，
 后端按智能体所属工作空间返回全部文件夹中的知识库；无效智能体返回错误，不回退全系统列表。
-聊天记录与标注接口保留在同一 API 文件；日志详情使用现有 `LogConversation`，其聊天记录查询仍使用 Workspace API。
+聊天记录与标注接口保留在同一 API 文件；日志详情通过 `LogConversation.chatLogApi` 接收当前范围 API，未传时默认使用 Workspace API。
 
 简易智能体详情的 `model`、`stt_model`、`tts_model`、`long_term_model` 为模型 ID 响应别名，
 `knowledge_list` 为已关联知识库快照；保存映射到对应的 `*_model_id` 字段（主模型为 `model_id`）。
@@ -828,7 +829,8 @@ Workspace 共享版本只提供设置查询和日志分页。定时同步设置�
 
 Workspace 和 System 资源管理的 `getKnowledgeDetail(knowledgeId, section?)` 可传 `setting` 或 `document_strategy`，
 对应后台独立的设置／策略查看权限；普通详情会去除未授权的配置元数据。
-`getKnowledgeMcpConfig` 使用 `/<knowledgeId>/mcp_config`，仅获取 MCP 配置，独立于外部服务设置权限。
+`getKnowledgeMcpConfig` 将响应的 `mcp_config` 格式化为 JSON 字符串。Workspace 与 System 资源管理使用
+`/<knowledgeId>/mcp_config`，独立于外部服务设置权限；System 共享仍通过 `/<knowledgeId>/external_service` 查询。
 文档和图片复用的操作接口按持久化资源类型鉴权；批量图片操作未传 `resource_type` 时由服务端解析实际类型。
 
 ### 公开对话分享

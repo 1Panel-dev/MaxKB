@@ -90,16 +90,15 @@ Admin 的 `/404`（路由名 `404`）渲染 `views/error/404.vue`。未知地址
 Admin Router 在 `admin/index.ts` 中统一处理导航初始化：
 
 1. 路由 path 变化时调用 `NProgress.start()`；同一路径只更新 query 或 hash 时不启动顶部进度条。
-   导航完成或发生路由错误时调用 `NProgress.done()`；统一关闭 Spinner，视觉样式由
-   `styles/nprogress.scss` 维护。
-2. `login`、`forgot-password`、`404` 为公开路由，不校验登录状态。
-3. URL 查询参数包含 `token` 时，先写入 Admin 认证 Store，用于外部认证回跳，然后使用替换
-   导航清理地址栏中的 token。
+   导航完成或发生路由错误时调用 `NProgress.done()`；统一关闭 Spinner，基础样式由
+   `styles/index.scss` 引入 `nprogress/nprogress.css`。
+2. `login`、`forgot-password`、`404` 和临时 `details-demo` 为公开路由，不校验登录状态。
+3. 访问需认证路由且查询参数包含 `token` 时，写入 Admin 认证 Store 后继续导航，地址栏保留该参数。
 4. 访问非公开路由且没有 token 时跳转到 `login`，并透传客户端免登入口参数 `client`、`corpId`、`appId`。
 5. token 有效但当前用户尚未加载时，统一加载平台基础档案和当前用户；专业版或
    企业版同时加载服务端外观主题，其他版本恢复默认主题，使刷新页面也能恢复版本、用户和
    外观状态。
-6. 登录态档案加载失败时清除登录状态并返回登录页。
+6. 档案加载失败交由请求层和路由错误处理；HTTP 401 按请求层规则清除凭据并返回登录页。
 7. 导航完成后结束顶部进度条；当前未按路由动态更新浏览器标签标题。
 
 ### Chat
@@ -129,7 +128,8 @@ Chat 不注册 `/no-service` 和无权限页路由。
 Router base 优先读取 `window.MaxKB.prefix`（后端按 `CHAT_PATH` 替换），再回退到 `VITE_BASE_PATH`。
 
 认证场景（scope）由路由决定：门户路由为 `PORTAL_AUTH_SCOPE`，单应用路由为其 accessToken。
-Chat 导航守卫（`chat/index.ts`）：
+Chat 的第三方认证回跳若携带 `token`，守卫按目标认证场景保存后移除该参数，以替换导航进入
+`redirect` 指定的站内路径或场景首页。其余导航由 `chat/index.ts` 按以下流程处理：
 
 1. `/portal` 下未定义的子路径会被单应用路由匹配为 `accessToken = 'portal'`，重定向到 `portal-home`。
 2. 获取目标场景的认证前置配置（`AuthProfile`），与当前场景相同时复用。accessToken 无效、应用已停用或门户
@@ -151,7 +151,7 @@ Chat 导航守卫（`chat/index.ts`）：
 Chat Router 不根据 `route.meta.title` 更新浏览器标题：单应用对话页的标题和图标由后端
 `ChatHeadersMiddleware` 替换为应用名称与应用图标，前端不得覆盖。
 
-接口返回 401（`/auth/` 认证接口除外）时，请求层调用 `reauthenticate()`：将当前场景的 token 标记为失效（Store 中清除，本地存储保留），并以
+Axios 请求返回 401（`/auth/`、`/v3/auth/` 认证接口除外）时，请求层调用 `reauthenticate()`：将当前场景的 token 标记为失效（Store 中清除，本地存储保留），并以
 `force: true` 重新导航到当前地址，由守卫重新匿名认证或跳转登录页。同一时间只处理一次。
 
 ## RouteMeta 字段

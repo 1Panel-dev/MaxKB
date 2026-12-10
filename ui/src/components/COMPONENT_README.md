@@ -442,8 +442,7 @@ Dialog、Drawer、Popover、嵌套区域等其他大、小表格均禁止开启�
 `tags` 默认空数组，空数组仍会渲染空标签；无需占位时由调用方控制显隐。
 `popoverDisabled` 只禁用浮层，不改变折叠结果。
 `type` 沿用 Element Plus Tag 的类型，默认 `info`，仅配置首个标签；`+N` 和浮层内标签保持 `info`。
-`size` 沿用 Element Plus Tag 的尺寸类型，统一作用于首个标签、`+N` 和浮层内标签；
-传入 `size="small"` 显示小尺寸标签，不传时沿用 Element Plus 的默认尺寸继承行为。
+`size` 使用 Element Plus Tag 的尺寸类型，默认 `small`，统一作用于首个标签、`+N` 和浮层内标签。
 
 ### MkResourceCard
 
@@ -513,7 +512,7 @@ Dialog、Drawer、Popover、嵌套区域等其他大、小表格均禁止开启�
 ### MkCardCheckbox
 
 卡片式复选组件，位于 `global/mk-card-checkbox/index.vue`，模板中直接使用。
-通过布尔 `v-model` 管理选中状态，`label` 必填并作为复选框的无障碍名称；`disabled` 禁止切换。
+通过布尔 `v-model` 管理选中状态，`label` 为必填 Prop；`disabled` 禁止切换。
 默认插槽放置图标、标题、描述等内容。卡片统一维护悬停阴影、选中边框及右侧复选框，
 点击卡片或复选框均更新一次 `v-model` 并触发 `change(checked)`；复选框保留原生键盘操作。
 插槽中的输入框、按钮等独立交互区域使用 `@click.stop`，避免操作时切换卡片。
@@ -802,7 +801,7 @@ API Key 专属展示文案与有效期选项归 `apiKey`，通用字段和操作
 编辑入口与 Drawer 封装在内部 `edit-api-key/index.vue`（`ButtonEditApiKey`），接收完整 API、可选 `applicationId`
 和当前 `record`，保存成功通过 `refresh` 事件通知列表。按永不过期、预设有效期或自定义日期编辑，预设有效期
 从保存时起算；跨域地址逐行去空白后提交数组。保存失败保留草稿，成功刷新列表。
-备注按 `remark` 预留，当前后端尚未持久化。Base URL 或 API 文档地址由调用方在列表外展示。
+备注通过 `remark` 提交，后端支持范围见 [API Key 协议](../api/API_README.md#api-key)。Base URL 或 API 文档地址由调用方在列表外展示。
 
 ### GenerateQuestionsDialog
 
@@ -947,17 +946,14 @@ Skills 场景传入 `[TOOL_TYPE.SKILL]`，并通过 `title` 指定标题。两�
 通过 Props 与事件回写设置的子组件，应分别发送模型 ID 和参数的局部更新，由父级合并，避免
 同次交互连续更新时使用旧 Props 覆盖刚选中的模型。
 
-`canAdd` 默认为 `false`，开启后在下拉列表底部显示“添加模型”，复用 `ButtonAddModel` 的
-供应商选择和模型创建流程。组件通过 `isWorkspaceResource()`、`isSystemResource()`、`isSystemSharedResource()` 读取
-`resourceScope`：Workspace 传入 `ModelApi`，System 资源管理传入 `SystemModelApi`，System 共享资源传入 `SystemSharedModelApi`；
-其他范围暂不展示创建入口。创建成功后触发 `refresh`，使用方重新加载原业务范围的模型选项，
-不自动替换选中模型。`footer` 插槽仅在 `canAdd` 且当前范围允许创建时生效。
+`canAdd` 默认为 `false`；开启后，仅 Workspace 或 System 共享资源且通过对应创建权限时展示
+下拉底部的“添加模型”或 `footer` 插槽，System 资源管理不展示。默认入口复用 `ButtonAddModel`，
+分别传入 `ModelApi` 或 `SystemSharedModelApi`。创建成功触发 `refresh`，由使用方刷新当前范围选项，不自动替换选中模型。
 
 ### WorkspaceDropdown
 
-`showRoleTags` 默认为 `true`，控制选项中的小尺寸角色标签组；传入 `:show-role-tags="false"` 隐藏。
-角色名称读取 `WorkspaceItem.role_name`，缺省或为空时不展示标签组。长工作空间名称和首个角色标签
-在行内省略，悬停查看完整文字；角色标签组最多占行宽的一半，保留 `+N` 浮层入口。
+`showRoleTags` 默认 `false`，开启后展示 `WorkspaceItem.role_name` 的小尺寸标签组，缺省或为空时隐藏。
+工作空间名称和标签支持省略及悬停查看，更多角色保留 `+N` 浮层入口；顶部工作空间切换显式开启角色标签。
 
 统一工作空间下拉框的图标和触发器布局。通过 `options` 传入工作空间选项，通过 `v-model`
 控制选中值，选择后通过 `select` 返回完整选项。组件不读取 Store，也不执行导航；路由切换和
@@ -1033,54 +1029,39 @@ Workspace API 内部使用 `getWorkspaceId()`，System 共享 API 不接收工�
 
 ### ReverseInfiniteScroll（对话模块）
 
-位于 `conversation-panel/core/reverse-infinite-scroll/index.vue`，由对话模块显式导入，
-不属于全局组件。内部使用 `el-scrollbar`，父级需要提供受限高度或纵向 Flex 剩余空间，
-外层不再额外包裹消息滚动容器。
+入口 conversation-panel/core/reverse-infinite-scroll/index.vue，由对话模块显式导入。
+内部提供 el-scrollbar，父级约束高度或分配 Flex 剩余空间，不再外包消息滚动层。
+contentClass 设置内容和空态的留白，class 设置外壳；滚动条保持贴边。
 
-内容留白通过 `contentClass` 设置，例如 `content-class="p-4"`；该类作用于滚动区域内的内容层，
-同时覆盖消息和空状态，使滚动条保持贴近容器边缘。`class` 仍用于组件外壳布局。
+- Props：loading、hasMore、count、loadMore: () => Promise<boolean>。调用方管理首页请求、页码和历史前插；
+  loadMore 仅在新增历史后返回 true，失败、空页或未执行返回 false。
+- 不请求首页，首次有数据定位底部；距顶部 60px 串行补页，内容不足一屏继续加载，失败或无新增时停止。
+  首页失败重新加载首页，不跳下一页；用户再次上滑可重试历史。新会话及重置时 hasMore 为 false。
+- 默认插槽放消息，empty 放空态，prepend 放开场白等共用前置内容；prepend 位于顶部加载提示后，首次加载时隐藏。
+  是否等待全部历史加载后再显示由调用方决定。加载中隐藏空态，首次使用文本骨架，后续使用顶部状态行和 mk-conversation-loading。
+- 前插按高度差补偿阅读位置，无需额外消息 DOM 属性。count 清零重置定位，切换会话通过 key 重建以隔离未结束请求。
+- 暴露 scrollToBottom() 强制到底，followBottom() 仅在用户靠近底部时跟随。
+  底层复用 core/scroll.ts 的 Scroll，容器替换或卸载时 destroy() 清理监听和动画帧。
 
-传入 `loading`、`hasMore`、`count` 和 `loadMore: () => Promise<boolean>`。页码、请求和
-历史数据前插由调用方维护；`loadMore` 在历史数据更新后返回 `true`，失败或没有新增数据返回
-`false`。组件不请求首页；首页由调用方加载，首次出现数据时自动定位到底部，距顶部 60px 时
-串行加载历史。内容不足一屏时继续补页，失败或未新增数据时停止自动补页。
-
-默认插槽放消息，`empty` 插槽放欢迎语或空状态，加载期间不显示空状态。
-`prepend` 插槽放消息与空状态共用的前置内容，位于顶部加载提示之后，首次加载期间隐藏；
-是否等待历史全部加载后展示由调用方控制。
-首次加载使用整块遮罩；有消息时顶部预留状态行，加载期间使用 `mk-conversation-loading`
-展示加载动画。失败后可再次主动上滑重试，流式回复状态由消息列表自行渲染。
-历史消息前插后按滚动高度差补偿阅读位置，不要求消息设置额外的 DOM 属性。
-`count` 清零会重置定位状态，切换会话时应通过
-组件 `key` 重建实例，以隔离未结束的补页与定位操作。
-
-底部定位与跟随复用 `conversation-panel/core/scroll.ts` 的 `Scroll`；其他消息容器也从此文件导入，
-容器卸载或替换时调用 `destroy()` 清理监听和动画帧。
-公开 `scrollToBottom()` 强制定位到底部、`followBottom()` 仅在用户位于底部附近时跟随。
-聊天列表订阅流式进度后调用 `followBottom()`；只读日志无需订阅。
-`message-list` 和 `log-message-list` 使用该容器，保留各自的消息正文与底部信息；聊天列表
-自行展示流式圆点，开场白放入 `prepend` 插槽，日志空状态放入 `empty` 插槽。日志列表不注入发送能力。
-聊天列表 Store 的 `progressContent` 保存当前回答最近收到的完整 `PROGRESS` 分片，流结束时清空。
-开启 `show_exec` 时，回答正文上方显示该分片的节点名。
-消息 Store 的 `loadMore()` 在新增历史记录时返回 `true`，空页、失败或未执行时返回 `false`，
-直接传给滚动容器。新会话及重置时 `hasMore` 为 `false`；已有会话主动加载首页，成功后再更新
-`hasMore`。首页失败后通过重新加载首页重试，不从下一页继续。
-Chat、Portal 和 Display 面板直接放置消息列表，并以当前会话 ID 为 `key`，不再包裹额外滚动层。
+message-list、log-message-list 共用容器并保留各自正文和底部信息。聊天列表自行展示流式圆点并订阅进度调用
+followBottom；只读日志不订阅、不注入发送能力。开场白放 prepend，日志空态放 empty。
+Chat、Portal、Display 直接放置消息列表，以当前会话 ID 为 key；流式回复由列表负责展示。
 
 ### Question（对话模块）
 
 `conversation-panel/components/content/items/question/index.vue` 负责提问展示、附件和操作入口。
 同目录 `QuestionEditor.vue` 接收 `content`、`disabled`，维护本次编辑草稿，通过 `cancel` 和
-`send(question)` 通知入口组件；进入时挂载并聚焦，退出时卸载。入口组件负责发送能力与附件传递。
+`send(question)` 通知入口组件；进入时挂载并聚焦，退出时卸载。入口保留原附件，发送前截断所属轮次及之后的记录；
+缺少记录 ID 时追加到会话末尾，失败保留编辑草稿。
 
 ### RightSidebar（对话模块）
 
-`conversation-panel/right-sidebar/index.vue` 放在视图布局的 `#right` 插槽，按当前面板展示执行详情或知识来源，
-两者共用右侧位置，后打开的替换当前面板；挤压与抽屉由 `ConversationLayout` 按视图模式处理，面板自身不使用抽屉。
+`conversation-panel/right-sidebar/index.vue` 放在视图布局的 `#right` 插槽，展示执行详情、知识来源或文件预览，
+共用右侧位置，后打开的替换当前面板；挤压与抽屉由 `ConversationLayout` 按视图模式处理，面板自身不使用抽屉。
 每类面板各自有 `index.ts` 与 `index.vue`：`index.ts` 维护本面板数据，`index.vue` 只负责展示。
 `right-sidebar/index.ts` 的 `createRightSidebarStore()` 维护当前面板与右侧开合，并组合
-`execution-detail` 与 `knowledge-source` 的面板 store；由各视图创建并 provide `RIGHT_SIDEBAR_KEY`，
-组件通过 `useRightSidebarStore()` 获取，面板经其 `executionDetail`、`knowledgeSource` 读取数据。消息底部的执行详情入口调用 `showExecutionDetail`，
+三类面板 store；由各视图创建并 provide `RIGHT_SIDEBAR_KEY`，
+组件通过 `useRightSidebarStore()` 获取对应面板数据。消息底部的执行详情入口调用 `showExecutionDetail`，
 知识来源入口在记录含分段（`ChatRecordMeta.paragraphList`）时显示并调用 `showKnowledgeSource`。
 `knowledge-source/` 面板与执行详情结构一致：标题栏显示分段数量与关闭，内容区展示分段卡片；
 其 `index.ts` 的 `createKnowledgeSourceStore()` 保存分段及正在预览的文档，按相似度从高到低整理分段，兼容字符串 `meta`，
@@ -1090,6 +1071,14 @@ Chat、Portal 和 Display 面板直接放置消息列表，并以当前会话 ID
 列表仅隐藏不卸载以便返回时保留滚动位置，打开新的知识来源时回到列表。预览以 pdf.js 把 PDF 逐页绘制为 canvas，不创建文本层与注释层，关闭 XFA，
 避免原生预览执行文件内脚本；pdf.js 在首次预览时按需加载，支持返回知识来源、全屏及按宽度重绘；
 预览区预留滚动条位置，重绘在后台完成后整体替换并保持滚动比例，不清空已显示页面。
+
+回答文件预览位于 `right-sidebar/file-preview/`，文件卡片按扩展名调用 `showFilePreview({ name, url })`，
+不支持的格式或无侧栏上下文时下载。支持 PDF、HTML、Markdown、文本、代码、CSV、XLSX、DOCX、PPTX；
+旧版 XLS、DOC、PPT 仅下载。新增格式同时登记 `index.ts` 扩展名与 `index.vue` 渲染组件。
+预览提供下载和全屏，加载使用当前视图的文件鉴权头，切换文件或卸载时取消旧请求。
+右侧栏 Store 为执行详情与知识来源提供 420px 宽度；文件预览默认取主区一半（420–960px），
+视图接入 `rightWidth`、`rightResizable` 和调整事件后，挤压模式支持拖动并记住宽度，
+拖动时至少保留 360px 对话区，双击分隔条恢复默认。
 
 ### 分享选择（对话模块）
 
