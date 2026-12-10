@@ -325,7 +325,7 @@ Markdown 语言包由入口 configureMarkdownEditor 注册，繁体映射 zh-TW�
 
 ### 对话
 
-`chat.json` 保持单文件。顶层按基础名称与角色 → `actions` → `history`／`delete` → `message` → `upload`／`urlUpload` → `voice` → `feedback`／`knowledgeSource` → `share`／`export` → `improve` 排列；组内按字段、操作、状态及提示的使用关系排列，三语顺序一致。`share` 集中维护分享入口、标题、复制链接和分享页提示；`knowledgeSource` 集中维护知识来源及其 PDF 文档预览文案，不另设 `documentPreview` 分组。
+`chat.json` 保持单文件。顶层按基础名称与角色 → `actions` → `history`／`delete` → `message` → `upload`／`urlUpload` → `voice` → `feedback`／`knowledgeSource`／`filePreview` → `share`／`export` → `improve` 排列；组内按字段、操作、状态及提示的使用关系排列，三语顺序一致。`share` 集中维护分享入口、标题、复制链接和分享页提示；`knowledgeSource` 集中维护知识来源及其 PDF 文档预览文案，不另设 `documentPreview` 分组。`filePreview` 维护回答文件预览的加载、失败和表格截断提示，截断文案保留 `{rows}`、`{columns}` 插值。
 `message` 平铺维护输入提示、回复及思考状态、工具调用数量、文件差异提示、消息异常、消息表单状态、对话记录空状态和 URL 缺少参数提示，不额外嵌套 `toolCall`、`form` 或 `userForm`。
 `actions` 平铺维护“更多设置”、放大／还原、关闭调试、设置及侧栏展开／收起等界面操作，使用 `chat.actions`，关闭调试使用 `closeDebug`；通用操作仍复用 `common.actions`，清空成功复用 `common.messages.clearSuccess`。
 `voice` 平铺维护录音、转文字及朗读的状态、操作和异常提示，不另设 `reading` 分组。

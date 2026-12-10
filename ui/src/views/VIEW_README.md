@@ -122,7 +122,7 @@
 `knowledge-detail/context.ts` 仅通过 `provideKnowledgeDetailContext` 和
 `useKnowledgeDetailContext` 公开详情、更新能力、ID、来源导航及完整 API。
 `resourceApi.knowledge / scheduledSync / document / paragraph / image / tags / termbase / problem / chatUser / externalRetrieval` 按当前范围响应式读取，无需 `.value`，
-不要在 setup 时解构具体 API。`workflow` 当前仅普通 Workspace 提供，其他范围不回退。
+不要在 setup 时解构具体 API。`workflow` 由 Workspace、System 资源管理及 System 共享提供，Workspace 共享不装配；缺失模块不回退。
 共有查询方法必填，部分范围缺失的方法可选调用；未发请求时不提示成功、不关闭、不刷新或修改快照，loading 正常清理。
 不增加查询／维护双入口、接口别名或专属 Context hook，也不以方法存在性新增操作显隐规则。
 
@@ -141,8 +141,8 @@
 
 ### 简易智能体设置
 
-`application-detail/setting/` 使用可折叠配置表单和调试对话双栏布局，仅模型设置和知识库
-通过 `:expanded="true"` 默认展开，未绑定更新事件时由组件内部切换状态。
+`application-detail/setting/` 使用可折叠配置表单和调试对话双栏布局；设置区块复用 `MkCollapse`，
+默认展开，由组件内部管理切换状态。
 页面整体使用 `conversation-panel/view/simple-debug/index.vue`，与工作流调试共用 Admin 调试装配，
 执行已保存、未发布的配置；页面传入已保存详情，草稿与详情不一致时通过 `notice` 插槽提示先保存。
 未保存状态以本次详情回填后的配置快照为基准；默认内容按初始化时的语言生成，切换语言保留草稿和快照。
@@ -194,7 +194,7 @@ MCP 配置入口使用独立权限。导出 Skills 权限已定义，知识库�
 
 定时同步提供设置与日志；查询成功后才允许保存，成功以规范化响应更新草稿和详情。
 复用周期及同步方式常量，支持日、周、月、间隔和 Cron，间隔至少 5 分钟；完整 Cron 由后台校验。
-日志页按需挂载 `SyncLogTable`，传完整 API，仅展示定时任务，不轮询；跳过执行展示原因。
+日志页按需挂载 `SyncLogTable`，传完整 API，不轮询；记录范围见 [定时同步 API](../api/API_README.md#知识库定时同步)，跳过执行展示原因。
 
 ### 召回测试
 
@@ -202,7 +202,7 @@ MCP 配置入口使用独立权限。导出 Skills 权限已定义，知识库�
 System 资源管理或 System 共享 Knowledge API 的 `postKnowledgeHitTest`；Workspace 共享缺少对应接口时
 由上下文返回文档页，不回退其他范围。
 两栏高度使用内容区布局尺寸，分别通过 `el-scrollbar` 独立滚动；左栏包含标题、参数和输入区，右栏包含本次查询与结果。
-默认向量检索、相似度 0.600、TOP K 6；切换全文检索重置相似度为 0，其余模式为 0.6。
+默认向量检索、相似度 0.600、TOP K 5；切换全文检索重置相似度为 0，其余模式为 0.6。
 文本和图片至少提供一项，空白文本不可提交；仅 BASE 通用知识库支持图片查询，其他类型隐藏图片上传入口并禁止选择、拖拽和粘贴图片。
 图片上传不受检索模式限制，已有图片不限制检索模式切换。
 图片通过 Admin File API 上传为 120 分钟临时文件，仅提交上传成功的文件引用；数量和单文件大小读取知识库
@@ -256,7 +256,7 @@ Workspace 共享保持只读。
 - 图片列表批量删除和向量化分别向 `DeleteDocumentAction`、`BatchEmbeddingAction` 传入图片资源类型，打开操作时固定所选 ID 与类型；文档列表使用默认文档类型。
 - 生成问题复用 `GenerateQuestionsDialog`，向量化与生成可选分段状态范围，分词处理全部状态。
 - 单项 Web 设置保留来源 meta，批量隐藏地址／选择器并使用顶层 `allow_download`。
-- Web、飞书提供同步；工作流仅 Web 来源文档支持单项同步，本地上传文档不提供；手动同步不写定时日志。
+- Web、飞书提供同步；工作流仅 Web 来源文档支持单项同步，本地上传文档不提供；文档级手动同步不写定时日志。
 - 批量 More 使用 `hide-when-empty` 判断标准插槽，浮层生命周期遵循公共菜单保留规则。
 - Workspace 共享隐藏选择、操作和批量入口，名称只读；标签加号保留禁用展示，不探测 API 方法控制显隐。
 
@@ -372,7 +372,7 @@ View 负责路由、资源与模式、图加载、保存／发布／调试编排
   右侧贴边并在顶部避开工作流工具栏；关闭保留会话记录，生成中禁止关闭。
   智能体工作流页面通过 `label` 传入 AI 生成、模板中心、默认模型设置、调试和发布历史入口文案。
   工具使用 debug Drawer、SSE 和执行详情；知识库保留任务轮询与导入 Action。
-  智能体画布按 Workspace／System 资源管理选择详情、保存、发布、模型和历史 API；DebugPanel 尚未按 System 范围适配。
+  智能体画布及 DebugPanel 按 Workspace／System 资源管理选择对应业务 API。
   客户端停止读取不等于服务端停止任务。
 - 工具工作流的 `workflow/tool/components/ButtonDebug.vue` 组合调试按钮与 `debug/DebugDrawer.vue`，接收页面的校验、改动检查、保存及图数据获取方法，
   共用页面 loading，通过 `close()` 保留其他操作关闭调试的联动；页面保留入口权限与 API 范围选择，抽屉内部参数表单和运行结果独立管理。
@@ -476,7 +476,7 @@ View 负责路由、资源与模式、图加载、保存／发布／调试编排
 - 对话日志筛选、导出使用同组查询；无勾选导出筛选结果，日期清空禁用导出。
   对话次数、对话用户、最近对话时间使用 `order_by` 表头排序，用户列映射为 `username`；切换时清空选择并回到第一页，筛选、分页和导出保留排序。
   清除策略通过当前范围 ChatLog API 保存、使用弹窗自身 loading；添加知识库固定所选对话 ID，选项使用当前范围 Knowledge／Document API。
-  `ChatLogDetailDrawer` 使用现有 `LogConversation` 展示只读历史对话与执行详情，正文查询仍使用 Workspace API；上一条／下一条与跨页由页面管理。
+  `ChatLogDetailDrawer` 向 `LogConversation` 传入当前范围的 ChatLog API，展示只读历史对话与执行详情；上一条／下一条与跨页由页面管理。
   抽屉通过 `content-class` 提供全高内容区，消息列表内部滚动；切换日志时以日志 ID 重建
   `LogConversation`，隔离分页状态和未结束的请求，重置阅读位置与执行详情。
   日志通过 `LogConversation.rightDrawerTarget` 将当前抽屉外壳传给会话布局，执行详情及遮罩
@@ -536,7 +536,7 @@ Chat／Portal 的历史侧栏首次查询使用列表骨架；`ReverseInfiniteSc
 
 - Chat／Portal 页面以 auth token 为面板 key，token 变化重建并加载用户档案；路由认证见路由文档。
   会话装配在 conversation-panel，列表 Store 不感知 Router；门户复用 chat 装配，保留各智能体最近会话分组。
-  账户菜单位于 `conversation-panel/left-sidebar/account-menu/index.vue`，单应用与门户共用；直接调用 Chat API 的 `postLogout()`，成功后清理当前认证场景并重新导航，由守卫处理后续认证。
+  账户菜单位于 `conversation-panel/left-sidebar/account-menu/index.vue`，单应用与门户共用；调用 Chat Auth Store 的 `logout()`，接口成功后清理当前场景并重新导航；认证由守卫接管。
   同目录的 `UserPwdDialog.vue` 修改当前对话用户密码，`ApiKeyDialog.vue` 展示门户地址及用户唯一 API Key，支持复制完整密钥和重新生成；密钥在界面中仅显示末四位。
   门户首页默认进入全部智能体列表，不自动选择智能体；没有当前智能体时不查询其信息／会话、禁用输入，无可用智能体显示空态。
   全部智能体与选择抽屉复用卡片，抽屉每次打开重新查询，搜索状态独立。
@@ -571,8 +571,10 @@ Chat／Portal 视图将左栏布局模式绑定到会话列表 Store；开启分
 
 消息 Footer 在复制后提供重新生成和朗读内容入口。列表 Store 的 `regenerate(message)` 沿用
 原问题与记录 ID，生成中及历史加载中禁用；收到首个分片后替换原回答，请求失败前保留原内容。
-朗读使用浏览器语音合成，仅收集回答正文，不包含思考与工具参数；再次点击停止，卸载时清理语音。
-不支持语音合成的浏览器禁用朗读按钮。
+朗读入口随智能体的语音播放开关显示，与自动播放共用消息列表状态；按配置使用浏览器或模型语音，
+只读取回答正文。点击在朗读、暂停、继续间切换；浏览器继续时从当前句开头重读，模型语音从暂停位置继续。
+Chat／Portal 开启自动播放时随流式回答分段朗读；新发送、切换会话或离开时停止，Footer 卸载不打断播放。
+模型语音由视图注入合成接口；未提供时使用浏览器语音，不支持时禁用朗读。
 
 ### 对话消息反馈
 

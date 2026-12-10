@@ -112,6 +112,6 @@ isWorkspaceResource 仅匹配 workspace，不包含 workspace-shared；未配置
 `isImage()`、`isDocument()`、`isAudio()`、`isVideo()` 统一复用 `constants/file-type.ts` 的四组常量。
 `getFileIconUrl(fileName, knowledgeType?, isImageType?)` 支持可选的知识库类型和图片标记。
 `isImageType` 为 `true` 时优先返回 `file-image-icon.svg`，其次 Web 知识库返回 `web-link-icon.svg`；
-未命中时按文件后缀匹配：为文档返回对应后缀图标，为音视频分别返回 `file-audio-icon.svg`、
-`file-video-icon.svg`，其他类型回退到 `unknown-icon.svg`；图片预览由调用方单独处理。
+未命中时按后缀匹配文档、PPT／PPTX、代码和音视频图标；代码按语言选专属或通用图标，
+映射见 [文件类型常量](../constants/CONSTANT_README.md)。其他类型回退 `unknown-icon.svg`；图片预览由调用方处理。
 DOC、ZIP 保留历史图标兼容，但不加入消息附件的文档类型白名单。
