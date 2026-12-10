@@ -13,16 +13,16 @@
 
 MaxKB = Max Knowledge Brain, it is an open-source platform for building enterprise-grade agents. MaxKB integrates Retrieval-Augmented Generation (RAG) pipelines, supports robust workflows, and provides advanced MCP tool-use capabilities. MaxKB is widely applied in scenarios such as intelligent customer service, corporate internal knowledge bases, academic research, and education.
 
-- **Multimodal knowledge foundation — answers grounded in your business**
+- **Multimodal knowledge foundation — answers grounded in your business**      
 Powered by RAG (Retrieval-Augmented Generation), MaxKB turns enterprise documents, images, and tables into queryable private knowledge assets, automating parsing, chunking, and vectorization. It effectively curbs LLM hallucinations while ensuring complex-layout documents are accurately understood, keeping every answer aligned with real business needs.
 
-- **Flexible orchestration — from intelligent Q&A to business automation**
+- **Flexible orchestration — from intelligent Q&A to business automation**    
 Centered on Workflow nodes and Agent orchestration, MaxKB converts repetitive manual steps into executable AI workflows. With a rich set of built-in tools and nodes, agents go beyond merely "answering" — they "get things done."
 
-- **Open portal — one integration into the mainstream AI office ecosystem**
+- **Open portal — one integration into the mainstream AI office ecosystem**     
 Through the Agent Portal and standardized MCP interfaces, MaxKB exposes its agent and knowledge capabilities and plugs seamlessly into the Skills ecosystem. Developers can connect to AI office agents such as WorkBuddy, Qwen Office, and Doubao Work with their end-user API Key, making MaxKB's knowledge and capabilities available wherever users work.
 
-- **Zero-code embedding — intelligent Q&A for every business system**
+- **Zero-code embedding — intelligent Q&A for every business system**     
 Without modifying existing systems, MaxKB embeds intelligent Q&A capabilities into third-party business platforms in just a few steps, delivering smart service experiences at zero cost and continuously improving user satisfaction.
 
 ## Quick start
