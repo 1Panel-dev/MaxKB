@@ -157,6 +157,8 @@ class ProviderDefaultUrlTests(SimpleTestCase):
             ),
             # Qianfan reranker
             ("model_qianfan_provider", "RERANKER", "bce-reranker-base", "api_url", "https://qianfan.baidubce.com/v2"),
+            # Inference.net
+            ("model_inference_net_provider", "LLM", "deepseek-v4.1-flash-1017", "api_base", "https://api.inference.net/v1"),
         )
 
         for provider_key, model_type, model_name, field, expected in cases:

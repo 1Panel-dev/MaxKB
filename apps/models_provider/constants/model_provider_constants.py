@@ -149,4 +149,11 @@ ModelProvideConstants = (
     )
     .register("model_regolo_provider", "regolo_model_provider", "RegoloModelProvider", "Regolo", "regolo_icon_svg")
     .register("model_minimax_provider", "minimax_model_provider", "MiniMaxModelProvider", "MiniMax", "minimax_icon_svg")
+    .register(
+        "model_inference_net_provider",
+        "inference_net_model_provider",
+        "InferenceNetModelProvider",
+        "Inference.net",
+        "inference_net_icon_svg",
+    )
 )
