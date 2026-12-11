@@ -29,7 +29,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="qr-login">
+  <div class="qr-login h-100!">
     <el-tabs v-model="qrCodeProvider" class="provider-tabs">
       <el-tab-pane v-for="provider in qrCodeLoginMethods" :key="provider" :label="LOGIN_METHOD_LABELS[provider]" :name="provider" />
     </el-tabs>

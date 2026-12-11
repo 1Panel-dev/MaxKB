@@ -109,7 +109,6 @@ const loginImage = computed(() => customLoginImage.value || getThemeImg(layoutTh
 }
 .login-card {
   --el-card-padding: 40px;
-  height: 526px;
   position: relative;
   border: none;
 }
