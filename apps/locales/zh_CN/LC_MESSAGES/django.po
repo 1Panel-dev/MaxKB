@@ -5023,6 +5023,10 @@ msgstr "模型【{model_name}】已存在"
 msgid "Model saving failed"
 msgstr "模型保存失败"
 
+#: apps/models_provider/serializers/model_serializer.py:301
+msgid "Re-enter the API key after changing the endpoint"
+msgstr "更改端点后，请重新输入 API Key"
+
 #: apps/models_provider/views/model.py:60
 #: apps/models_provider/views/model.py:61
 #: apps/models_provider/views/model.py:62 apps/shared/views/shared_model.py:55
