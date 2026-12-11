@@ -258,6 +258,11 @@ class ModelSerializer(serializers.Serializer):
         credential = serializers.DictField(required=False, label=(_("certification information")))
         workspace_id = serializers.CharField(required=False, label=(_("workspace id")))
 
+        @staticmethod
+        def is_endpoint_field(field):
+            field = str(field).lower()
+            return field == "api_base" or field == "url" or field.endswith("_url")
+
         def is_valid(self, model=None, raise_exception=False):
             super().is_valid(raise_exception=True)
             filter_params = {"workspace_id": model.workspace_id}
@@ -279,8 +284,22 @@ class ModelSerializer(serializers.Serializer):
             source_model_credential = json.loads(rsa_long_decrypt(model.credential))
             source_encryption_model_credential = model_credential.encryption_dict(source_model_credential)
             if credential is not None:
+                endpoint_changed = any(
+                    self.is_endpoint_field(k)
+                    and value not in (None, "")
+                    and source_model_credential.get(k) != value
+                    for k, value in credential.items()
+                )
                 for k in source_encryption_model_credential.keys():
                     if k in credential and credential[k] == source_encryption_model_credential[k]:
+                        if (
+                            endpoint_changed
+                            and source_model_credential.get(k) != source_encryption_model_credential[k]
+                        ):
+                            raise AppApiException(
+                                500,
+                                _("Re-enter the API key after changing the endpoint"),
+                            )
                         credential[k] = source_model_credential[k]
             return credential, model_credential, provider_handler
 

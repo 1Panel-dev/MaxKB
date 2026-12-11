@@ -4904,6 +4904,10 @@ msgstr ""
 msgid "Model saving failed"
 msgstr ""
 
+#: apps/models_provider/serializers/model_serializer.py:301
+msgid "Re-enter the API key after changing the endpoint"
+msgstr ""
+
 #: apps/models_provider/views/model.py:60
 #: apps/models_provider/views/model.py:61
 #: apps/models_provider/views/model.py:62 apps/shared/views/shared_model.py:55

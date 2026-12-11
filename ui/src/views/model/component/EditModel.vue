@@ -119,7 +119,7 @@
   </el-dialog>
 </template>
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { Provider, BaseModel, Model } from '@/api/type/model'
 import type { Dict, KeyValue } from '@/api/type/common'
@@ -130,6 +130,10 @@ import type { FormRules } from 'element-plus'
 import { MsgSuccess } from '@/utils/message'
 import { t } from '@/locales'
 import { loadSharedApi } from '@/utils/dynamics-api/shared-api'
+import {
+  clearStoredSecretsOnEndpointChange,
+  isEndpointField,
+} from '@/views/model/component/modelCredential'
 
 const route = useRoute()
 
@@ -182,6 +186,7 @@ const base_form_data = ref<{
 }>({ name: '', model_type: '', model_name: '' })
 
 const credential_form_data = ref<Dict<any>>({})
+const original_credential = ref<Dict<any>>({})
 
 const form_data = computed({
   get: () => {
@@ -207,6 +212,53 @@ const getModelForm = (model_name: string) => {
     })
   }
 }
+
+const getSecretFields = () => {
+  return model_form_field.value.filter((field) => field.input_type === 'PasswordInput')
+}
+
+// watch(
+//   credential_form_data,
+//   () => {
+//     clearStoredSecretsOnEndpointChange(
+//       credential_form_data.value,
+//       original_credential.value,
+//       model_form_field.value,
+//     )
+//   },
+//   { deep: true },
+// )
+
+const getCredentialPayload = () => {
+  const credential = { ...credential_form_data.value }
+  const endpointChanged = model_form_field.value.some((field) => {
+    if (!isEndpointField(field.field)) {
+      return false
+    }
+    const value = credential[field.field]
+    return (
+      value !== undefined &&
+      value !== null &&
+      value !== '' &&
+      value !== original_credential.value[field.field]
+    )
+  })
+  if (endpointChanged) {
+    getSecretFields().forEach(({ field }) => {
+      const value = credential[field]
+      if (
+        value === undefined ||
+        value === null ||
+        value === '' ||
+        value === original_credential.value[field]
+      ) {
+        delete credential[field]
+      }
+    })
+  }
+  return credential
+}
+
 const list_base_model = (model_type: any, change?: boolean) => {
   if (change) {
     base_form_data.value.model_name = ''
@@ -225,6 +277,7 @@ const open = (provider: Provider, model: Model) => {
     .getModelById(model.id, formLoading)
     .then((ok: any) => {
       modelValue.value = ok.data
+      //original_credential.value = { ...(ok.data.credential || {}) }
       ProviderApi.listModelType(model.provider, model_type_loading).then((ok) => {
         model_type_list.value = ok.data
         list_base_model(model.model_type)
@@ -236,7 +289,7 @@ const open = (provider: Provider, model: Model) => {
         model_type: model.model_type,
         model_name: model.model_name,
       }
-      form_data.value = model.credential
+      // form_data.value = ok.data.credential
       getModelForm(model.model_name)
     })
   dialogVisible.value = true
@@ -246,6 +299,7 @@ const close = () => {
   base_form_data.value = { name: '', model_type: '', model_name: '' }
   dynamicsFormRef.value?.ruleFormRef?.resetFields()
   credential_form_data.value = {}
+  //original_credential.value = {}
   model_form_field.value = []
   base_model_list.value = []
   dialogVisible.value = false
@@ -259,7 +313,7 @@ const submit = () => {
           modelValue.value.id,
           {
             ...base_form_data.value,
-            credential: credential_form_data.value,
+            credential: getCredentialPayload(),
           },
           loading,
         )
