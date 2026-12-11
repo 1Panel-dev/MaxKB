@@ -246,6 +246,16 @@ class TriggerView(APIView):
             }).page(current_page, page_size))
 
 
+SOURCE_USER_PERMISSION = ViewPermission(
+    [RoleConstants.USER.get_workspace_role()],
+    [lambda r, kwargs: Permission(
+        group=Group(kwargs['source_type']), operate=Operate.SELF,
+        resource_path=f"/WORKSPACE/{kwargs['workspace_id']}/{kwargs['source_type']}/{kwargs['source_id']}",
+    )],
+    CompareConstants.AND,
+)
+
+
 class TaskSourceTriggerView(APIView):
     authentication_classes = [TokenAuth]
 
@@ -266,11 +276,7 @@ class TaskSourceTriggerView(APIView):
         lambda r, kwargs: Permission(group=Group(kwargs.get("source_type")), operate=Operate.TRIGGER_CREATE,
                                      resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}"
                                      ),
-        ViewPermission([RoleConstants.USER.get_workspace_role()],
-                       [lambda r, kwargs: Permission(group=Group(kwargs.get('source_type')),
-                                                     operate=Operate.SELF,
-                                                     resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}")],
-                       CompareConstants.AND),
+        SOURCE_USER_PERMISSION,
         RoleConstants.WORKSPACE_MANAGE.get_workspace_role())
     @log(
         menu="Trigger", operate="Create trigger in source",
@@ -301,7 +307,7 @@ class TaskSourceTriggerView(APIView):
         lambda r, kwargs: Permission(group=Group(kwargs.get("source_type")), operate=Operate.TRIGGER_READ,
                                      resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}"
                                      ),
-        RoleConstants.USER.get_workspace_role(),
+        SOURCE_USER_PERMISSION,
         RoleConstants.WORKSPACE_MANAGE.get_workspace_role())
     def get(self, request: Request, workspace_id: str, source_type: str, source_id: str):
         return result.success(TaskSourceTriggerListSerializer(data={
@@ -329,7 +335,7 @@ class TaskSourceTriggerView(APIView):
             lambda r, kwargs: Permission(group=Group(kwargs.get("source_type")), operate=Operate.TRIGGER_READ,
                                          resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}"
                                          ),
-            RoleConstants.USER.get_workspace_role(),
+            SOURCE_USER_PERMISSION,
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role())
         def get(self, request: Request, workspace_id: str, source_type: str, source_id: str, trigger_id: str):
             return result.success(TaskSourceTriggerOperateSerializer(
@@ -354,11 +360,7 @@ class TaskSourceTriggerView(APIView):
             lambda r, kwargs: Permission(group=Group(kwargs.get("source_type")), operate=Operate.TRIGGER_EDIT,
                                          resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}"
                                          ),
-            ViewPermission([RoleConstants.USER.get_workspace_role()],
-                           [lambda r, kwargs: Permission(group=Group(kwargs.get('source_type')),
-                                                         operate=Operate.SELF,
-                                                         resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}")],
-                           CompareConstants.AND),
+            SOURCE_USER_PERMISSION,
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role())
         @log(
             menu="Trigger", operate="Modify the source point trigger",
@@ -386,11 +388,7 @@ class TaskSourceTriggerView(APIView):
             lambda r, kwargs: Permission(group=Group(kwargs.get("source_type")), operate=Operate.TRIGGER_DELETE,
                                          resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}"
                                          ),
-            ViewPermission([RoleConstants.USER.get_workspace_role()],
-                           [lambda r, kwargs: Permission(group=Group(kwargs.get('source_type')),
-                                                         operate=Operate.SELF,
-                                                         resource_path=f"/WORKSPACE/{kwargs.get('workspace_id')}/{kwargs.get('source_type')}/{kwargs.get('source_id')}")],
-                           CompareConstants.AND),
+            SOURCE_USER_PERMISSION,
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role())
         @log(
             menu="Trigger", operate="Delete the source point trigger",
