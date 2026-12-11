@@ -293,6 +293,13 @@ class ModelSerializer(serializers.Serializer):
         credential = serializers.DictField(required=False, label=(_("certification information")))
         workspace_id = serializers.CharField(required=False, label=(_("workspace id")))
 
+        @staticmethod
+        def _is_endpoint_credential_field(field: str):
+            field_name = field.lower()
+            return field_name in {"base", "endpoint", "host", "url"} or field_name.endswith(
+                ("_base", "_endpoint", "_host", "_url")
+            )
+
         def is_valid(self, model=None, raise_exception=False):
             super().is_valid(raise_exception=True)
             filter_params = {"workspace_id": model.workspace_id}
@@ -337,6 +344,26 @@ class ModelSerializer(serializers.Serializer):
             source_encryption_model_credential = model_credential.encryption_dict(source_model_credential)
             if credential is None:
                 credential = source_model_credential
+            endpoint_fields = {
+                field
+                for field in {*source_model_credential.keys(), *credential.keys()}
+                if self._is_endpoint_credential_field(field)
+            }
+            endpoint_changed = any(
+                field in credential and credential[field] != source_model_credential.get(field)
+                for field in endpoint_fields
+            )
+            masked_secret_fields = {
+                field
+                for field, masked_value in source_encryption_model_credential.items()
+                if source_model_credential.get(field) != masked_value
+            }
+            masked_secret_submitted = any(
+                field in credential and credential[field] == source_encryption_model_credential[field]
+                for field in masked_secret_fields
+            )
+            if endpoint_changed and masked_secret_submitted:
+                raise BadRequest400(400, _("The API URL has changed. Please enter the credential again."))
             if credential is not None:
                 for k in source_encryption_model_credential.keys():
                     if k in credential and credential[k] == source_encryption_model_credential[k]:
