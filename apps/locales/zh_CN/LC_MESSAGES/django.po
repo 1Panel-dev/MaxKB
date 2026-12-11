@@ -16425,3 +16425,8 @@ msgstr "channel_message"
 #: xpack/apps/xpack/views/platform.py:71
 msgid "Invalid chat type"
 msgstr "聊天类型无效"
+
+
+#: apps/models_provider/serializers/model_serializer.py:366
+msgid "The API URL has changed. Please enter the credential again."
+msgstr "API URL 已修改，请重新输入API Key。"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type SystemResourceModelApi from '@/api/admin/system/resource-management/model'
 import type SystemSharedModelApi from '@/api/admin/system/shared-resources/model'
@@ -10,6 +11,7 @@ import ProviderApi from '@/api/admin/model-provider'
 import { MkDynamicsForm } from '@/components/mk-dynamics-form'
 import ModelAdvancedSettings from '@/views/model/advanced-settings-table/AdvancedSettingsTable.vue'
 import { loadCachedBaseModelOptions, loadCachedOrBuiltinBaseModelOptions } from '@/views/model/base-model-options'
+import { clearMaskedPasswordFieldsOnEndpointChange } from './edit-model-credential'
 import { MODEL_TYPE_LABELS } from '@/constants/model'
 import { MsgSuccess, MsgWarning } from '@/utils/message'
 import { isSystemResource, isSystemSharedResource } from '@/utils/resource-context'
@@ -58,6 +60,7 @@ const modelParamsForm = ref<DynamicFormField[]>([])
 
 const modelForm = reactive<ModelPayload>({ credential: {}, model_name: '', model_type: '', name: '', provider: '' })
 let credentialSnapshot = '{}'
+let originalCredential: Record<string, unknown> = {}
 
 const drawerTitle = computed(() => `${t('common.actions.edit')} ${selectedProvider.value?.name ?? ''}`)
 
@@ -83,6 +86,7 @@ function open(provider: ModelProviderItem, model: ModelItem) {
     .getModelDetail(model.id)
     .then((response) => {
       const detail = response as ModelDetail
+      originalCredential = cloneDeep(detail.credential ?? {})
       modelForm.credential = detail.credential ?? {}
       modelForm.model_name = detail.model_name
       modelForm.model_type = detail.model_type
@@ -159,6 +163,16 @@ watch(
   },
 )
 
+watch(
+  [() => JSON.stringify(modelForm.credential), () => credentialFields.value.map((field) => field.field).join(',')],
+  () => {
+    const passwordFields = credentialFields.value
+      .filter((field) => field.input_type === 'PasswordInput')
+      .map((field) => field.field)
+    clearMaskedPasswordFieldsOnEndpointChange(modelForm.credential, originalCredential, passwordFields)
+  },
+)
+
 function handleBaseModelChange() {
   credentialFields.value = []
   modelParamsForm.value = []
@@ -204,6 +218,7 @@ function resetData() {
   modelForm.model_type = ''
   modelForm.name = ''
   modelForm.provider = ''
+  originalCredential = {}
   baseModelOptions.value = []
   credentialFields.value = []
   modelParamsForm.value = []
