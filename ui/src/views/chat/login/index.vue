@@ -207,7 +207,6 @@ const goBack = () => {
 .chat-login__card {
   --el-card-padding: 40px;
   border: none;
-  height: 526px;
   max-width: 100%;
   position: relative;
 }

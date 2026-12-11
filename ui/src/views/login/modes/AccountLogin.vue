@@ -196,7 +196,7 @@ onMounted(() => {
         {{ t('auth.changePassword.forgotPassword') }}?
       </el-button>
     </div>
-    <div v-if="hasAlternativeLoginMethods" class="third-login flex-col-center gap-4">
+    <div v-if="hasAlternativeLoginMethods" class="third-login flex-col-center gap-4 mt-6">
       <el-divider>{{ t('auth.login.description') }}</el-divider>
       <div class="flex gap-4">
         <template v-for="method in accountLoginMethods" :key="method">
