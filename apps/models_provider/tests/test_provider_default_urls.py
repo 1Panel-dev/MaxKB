@@ -38,6 +38,8 @@ class ProviderDefaultUrlTests(SimpleTestCase):
             ),
             # Kimi
             ("model_kimi_provider", "LLM", "moonshot-v1-128k", "api_base", "https://api.moonshot.cn/v1"),
+            # Vuto
+            ("model_vuto_provider", "LLM", "vuto-2", "api_base", "https://vuto.ai/v2"),
             # SiliconCloud
             (
                 "model_siliconCloud_provider",

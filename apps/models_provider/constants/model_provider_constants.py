@@ -149,4 +149,5 @@ ModelProvideConstants = (
     )
     .register("model_regolo_provider", "regolo_model_provider", "RegoloModelProvider", "Regolo", "regolo_icon_svg")
     .register("model_minimax_provider", "minimax_model_provider", "MiniMaxModelProvider", "MiniMax", "minimax_icon_svg")
+    .register("model_vuto_provider", "vuto_model_provider", "VutoModelProvider", "Vuto", "vuto_icon_svg")
 )
