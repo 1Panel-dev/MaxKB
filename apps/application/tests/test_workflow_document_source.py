@@ -41,6 +41,39 @@ class WorkflowDocumentSourceTests(SimpleTestCase):
         request.is_valid(raise_exception=True)
         return get_document_paragraph_model("knowledge-id", request.data)["document"]
 
+    def test_workflow_name_long_pdf_does_not_reject_batch(self):
+        boundary = "a" * 124 + ".pdf"
+        for length in (129, 145, 200, 255):
+            with self.subTest(length=length):
+                original = "文" * (length - 4) + ".pdf"
+                documents = [{"name": boundary}, {"name": original, "meta": {"source_key": "remote"}}]
+                request = KnowledgeWriteParamSerializer(data=documents, many=True)
+                request.is_valid(raise_exception=True)
+                first, second = request.data
+                self.assertEqual(first["name"], boundary)
+                self.assertNotIn("meta", first)
+                self.assertLessEqual(len(second["name"]), 128)
+                self.assertTrue(second["name"].endswith(".pdf"))
+                self.assertEqual(second["meta"], {"source_key": "remote", "original_document_name": original})
+                self.assertEqual(documents[1]["meta"], {"source_key": "remote"})
+
+    def test_workflow_name_same_prefix_is_stable_and_distinct(self):
+        prefix = "report" * 25
+        names = [prefix + suffix for suffix in ("A.pdf", "B.pdf", "A.pdf", "", "." + "x" * 150)]
+        request = KnowledgeWriteParamSerializer(data=[{"name": name} for name in names], many=True)
+        request.is_valid(raise_exception=True)
+        stored = [item["name"] for item in request.data]
+        self.assertTrue(all(0 < len(name) <= 128 for name in stored))
+        self.assertNotEqual(stored[0], stored[1])
+        self.assertEqual(stored[0], stored[2])
+
+    def test_workflow_name_invalid_inputs_still_fail(self):
+        for item in ({}, {"name": None}, {"name": "  "}, {"name": "a" * 150 + "\x00"}):
+            with self.subTest(item=item):
+                request = KnowledgeWriteParamSerializer(data=item)
+                self.assertFalse(request.is_valid())
+                self.assertIn("name", request.errors)
+
     def test_web_url_survives_same_title_extraction_split_and_write(self):
         node = DataSourceWebNode.__new__(DataSourceWebNode)
         node._check_cancelled = MagicMock()

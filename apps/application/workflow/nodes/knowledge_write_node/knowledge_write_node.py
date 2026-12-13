@@ -8,6 +8,7 @@
 """
 
 from functools import reduce
+from os.path import splitext
 from typing import Any, Dict, List
 
 import uuid_utils.compat as uuid
@@ -38,11 +39,15 @@ from knowledge.serializers.document_strategy import DocumentStrategySerializer
 from knowledge.services.document_strategy import (
     document_source_hash,
     normalize_document_strategy,
+    stable_hash,
     strategy_hashes,
 )
 from knowledge.services.incremental_sync import prepare_remote_paragraphs
 from knowledge.services.paragraph_assets import defer_visual_assets, sync_paragraph_assets
 from knowledge.services.workflow_sync_source import DOCUMENT_IDENTITY_FIELDS
+
+
+DOCUMENT_NAME_LIMIT = 128
 
 
 class ParagraphInstanceSerializer(serializers.Serializer):
@@ -63,15 +68,25 @@ class TagInstanceSerializer(serializers.Serializer):
 
 
 class KnowledgeWriteParamSerializer(serializers.Serializer):
-    name = serializers.CharField(
-        required=True, label=_("document name"), max_length=128, min_length=1, source=_("document name")
-    )
+    name = serializers.CharField(required=True, label=_("document name"), min_length=1)
     meta = serializers.DictField(required=False)
     tags = serializers.ListField(required=False, label=_("Tags"), child=TagInstanceSerializer())
     paragraphs = ParagraphInstanceSerializer(required=False, many=True, allow_null=True)
     source_file_id = serializers.UUIDField(required=False, allow_null=True)
     user_id = serializers.UUIDField(required=False, allow_null=True)
     doc_strategy = DocumentStrategySerializer(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        # Keep workflow imports compatible with the document editor's 128-character limit.
+        name = attrs["name"]
+        if len(name) > DOCUMENT_NAME_LIMIT:
+            _, extension = splitext(name)
+            if len(extension) > 16:
+                extension = ""
+            suffix = f"-{stable_hash(name)[:12]}{extension}"
+            attrs["name"] = name[: DOCUMENT_NAME_LIMIT - len(suffix)] + suffix
+            attrs["meta"] = {**attrs.get("meta", {}), "original_document_name": name}
+        return attrs
 
 
 class KnowledgeWriteNodeParamSerializer(serializers.Serializer):
