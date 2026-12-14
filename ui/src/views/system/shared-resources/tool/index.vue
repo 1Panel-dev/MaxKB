@@ -24,7 +24,7 @@ import {
 } from '@/views/tool/tool-card/action-dropdown'
 import EditToolForm from '@/views/tool/tool-form/EditToolForm.vue'
 import AuthorizedWorkspaceAction from '../authorized-workspace-action/index.vue'
-import { TOOL_TYPE_OPTIONS } from '@/constants'
+import { TOOL_TYPE_OPTIONS } from '@/constants/tool'
 import perm from '@/permission'
 
 const { t } = useI18n({ useScope: 'global' })

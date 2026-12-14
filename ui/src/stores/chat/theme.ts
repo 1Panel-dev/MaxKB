@@ -1,7 +1,7 @@
 /** 管理 Chat 入口的智能体主题色，并按需应用到当前文档。 */
 
 import { defineStore } from 'pinia'
-import { DEFAULT_THEME_COLOR } from '@/constants'
+import { DEFAULT_THEME_COLOR } from '@/constants/theme'
 
 export const useChatThemeStore = defineStore('chat-theme', {
   state: () => ({ themeColor: DEFAULT_THEME_COLOR }),

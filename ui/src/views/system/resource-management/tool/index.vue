@@ -21,7 +21,7 @@ import {
   RelatedResourcesToolAction,
   TriggerToolAction,
 } from '@/views/tool/tool-card/action-dropdown'
-import { TOOL_TYPE_OPTIONS } from '@/constants'
+import { TOOL_TYPE_OPTIONS } from '@/constants/tool'
 import { useStore } from '@/stores'
 import { toOrderBy } from '@/utils/common'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'

@@ -8,7 +8,7 @@ import ChatUserApi from '@/api/admin/system/chat-management/chat-user'
 import ChatUserGroupsApi from '@/api/admin/system/chat-management/chat-user-groups'
 import UserManageApi from '@/api/admin/system/user-manage'
 import MkDragUpload from '@/components/mk-drag-upload/index.vue'
-import { LOGIN_METHOD_LABELS } from '@/constants'
+import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 import { MsgSuccess, MsgWarning } from '@/utils/message'
 
 defineOptions({ name: 'ImportUsersDialog' })

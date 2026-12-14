@@ -5,7 +5,7 @@ import type ToolApi from '@/api/admin/workspace/tool/tool'
 import type { ToolItem } from '@/api/types'
 import { RESOURCE_TYPE } from '@/api/enums'
 import MoveToDialog from '@/components/business/folder-tree/MoveToDialog.vue'
-import { FOLDER_ENTRY_ID } from '@/constants'
+import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { MsgSuccess } from '@/utils/message'
 
 const { t } = useI18n({ useScope: 'global' })

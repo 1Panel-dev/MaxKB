@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia'
 import type { ThemeInfo } from '@/api/admin/auth/types'
 import BaseInfoApi from '@/api/admin/auth/base-info'
-import { DEFAULT_THEME_COLOR } from '@/constants'
+import { DEFAULT_THEME_COLOR } from '@/constants/theme'
 
 function normalizeThemeColor(themeColor?: string) {
   const normalizedColor = themeColor?.trim().toLowerCase()
