@@ -48,6 +48,16 @@ class AggregationManager:
             aggregator = AggregatorFactory.get_aggregator(type(prev))
             self._contents[idx] = aggregator.aggregate(prev, chunk)
 
+    def aggregate_dict(self, data: dict) -> None:
+        """
+        聚合 to_dict() 后的内容块（如消息队列里的数据），规则与 aggregate 相同；不可聚合的类型跳过。
+
+        @param data: 内容块的字典形式
+        """
+        chunk = AggregatorFactory.content_from_dict(data)
+        if chunk is not None:
+            self.aggregate(chunk)
+
     def clear(self) -> None:
         """清空聚合器"""
         self._contents.clear()

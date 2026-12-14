@@ -35,6 +35,10 @@ class FileContent(Content):
         self.file_list = list(file_list or [])
         super().__init__(_id, status, ContentType.FILE, node_info, position, **kwargs)
 
+    @classmethod
+    def from_dict(cls, data: dict):
+        return cls(data.get("id"), data.get("file_list"), **cls._base_from_dict(data, "file_list"))
+
     def to_dict(self):
         result = super().to_dict()
         result["file_list"] = self.file_list
