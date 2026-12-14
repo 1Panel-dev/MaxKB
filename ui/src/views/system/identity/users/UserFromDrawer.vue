@@ -131,7 +131,14 @@ function loadDefaultPassword() {
 
 function getSubmitPayload(): SystemUserPayload {
   if (hasRoleSetting.value) {
-    return userForm
+    return {
+      ...userForm,
+      role_setting: userForm.role_setting.map((roleAssignment) => ({
+        ...roleAssignment,
+        workspace_ids:
+          auth.isPE && !isAdminRole(roleAssignment.role_id) ? [DEFAULT_WORKSPACE_ID] : [...roleAssignment.workspace_ids],
+      })),
+    }
   }
   const payload: SystemUserPayload = { ...userForm }
   delete payload.role_setting
