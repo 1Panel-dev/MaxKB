@@ -5,7 +5,28 @@ from common.utils.shared_resource_auth import filter_authorized_ids
 from tools.models import Tool, ToolScope
 
 
-def validate_resource_references(instance, workspace_id, user_id, created_tool_ids=()):
+def _detach_shared_tools(work_flow, unavailable_ids):
+    for node in work_flow.get('nodes') or []:
+        node_type = node.get('type')
+        properties = node.get('properties') or {}
+        data = properties.get('node_data') or {}
+        if node_type in ('tool-lib-node', 'tool-workflow-lib-node') and str(data.get('tool_lib_id')) in unavailable_ids:
+            # 保留节点、输入配置和连线，清除工具绑定及画布缓存的工具信息。
+            for key in ('tool_lib_id', 'id', 'code', 'init_params'):
+                data.pop(key, None)
+            properties['status'] = 500
+        if str(data.get('mcp_tool_id')) in unavailable_ids:
+            data['mcp_tool_id'] = ''
+            if node_type == 'mcp-node' and data.get('mcp_source') == 'referencing':
+                data['mcp_servers'] = ''
+        for key in ('tool_ids', 'mcp_tool_ids', 'skill_tool_ids'):
+            if data.get(key):
+                data[key] = [pk for pk in data[key] if str(pk) not in unavailable_ids]
+        if node_type == 'loop-node':
+            _detach_shared_tools(data.get('loop_body') or {}, unavailable_ids)
+
+
+def validate_resource_references(instance, workspace_id, user_id, created_tool_ids=(), *, is_import=False):
     # Import lazily: application and tool serializers both use this boundary.
     from application.serializers.application import (
         get_bound_application_ids, get_bound_tool_ids, validate_bound_tool_permissions,
@@ -16,6 +37,13 @@ def validate_resource_references(instance, workspace_id, user_id, created_tool_i
     created_tool_ids = {str(value) for value in created_tool_ids}
     tool_ids = [value for value in get_bound_tool_ids(instance) if value not in created_tool_ids]
     visible_ids = set(filter_authorized_ids('tool', tool_ids, workspace_id))
+    if is_import and instance.get('work_flow') and (unavailable_ids := set(tool_ids) - visible_ids):
+        # 共享工具不随包导出。只解除未授权的共享引用，其他资源仍按原规则校验。
+        shared = QuerySet(Tool).filter(id__in=unavailable_ids, scope=ToolScope.SHARED)
+        shared_ids = set(map(str, shared.values_list('id', flat=True)))
+        if shared_ids:
+            _detach_shared_tools(instance['work_flow'], shared_ids)
+            tool_ids = [value for value in get_bound_tool_ids(instance) if value not in created_tool_ids]
     if any(value not in visible_ids for value in tool_ids):
         raise AppUnauthorizedFailed(403, 'No permission to access')
     validate_bound_tool_permissions(user_id, workspace_id, {

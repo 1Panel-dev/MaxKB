@@ -493,11 +493,13 @@ class KnowledgeWorkflowSerializer(serializers.Serializer):
                 update_tool_map,
             )
             created_ids = {str(tool['id']) for tool in tool_list} if is_import_tool else set()
-            validate_resource_references({'work_flow': work_flow}, workspace_id, user_id, created_ids)
+            validate_resource_references({'work_flow': work_flow}, workspace_id, user_id, created_ids, is_import=True)
             for imported_tool in tool_list:
                 if imported_tool.get('tool_type') == ToolType.WORKFLOW and is_import_tool:
                     child_flow = self.reset_workflow(imported_tool.get('work_flow'), update_tool_map)
-                    validate_resource_references({'work_flow': child_flow}, workspace_id, user_id, created_ids)
+                    validate_resource_references(
+                        {'work_flow': child_flow}, workspace_id, user_id, created_ids, is_import=True
+                    )
             tool_model_list = [self.to_tool(tool, workspace_id, user_id) for tool in tool_list] if is_import_tool else []
             defaults = {"work_flow": work_flow}
             if knowledge_workflow.get("default_model_setting") is not None:
@@ -513,7 +515,7 @@ class KnowledgeWorkflowSerializer(serializers.Serializer):
                         [
                             ToolWorkflow(
                                 workspace_id=workspace_id,
-                                work_flow=self.reset_workflow(tool.get("work_flow"), update_tool_map),
+                                work_flow=tool["work_flow"],
                                 tool_id=tool.get("id"),
                             )
                             for tool in tool_list

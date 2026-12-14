@@ -1000,11 +1000,13 @@ class ToolSerializer(serializers.Serializer):
                 update_tool_map,
             )
             created_ids = {str(imported_tool['id']) for imported_tool in tool_list}
-            validate_resource_references({'work_flow': work_flow}, workspace_id, user_id, created_ids)
+            validate_resource_references({'work_flow': work_flow}, workspace_id, user_id, created_ids, is_import=True)
             for imported_tool in tool_list:
                 if imported_tool.get('tool_type') == ToolType.WORKFLOW:
                     child_flow = self.to_tool_workflow(imported_tool.get('work_flow'), update_tool_map)
-                    validate_resource_references({'work_flow': child_flow}, workspace_id, user_id, created_ids)
+                    validate_resource_references(
+                        {'work_flow': child_flow}, workspace_id, user_id, created_ids, is_import=True
+                    )
             defaults = {"tool_id": tool.get("id"), "workspace_id": workspace_id, "work_flow": work_flow}
             if tool.get("default_model_setting") is not None:
                 defaults["default_model_setting"] = tool.get("default_model_setting")
@@ -1022,10 +1024,7 @@ class ToolSerializer(serializers.Serializer):
             workflow_tool_model_list = [
                 {
                     "tool_id": t.get("id"),
-                    "workflow": self.to_tool_workflow(
-                        t.get("work_flow"),
-                        update_tool_map,
-                    ),
+                    "workflow": t["work_flow"],
                 }
                 for t in tool_list
                 if t.get("tool_type") == ToolType.WORKFLOW
