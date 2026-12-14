@@ -1,6 +1,11 @@
 <template>
   <!-- 展开或收起终端输出 -->
-  <MkCollapse class="w-full" v-model:expanded="expanded" indicatorPosition="after" trigger-class="group text-N500! mb-2 w-fit hover:text-N900!">
+  <MkCollapse
+    class="w-full"
+    v-model:expanded="expanded"
+    indicatorPosition="after"
+    trigger-class="group text-N500! mb-2 w-fit max-w-full hover:text-N900!"
+  >
     <template #indicator="{ expanded }">
       <MkIcon
         name="icon_right_outlined"

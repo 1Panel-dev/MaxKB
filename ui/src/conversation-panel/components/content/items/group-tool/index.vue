@@ -79,7 +79,7 @@ const isExpanded = ref(false)
     class="mb-2 w-full"
     v-model:expanded="isExpanded"
     indicator-position="after"
-    trigger-class="group text-N500! mb-2 w-fit hover:text-N900!"
+    trigger-class="group text-N500! mb-2 w-fit max-w-full hover:text-N900!"
   >
     <template #indicator="{ expanded }">
       <MkIcon

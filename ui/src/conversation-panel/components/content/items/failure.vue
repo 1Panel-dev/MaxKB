@@ -12,7 +12,8 @@ defineProps<{
 <template>
   <div class="flex-align-center gap-2">
     <MkIcon name="icon_warning_filled" class="text-danger!" />
-    <span class="text-[16px]">{{ content.content || t('chat.message.errorOccurred') }}</span>
+    <!-- 错误信息常含长 URL、JSON 等不可断开的字符串，允许任意位置换行，避免撑出横向滚动条 -->
+    <span class="min-w-0 wrap-anywhere text-[16px]">{{ content.content || t('chat.message.errorOccurred') }}</span>
   </div>
 </template>
 

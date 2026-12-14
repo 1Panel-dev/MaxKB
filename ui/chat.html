@@ -10,6 +10,13 @@
     />
     <base target="_blank" />
     <title>%VITE_APP_TITLE%</title>
+    <!-- 对话页高度固定为视口高度，禁止手机端拖动整页回弹或下拉刷新 -->
+    <style>
+      html,
+      body {
+        overscroll-behavior-y: none;
+      }
+    </style>
     <script>
       ;((prefix) => {
         window.MaxKB = {

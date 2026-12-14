@@ -18,7 +18,7 @@ useBottomFollow(useTemplateRef<HTMLElement>('reasoningScrollRef'))
 
 <template>
   <!-- 展开或收起思考内容 -->
-  <MkCollapse v-model:expanded="isExpanded" indicator-position="after" trigger-class="group text-N500! mb-2 w-fit hover:text-N900!">
+  <MkCollapse v-model:expanded="isExpanded" indicator-position="after" trigger-class="group text-N500! mb-2 w-fit max-w-full hover:text-N900!">
     <template #indicator="{ expanded }">
       <MkIcon
         name="icon_right_outlined"
@@ -33,7 +33,7 @@ useBottomFollow(useTemplateRef<HTMLElement>('reasoningScrollRef'))
         {{ content.status === 'RUNNING' ? t('chat.message.thinking') : t('chat.message.thinkingCompleted') }}
       </span>
     </template>
-    <div ref="reasoningScrollRef" class="max-h-[400px] overflow-y-auto text-N500! whitespace-pre-wrap break-words">
+    <div ref="reasoningScrollRef" class="max-h-[min(400px,40dvh)] overflow-y-auto text-N500! whitespace-pre-wrap break-words">
       {{ content.content }}
     </div>
   </MkCollapse>

@@ -27,7 +27,7 @@ watch(
 
 <template>
   <NoService v-if="unavailable" />
-  <main v-else class="h-screen bg-white">
+  <main v-else class="h-dvh bg-white">
     <!-- token 变化（重新认证或登录）时重建面板，重新加载智能体与会话数据；token 清除后等待重新认证 -->
     <template v-if="auth.token">
       <ConversationEmbed v-if="isEmbed" :key="auth.token" />

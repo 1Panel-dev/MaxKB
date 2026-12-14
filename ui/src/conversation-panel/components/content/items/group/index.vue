@@ -89,7 +89,11 @@ useBottomFollow(useTemplateRef<HTMLElement>('groupScrollRef'))
       <el-tag v-if="isFailed" size="small" :type="statusType">{{ statusText }}</el-tag>
     </template>
 
-    <div v-if="isExpanded && childContents.length" ref="groupScrollRef" class="mt-1 max-h-[400px] overflow-y-auto border-l-2 border-N900/15 pl-3">
+    <div
+      v-if="isExpanded && childContents.length"
+      ref="groupScrollRef"
+      class="mt-1 max-h-[min(400px,40dvh)] overflow-y-auto border-l-2 border-N900/15 pl-3"
+    >
       <ContentList :content-list="childContents" />
     </div>
   </MkCollapse>
