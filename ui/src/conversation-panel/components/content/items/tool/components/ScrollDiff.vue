@@ -29,7 +29,7 @@ watch(
 </script>
 
 <template>
-  <div ref="diffScrollRef" class="max-h-[400px] overflow-y-auto rounded-md border">
+  <div ref="diffScrollRef" class="max-h-[min(400px,40dvh)] overflow-y-auto rounded-md border">
     <FileDiff :file="file" />
   </div>
 </template>

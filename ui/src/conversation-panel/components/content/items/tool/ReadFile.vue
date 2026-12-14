@@ -34,7 +34,12 @@ const lineCount = computed(() => parsedLines.value.length)
 
 <template>
   <!-- 展开或收起文件内容 -->
-  <MkCollapse class="w-full" v-model:expanded="expanded" indicator-position="after" trigger-class="group text-N500! mb-2 w-fit hover:text-N900!">
+  <MkCollapse
+    class="w-full"
+    v-model:expanded="expanded"
+    indicator-position="after"
+    trigger-class="group text-N500! mb-2 w-fit max-w-full hover:text-N900!"
+  >
     <template #indicator="{ expanded }">
       <MkIcon
         name="icon_right_outlined"

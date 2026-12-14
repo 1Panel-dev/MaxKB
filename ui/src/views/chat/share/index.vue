@@ -10,7 +10,7 @@ const shareId = computed(() => String(route.params.shareId || ''))
 </script>
 
 <template>
-  <main class="h-screen bg-white">
+  <main class="h-dvh bg-white">
     <ShareConversation :share-id="shareId" />
   </main>
 </template>
