@@ -785,11 +785,11 @@ class KnowledgeWorkflowSerializer(serializers.Serializer):
                 update_tool_map,
             )
             created_ids = [item["id"] for item in tool_list] if is_import_tool else []
-            validate_workflow_references(work_flow, user_id, workspace_id, created_ids)
+            validate_workflow_references(work_flow, user_id, workspace_id, created_ids, is_import=True)
             for item in tool_list if is_import_tool else []:
                 if item.get("tool_type") == ToolType.WORKFLOW:
                     item["work_flow"] = self.reset_workflow(item["work_flow"], update_tool_map)
-                    validate_workflow_references(item["work_flow"], user_id, workspace_id, created_ids)
+                    validate_workflow_references(item["work_flow"], user_id, workspace_id, created_ids, is_import=True)
             tool_model_list = (
                 [self.to_tool(tool, workspace_id, user_id) for tool in tool_list] if is_import_tool else []
             )

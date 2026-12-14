@@ -1060,11 +1060,11 @@ class ToolSerializer(serializers.Serializer):
                 update_tool_map,
             )
             created_ids = [item["id"] for item in tool_list]
-            validate_workflow_references(work_flow, user_id, workspace_id, created_ids)
+            validate_workflow_references(work_flow, user_id, workspace_id, created_ids, is_import=True)
             for item in tool_list:
                 if item.get("tool_type") == ToolType.WORKFLOW:
                     item["work_flow"] = self.to_tool_workflow(item["work_flow"], update_tool_map)
-                    validate_workflow_references(item["work_flow"], user_id, workspace_id, created_ids)
+                    validate_workflow_references(item["work_flow"], user_id, workspace_id, created_ids, is_import=True)
             QuerySet(ToolWorkflow).update_or_create(
                 tool_id=tool.get("id"),
                 create_defaults={
