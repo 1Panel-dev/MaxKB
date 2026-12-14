@@ -323,6 +323,11 @@ def get_base_node_work_flow(work_flow):
 
 
 def hand_node(node, update_tool_map):
+    if node.get("type") == "application-node":
+        # 导入包不包含子智能体，保留节点和连线作为不可用占位。
+        properties = node.get("properties", {})
+        properties.get("node_data", {}).pop("application_id", None)
+        properties["status"] = 500
     if node.get("type") == "tool-lib-node":
         tool_lib_id = node.get("properties", {}).get("node_data", {}).get("tool_lib_id") or ""
         node.get("properties", {}).get("node_data", {})["tool_lib_id"] = update_tool_map.get(tool_lib_id, tool_lib_id)
@@ -1035,6 +1040,7 @@ class ApplicationSerializer(serializers.Serializer):
                     _("No permission to use tool(s): {tool_ids}"), tool_ids=", ".join(unauthorized_tool_ids)
                 )
                 raise AppApiException(403, str(message))
+        self.reset_workflow(application.get("work_flow"), update_tool_map)
         validate_application_bindings(user_id, workspace_id, application)
         application_model = self.to_application(application, workspace_id, user_id, update_tool_map, folder_id)
         tool_model_list = [self.to_tool(f, workspace_id, user_id) for f in tool_list]
@@ -1114,21 +1120,13 @@ class ApplicationSerializer(serializers.Serializer):
 
     @staticmethod
     def reset_workflow(work_flow, update_tool_map):
-        for node in work_flow.get("nodes", []):
+        for node, _node_data in _workflow_nodes(work_flow):
             hand_node(node, update_tool_map)
-            if node.get("type") == "loop-node":
-                for n in node.get("properties", {}).get("node_data", {}).get("loop_body", {}).get("nodes", []):
-                    hand_node(n, update_tool_map)
         return work_flow
 
     @staticmethod
     def to_application(application, workspace_id, user_id, update_tool_map, folder_id):
         work_flow = application.get("work_flow")
-        for node in work_flow.get("nodes", []):
-            hand_node(node, update_tool_map)
-            if node.get("type") == "loop-node":
-                for n in node.get("properties", {}).get("node_data", {}).get("loop_body", {}).get("nodes", []):
-                    hand_node(n, update_tool_map)
         # v2 导出的应用不经过数据库迁移，导入时转换显隐条件
         normalize_workflow_visibility(work_flow)
         return Application(
@@ -1726,12 +1724,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
             ]
 
         tool_model_list = [self.to_tool(f, app.workspace_id, self.data.get("user_id")) for f in tool_list]
-        work_flow = application.get("work_flow")
-        for node in work_flow.get("nodes", []):
-            hand_node(node, update_tool_map)
-            if node.get("type") == "loop-node":
-                for n in node.get("properties", {}).get("node_data", {}).get("loop_body", {}).get("nodes", []):
-                    hand_node(n, update_tool_map)
+        work_flow = ApplicationSerializer.reset_workflow(application.get("work_flow"), update_tool_map)
         validate_application_bindings(self.data.get("user_id"), app.workspace_id, {"work_flow": work_flow})
         clear_unavailable_workflow_models(work_flow, app.workspace_id)
         app.work_flow = work_flow
