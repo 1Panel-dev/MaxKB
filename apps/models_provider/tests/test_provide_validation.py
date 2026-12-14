@@ -5,7 +5,9 @@ from unittest.mock import MagicMock, patch
 from django.http import QueryDict
 from django.test import SimpleTestCase, TestCase
 
-from common.exception.app_exception import BadRequest400
+from common.auth.constants.permission_constants import PermissionConstants
+from common.auth.struct.auth import Auth
+from common.exception.app_exception import AppUnauthorizedFailed, BadRequest400
 from common.utils.rsa_util import rsa_long_encrypt
 from models_provider.models import Model
 from models_provider.views.provide import Provide
@@ -15,6 +17,25 @@ def request_with_params(**params):
     query_params = QueryDict(mutable=True)
     query_params.update(params)
     return SimpleNamespace(query_params=query_params)
+
+
+def model_auth(model, permission):
+    resolved = permission.get_workspace_model_permission()(
+        None, {"workspace_id": model.workspace_id, "model_id": str(model.id)}
+    )
+    return Auth(
+        roles=set(),
+        permissions={resolved.get_resource_permission_key(resolved.resource_id): resolved.bit()},
+    )
+
+
+def system_auth(*permissions, roles=None):
+    return Auth(
+        roles=set(roles or ()),
+        permissions={
+            permission.value.get_resource_permission_key(None): permission.value.bit() for permission in permissions
+        },
+    )
 
 
 class ProvideParameterValidationTests(SimpleTestCase):
@@ -158,6 +179,189 @@ class ProvideParameterValidationTests(SimpleTestCase):
 
 
 class ProvideModelListCredentialTests(TestCase):
+    def test_model_list_post_restores_masked_key_for_shared_model_editor(self):
+        saved_credential = {
+            "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "api_key": "sk-live-secret",
+        }
+        model = Model.objects.create(
+            workspace_id="None",
+            name="Shared Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps(saved_credential)),
+        )
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        provider.get_model_credential.return_value.to_form_list.return_value = [
+            {"field": "api_base", "label": "API URL", "required": True},
+            {"field": "api_key", "label": "API Key", "required": True},
+        ]
+        provider.get_model_credential.return_value.encryption_dict.side_effect = lambda credential: {
+            **credential,
+            "api_key": "sk-li***************et",
+        }
+        provider.get_model_list.return_value = [{"name": "qwen-plus"}]
+
+        auth_options = (
+            system_auth(PermissionConstants.SHARED_MODEL_EDIT),
+            system_auth(roles={"ADMIN"}),
+        )
+        for auth in auth_options:
+            with self.subTest(auth=auth.roles or auth.permissions):
+                request = SimpleNamespace(
+                    auth=auth,
+                    data={
+                        "model_id": str(model.id),
+                        "provider": "test_provider",
+                        "model_type": "LLM",
+                        "credential": {
+                            "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                            "api_key": "sk-li***************et",
+                        },
+                    },
+                )
+
+                with (
+                    patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+                    patch("models_provider.views.provide.cache_base_model_list"),
+                ):
+                    response = Provide.ModelList().post(request)
+
+                self.assertEqual(200, response.status_code)
+                self.assertEqual("sk-live-secret", provider.get_model_list.call_args.kwargs["api_key"])
+                provider.reset_mock()
+
+    def test_model_list_post_restores_masked_key_for_system_resource_editor(self):
+        saved_credential = {
+            "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "api_key": "sk-live-secret",
+        }
+        model = Model.objects.create(
+            workspace_id="workspace-id",
+            name="Resource Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps(saved_credential)),
+        )
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        provider.get_model_credential.return_value.to_form_list.return_value = [
+            {"field": "api_base", "label": "API URL", "required": True},
+            {"field": "api_key", "label": "API Key", "required": True},
+        ]
+        provider.get_model_credential.return_value.encryption_dict.side_effect = lambda credential: {
+            **credential,
+            "api_key": "sk-li***************et",
+        }
+        provider.get_model_list.return_value = [{"name": "qwen-plus"}]
+        request = SimpleNamespace(
+            auth=system_auth(PermissionConstants.RESOURCE_MODEL_EDIT),
+            data={
+                "model_id": str(model.id),
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {
+                    "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                    "api_key": "sk-li***************et",
+                },
+            },
+        )
+
+        with (
+            patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+            patch("models_provider.views.provide.cache_base_model_list"),
+        ):
+            response = Provide.ModelList().post(request)
+
+        self.assertEqual(200, response.status_code)
+        self.assertEqual("sk-live-secret", provider.get_model_list.call_args.kwargs["api_key"])
+
+    def test_model_list_post_rejects_masked_credential_without_model_edit_permission(self):
+        saved_credential = {
+            "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "api_key": "sk-live-secret",
+        }
+        model = Model.objects.create(
+            workspace_id="workspace-id",
+            name="Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps(saved_credential)),
+        )
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        provider.get_model_credential.return_value.to_form_list.return_value = [
+            {"field": "api_base", "label": "API URL", "required": True},
+            {"field": "api_key", "label": "API Key", "required": True},
+        ]
+        provider.get_model_credential.return_value.encryption_dict.side_effect = lambda credential: {
+            **credential,
+            "api_key": "sk-li***************et",
+        }
+        request = SimpleNamespace(
+            auth=model_auth(model, PermissionConstants.MODEL_READ),
+            data={
+                "model_id": str(model.id),
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {
+                    "api_base": "https://attacker.example.com/v1",
+                    "api_key": "sk-li***************et",
+                },
+            },
+        )
+
+        with patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}):
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelList().post(request)
+
+        provider.get_model_list.assert_not_called()
+
+    def test_model_list_cache_post_rejects_model_without_edit_permission(self):
+        model = Model.objects.create(
+            workspace_id="workspace-id",
+            name="Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps({"api_key": "sk-live-secret"})),
+        )
+        request = SimpleNamespace(
+            auth=model_auth(model, PermissionConstants.MODEL_READ),
+            data={
+                "model_id": str(model.id),
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {"api_key": "sk-li***************et"},
+            },
+        )
+
+        with patch("models_provider.views.provide.get_cached_base_model_list") as get_cached_list:
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelListCache().post(request)
+
+        get_cached_list.assert_not_called()
+
+    def test_model_list_cache_post_ignores_invalid_model_id(self):
+        request = SimpleNamespace(
+            auth=None,
+            data={
+                "model_id": "not-a-uuid",
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {"api_key": "sk-live-secret"},
+            },
+        )
+
+        with patch("models_provider.views.provide.get_cached_base_model_list", return_value=[]):
+            response = Provide.ModelListCache().post(request)
+
+        self.assertEqual(200, response.status_code)
+
     def test_model_list_post_uses_saved_credential_for_masked_edit_values(self):
         saved_credential = {
             "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -183,6 +387,7 @@ class ProvideModelListCredentialTests(TestCase):
         }
         provider.get_model_list.return_value = [{"name": "qwen-plus"}]
         request = SimpleNamespace(
+            auth=model_auth(model, PermissionConstants.MODEL_EDIT),
             data={
                 "model_id": str(model.id),
                 "provider": "test_provider",
@@ -191,7 +396,7 @@ class ProvideModelListCredentialTests(TestCase):
                     "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
                     "api_key": "sk-li***************et",
                 },
-            }
+            },
         )
         request.data["api_key"] = request.data["credential"]["api_key"]
 
@@ -206,3 +411,100 @@ class ProvideModelListCredentialTests(TestCase):
         self.assertEqual("sk-live-secret", queried_credential["api_key"])
         self.assertEqual("sk-live-secret", provider.get_model_list.call_args.kwargs["api_key"])
         self.assertEqual("sk-live-secret", cache_model_list.call_args.args[2])
+
+    def test_model_list_post_does_not_restore_masked_key_for_changed_api_base(self):
+        saved_credential = {
+            "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            "api_key": "sk-live-secret",
+        }
+        model = Model.objects.create(
+            workspace_id="workspace-id",
+            name="Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps(saved_credential)),
+        )
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        provider.get_model_credential.return_value.to_form_list.return_value = [
+            {"field": "api_base", "label": "API URL", "required": True},
+            {"field": "api_key", "label": "API Key", "required": True},
+        ]
+        provider.get_model_credential.return_value.encryption_dict.side_effect = lambda credential: {
+            **credential,
+            "api_key": "sk-li***************et",
+        }
+        provider.get_model_list.return_value = [{"name": "qwen-plus"}]
+        request = SimpleNamespace(
+            auth=model_auth(model, PermissionConstants.MODEL_EDIT),
+            data={
+                "model_id": str(model.id),
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {
+                    "api_base": "https://attacker.example.com/v1",
+                    "api_key": "sk-li***************et",
+                },
+            },
+        )
+
+        with (
+            patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+            patch("models_provider.views.provide.cache_base_model_list"),
+        ):
+            response = Provide.ModelList().post(request)
+
+        self.assertEqual(200, response.status_code)
+        queried_credential = provider.get_model_list.call_args.kwargs["credential"]
+        self.assertEqual("sk-li***************et", queried_credential["api_key"])
+        self.assertEqual("https://attacker.example.com/v1", queried_credential["api_base"])
+        self.assertEqual("sk-li***************et", provider.get_model_list.call_args.kwargs["api_key"])
+
+    def test_model_list_post_does_not_restore_masked_key_for_changed_endpoint_alias(self):
+        saved_credential = {
+            "base_url": "https://api.example.com",
+            "api_key": "sk-live-secret",
+        }
+        model = Model.objects.create(
+            workspace_id="workspace-id",
+            name="Qwen",
+            model_type="LLM",
+            model_name="qwen-plus",
+            provider="test_provider",
+            credential=rsa_long_encrypt(json.dumps(saved_credential)),
+        )
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        provider.get_model_credential.return_value.to_form_list.return_value = [
+            {"field": "base_url", "label": "API URL", "required": True},
+            {"field": "api_key", "label": "API Key", "required": True},
+        ]
+        provider.get_model_credential.return_value.encryption_dict.side_effect = lambda credential: {
+            **credential,
+            "api_key": "sk-li***************et",
+        }
+        provider.get_model_list.return_value = [{"name": "qwen-plus"}]
+        request = SimpleNamespace(
+            auth=model_auth(model, PermissionConstants.MODEL_EDIT),
+            data={
+                "model_id": str(model.id),
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {
+                    "base_url": "https://attacker.example.com",
+                    "api_key": "sk-li***************et",
+                },
+            },
+        )
+
+        with (
+            patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+            patch("models_provider.views.provide.cache_base_model_list"),
+        ):
+            response = Provide.ModelList().post(request)
+
+        self.assertEqual(200, response.status_code)
+        queried_credential = provider.get_model_list.call_args.kwargs["credential"]
+        self.assertEqual("sk-li***************et", queried_credential["api_key"])
+        self.assertEqual("https://attacker.example.com", queried_credential["base_url"])

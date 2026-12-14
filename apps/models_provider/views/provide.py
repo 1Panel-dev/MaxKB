@@ -2,18 +2,23 @@
 
 
 from common import result
+from common.auth.authentication import get_is_permissions
+from common.auth.constants.permission_constants import PermissionConstants
+from common.auth.constants.role_constants import RoleConstants
 from common.result import ResultStringSerializer
 from common.auth import TokenAuth
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from models_provider.api.provide import ProvideApi
 from models_provider.constants.model_provider_constants import ModelProvideConstants
+from models_provider.models import Model
 from models_provider.serializers.model_serializer import get_default_model_params_setting
 from models_provider.tools import cache_base_model_list, get_cached_base_model_list, restore_model_credential
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from common.exception.app_exception import BadRequest400
+from common.exception.app_exception import AppUnauthorizedFailed, BadRequest400
 
 
 def _require_query_params(query_params, names):
@@ -60,6 +65,29 @@ def _validate_required_credential(provider_handler, model_type, credential):
             400,
             _("The following fields are required: {keys}").format(keys=", ".join(missing_fields)),
         )
+
+
+def _require_model_edit_permission(request, model_id):
+    if not model_id:
+        return
+    try:
+        model = Model.objects.filter(id=model_id).only("id", "workspace_id").first()
+    except ValidationError:
+        return
+    if model is None:
+        return
+    if model.workspace_id == "None":
+        permissions = (PermissionConstants.SHARED_MODEL_EDIT, RoleConstants.ADMIN)
+    else:
+        permissions = (
+            PermissionConstants.MODEL_EDIT.get_workspace_model_permission(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+            PermissionConstants.MODEL_EDIT.get_workspace_permission_workspace_manage_role(),
+            PermissionConstants.RESOURCE_MODEL_EDIT,
+            RoleConstants.ADMIN,
+        )
+    if not get_is_permissions(request, workspace_id=model.workspace_id, model_id=str(model.id))(*permissions):
+        raise AppUnauthorizedFailed(403, _("No permission to access"))
 
 
 class Provide(APIView):
@@ -195,6 +223,7 @@ class Provide(APIView):
             if api_base and not credential.get("api_base"):
                 credential["api_base"] = api_base
             _validate_model_type(provider_handler, model_type)
+            _require_model_edit_permission(request, model_id)
             credential = restore_model_credential(provider, model_type, model_id, credential, provider_handler)
             if credential.get("api_key"):
                 api_key = credential["api_key"]
@@ -241,6 +270,7 @@ class Provide(APIView):
             避免接口返回的加密 api_key 导致 key 不一致。
             """
             data = request.data or {}
+            _require_model_edit_permission(request, data.get("model_id"))
             return result.success(
                 get_cached_base_model_list(
                     data.get("provider"), data.get("model_type"), data.get("model_id"), data.get("credential")
