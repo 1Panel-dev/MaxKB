@@ -3563,6 +3563,10 @@ msgstr "Get the session id according to the agent id"
 msgid "Failed to cancel workflow"
 msgstr "Failed to cancel workflow"
 
+#: apps/chat/serializers/chat.py
+msgid "The workflow was interrupted because the service stopped unexpectedly"
+msgstr "The workflow was interrupted because the service stopped unexpectedly"
+
 #: apps/chat/views/v2/chat.py:296 apps/chat/views/v2/chat.py:297
 #: apps/chat/views/v2/chat.py:298 apps/chat/views/v3/chat.py:337
 #: apps/chat/views/v3/chat.py:338

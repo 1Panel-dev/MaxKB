@@ -3551,6 +3551,10 @@ msgstr "根據智能體 ID 獲取會話 ID"
 msgid "Failed to cancel workflow"
 msgstr "取消工作流失敗"
 
+#: apps/chat/serializers/chat.py
+msgid "The workflow was interrupted because the service stopped unexpectedly"
+msgstr "服務異常停止，工作流已中斷"
+
 #: apps/chat/views/v2/chat.py:296 apps/chat/views/v2/chat.py:297
 #: apps/chat/views/v2/chat.py:298 apps/chat/views/v3/chat.py:337
 #: apps/chat/views/v3/chat.py:338
