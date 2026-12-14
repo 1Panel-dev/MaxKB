@@ -35,7 +35,7 @@ const TAG_SCHEMA = {
 const DOCUMENT_SCHEMA = {
   type: 'object',
   properties: {
-    name: { type: 'string', description: '文档名，1–128 字' },
+    name: { type: 'string', description: '文档名，1–256 字' },
     paragraphs: { type: 'array', items: PARAGRAPH_SCHEMA, description: '分段列表；为空则写入空文档' },
     tags: { type: 'array', items: TAG_SCHEMA, description: '文档标签；知识库中不存在的标签会自动创建' },
     meta: { type: 'object', description: '文档元数据；写入时会合并工作流来源信息' },

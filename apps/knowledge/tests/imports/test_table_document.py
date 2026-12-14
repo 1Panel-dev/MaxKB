@@ -108,6 +108,12 @@ class UploadedDocumentFileTestsMixin:
             file_model.return_value.save.assert_called_once_with(self.csv_bytes)
             self.assertEqual(documents[0]["source_file_id"], file_model.call_args.kwargs["id"])
 
+    def test_csv_import_shortens_long_names_without_losing_the_extension(self):
+        file = ContentFile(self.csv_bytes, name="文" * 253 + ".csv")
+        documents = getattr(self.creator, self.parse_method)(file, source_file_id=uuid4())
+        self.assertEqual(len(documents[0]["name"]), 256)
+        self.assertTrue(documents[0]["name"].endswith(".csv"))
+
     def test_unsupported_format_is_rejected(self):
         with self.assertRaises(AppApiException):
             getattr(self.creator, self.parse_method)(ContentFile(b"text", name="table.txt"), source_file_id=uuid4())

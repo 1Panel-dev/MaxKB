@@ -575,6 +575,16 @@ class WebSyncSafetyTests(TestCase):
         document = Document.objects.get(knowledge=self.knowledge, meta__source_url=ROOT_URL + "/new")
         self.assertEqual(document.meta["web_sync_source_url"], ROOT_URL)
 
+    def test_long_web_names_keep_the_full_source_url(self):
+        url = ROOT_URL + "/" + "a" * 200
+        get_sync_web_document_handler(str(self.knowledge.id), None)(url, "body", Fork.Response.success("text", []))
+        self.assertEqual(Document.objects.get(knowledge=self.knowledge, meta__source_url=url).name, url)
+
+        handler = get_save_handler(str(self.knowledge.id), None, "body")
+        long_url = url + "b" * 100
+        handler(ChildLink(long_url, None), Fork.Response.success("text", []))
+        self.assertEqual(len(Document.objects.get(knowledge=self.knowledge, meta__source_url=long_url).name), 256)
+
     def test_standalone_import_is_preserved_even_inside_current_site(self):
         handler = get_sync_web_document_handler(str(self.knowledge.id), None)
         url = ROOT_URL + "/independent"

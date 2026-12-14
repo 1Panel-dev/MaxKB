@@ -79,6 +79,16 @@ class TextDocumentImportTests(SimpleTestCase):
         self.assertIn(self.scope["user_id"], str(condition))
         self.assertIn(self.scope["knowledge_id"], str(condition))
 
+    def test_import_preserves_256_characters_and_shortens_longer_names_before_batch_validation(self):
+        self.sources[0].file_name = "a" * 252 + ".txt"
+        self.sources[1].file_name = "a" * 253 + ".txt"
+        self.creator.save_text(self.payload)
+        first, second = self.batch.return_value.batch_save.call_args.args[0]
+        self.assertEqual(first["name"], self.sources[0].file_name)
+        self.assertEqual(len(second["name"]), 256)
+        self.assertTrue(second["name"].endswith(".txt"))
+        self.assertNotEqual(first["name"], second["name"])
+
     def test_existing_minimum_length_does_not_merge_the_file_tail(self):
         self.strategy["split"]["min_length"] = 40
 

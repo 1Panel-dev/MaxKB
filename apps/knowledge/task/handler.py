@@ -12,6 +12,7 @@ from knowledge.models import State, Status, TaskType
 from knowledge.models.knowledge import Document, DocumentResourceType, Knowledge, KnowledgeType
 from knowledge.serializers.document import DocumentSerializers
 from knowledge.services.document_cleanup import delete_document_data
+from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     normalize_document_strategy,
     parse_web_content,
@@ -48,7 +49,7 @@ def is_web_sync_document(document, source_url: str) -> bool:
 
 def _document_name(child_link: ChildLink) -> str:
     tag_text = getattr(child_link.tag, "text", "") if child_link.tag is not None else ""
-    return tag_text.strip() if tag_text and tag_text.strip() else child_link.url
+    return imported_document_name(tag_text.strip() if tag_text and tag_text.strip() else child_link.url)
 
 
 def _increment_stats(stats, field, amount=1):
@@ -254,7 +255,7 @@ def get_sync_web_document_handler(knowledge_id, user_id, doc_strategy=None):
                 # 插入
                 DocumentSerializers.Create(data={"knowledge_id": knowledge_id, "user_id": user_id}).save(
                     {
-                        "name": source_url[0:128],
+                        "name": imported_document_name(source_url),
                         "paragraphs": paragraphs,
                         "meta": {"source_url": source_url, "selector": selector, "web_sync_source_url": None},
                         "type": KnowledgeType.WEB,
@@ -267,7 +268,7 @@ def get_sync_web_document_handler(knowledge_id, user_id, doc_strategy=None):
         else:
             hashes = strategy_hashes(strategy)
             Document(
-                name=source_url[0:128],
+                name=imported_document_name(source_url),
                 knowledge_id=knowledge_id,
                 meta={
                     "source_url": source_url,

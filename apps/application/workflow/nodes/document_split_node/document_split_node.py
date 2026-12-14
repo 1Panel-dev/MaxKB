@@ -19,6 +19,7 @@ from application.workflow.common import WorkflowType
 from application.workflow.i_node import INode
 from common.chunk import text_to_chunk
 from knowledge.serializers.document import FileBufferHandle, default_split_handle, md_qa_split_handle
+from knowledge.services.document_name import imported_document_name
 
 
 class DocumentSplitNodeSerializer(serializers.Serializer):
@@ -248,6 +249,9 @@ class DocumentSplitNode(INode):
         item["source_file_id"] = source_file_id
         item["paragraphs"] = item.pop("content", item.get("paragraphs", []))
 
+        # 文档名可作为关联问题写入，使用与知识库写入节点相同的长度限制。
+        if knowledge_id and file_name:
+            file_name = imported_document_name(file_name)
         for paragraph in item["paragraphs"]:
             paragraph["problem_list"] = self._generate_problem_list(
                 paragraph,

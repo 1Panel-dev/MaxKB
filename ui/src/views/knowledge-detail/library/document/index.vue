@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
       <MkQuickCreate
         v-if="knowledgeDocPermission('docCreate')"
         ref="quickCreateRef"
-        :maxlength="128"
+        :maxlength="256"
         :text="t('knowledge.document.actions.quickCreate')"
         :placeholder="t('knowledge.document.name.placeholder')"
         @create="handleCreateDocument"
@@ -424,7 +424,7 @@ onBeforeUnmount(() => {
         <MkEditName
           :key="row.id"
           v-model="row.name"
-          :maxlength="128"
+          :maxlength="256"
           :validate="validateDocumentName"
           :save="(name) => saveDocumentName(row.id, name)"
           :disabled="isWorkspaceSharedResource() || !knowledgeDocPermission('docEdit')"

@@ -93,6 +93,20 @@ class ImageDocumentImportTests(SimpleTestCase):
         for call in self.assets.call_args_list:
             self.assertEqual(call.kwargs["process_status"], AssetProcessStatus.PENDING)
 
+    def test_image_name_includes_the_corrected_extension_in_the_limit(self):
+        self.files[0].file_name = "a" * 252 + ".png"
+        self.files[1].file_name = "b" * 252 + ".jpg"
+        image = BytesIO()
+        Image.new("RGB", (1, 1)).save(image, format="WEBP")
+        self.files[1].get_bytes.return_value = image.getvalue()
+
+        self.service.import_previews(self.ids)
+
+        first, second = (call.kwargs["name"] for call in self.documents.call_args_list)
+        self.assertEqual(first, "a" * 252 + ".png")
+        self.assertEqual(len(second), 256)
+        self.assertTrue(second.endswith(".webp"))
+
     def test_direct_import_normalizes_mislabeled_image_without_rewriting_bytes(self):
         self.files[0].file_name = "神奇图片.jpg"
 

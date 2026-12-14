@@ -89,6 +89,7 @@ from knowledge.serializers.paragraph import (
 )
 from knowledge.services import validate_knowledge_file_size
 from knowledge.services.document_cleanup import delete_document_data, delete_synced_paragraph_data
+from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     document_source_hash,
     normalize_document_strategy,
@@ -177,10 +178,23 @@ class BatchCancelInstanceSerializer(serializers.Serializer):
             raise AppApiException(500, _("task type not support"))
 
 
+class DocumentNameField(serializers.CharField):
+    """Validate the length of the actual name being stored, including spaces."""
+
+    def __init__(self, *, max_length=Document.NAME_MAX_LENGTH, trim_whitespace=False, **kwargs):
+        super().__init__(
+            label=_("document name"), max_length=max_length, min_length=1, trim_whitespace=trim_whitespace, **kwargs
+        )
+
+    def to_internal_value(self, data):
+        name = super().to_internal_value(data)
+        if name.isspace():
+            self.fail("blank")
+        return name
+
+
 class DocumentInstanceSerializer(serializers.Serializer):
-    name = serializers.CharField(
-        required=True, label=_("document name"), max_length=128, min_length=1, source=_("document name")
-    )
+    name = DocumentNameField(required=True, source=_("document name"))
     paragraphs = ParagraphInstanceSerializer(required=False, many=True, allow_null=True)
     source_file_id = serializers.UUIDField(required=False, allow_null=True, label=_("source file id"))
     doc_strategy = DocumentStrategySerializer(required=False, allow_null=True)
@@ -202,9 +216,7 @@ class CancelInstanceSerializer(serializers.Serializer):
 
 class DocumentEditInstanceSerializer(serializers.Serializer):
     meta = serializers.DictField(required=False)
-    name = serializers.CharField(
-        required=False, max_length=128, min_length=1, label=_("document name"), source=_("document name")
-    )
+    name = DocumentNameField(required=False, source=_("document name"))
     hit_handling_method = serializers.CharField(
         required=False,
         validators=[
@@ -587,9 +599,7 @@ class DocumentSerializers(serializers.Serializer):
         # 知识库id
         workspace_id = serializers.CharField(required=True, label=_("workspace id"))
         knowledge_id = serializers.UUIDField(required=True, label=_("knowledge id"))
-        name = serializers.CharField(
-            required=False, max_length=128, min_length=1, allow_null=True, allow_blank=True, label=_("document name")
-        )
+        name = DocumentNameField(required=False, allow_null=True, allow_blank=True, trim_whitespace=True)
         hit_handling_method = serializers.CharField(
             required=False, label=_("hit handling method"), allow_null=True, allow_blank=True
         )
@@ -1449,6 +1459,7 @@ class DocumentSerializers(serializers.Serializer):
                 if parse_qa_handle.support(file, get_buffer):
                     documents = parse_qa_handle.handle(file, get_buffer, self.save_image)
                     for doc in documents:
+                        doc["name"] = imported_document_name(doc["name"])
                         doc["source_file_id"] = source_file_id
                     return documents
             raise AppApiException(500, _("Unsupported file format"))
@@ -1471,6 +1482,7 @@ class DocumentSerializers(serializers.Serializer):
                 if parse_table_handle.support(file, get_buffer):
                     documents = parse_table_handle.handle(file, get_buffer, self.save_image)
                     for doc in documents:
+                        doc["name"] = imported_document_name(doc["name"])
                         doc["source_file_id"] = source_file_id
                     return documents
             raise AppApiException(500, _("Unsupported file format"))
@@ -1538,6 +1550,7 @@ class DocumentSerializers(serializers.Serializer):
             )
             for document in documents:
                 # File handlers already apply the v2 split rules; keep their paragraphs intact.
+                document["name"] = imported_document_name(document["name"])
                 document["doc_strategy"] = strategy
             return documents
 

@@ -33,6 +33,7 @@ from knowledge.models import (
     SyncState,
 )
 from knowledge.services import validate_knowledge_file_size
+from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     document_source_hash,
     normalize_document_strategy,
@@ -121,9 +122,8 @@ class ImageDocumentService:
                     _("Unsupported image format. Supported formats: jpg, jpeg, png, webp, bmp"),
                 )
             # Downloads and vision requests infer MIME from the stored filename.
-            if extension not in extensions:
-                return str(Path(file.name).with_suffix(extensions[0]))
-            return file.name
+            name = file.name if extension in extensions else str(Path(file.name).with_suffix(extensions[0]))
+            return imported_document_name(name)
         except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
             raise AppApiException(500, _("The uploaded file is not a valid image")) from exc
         finally:

@@ -1,5 +1,12 @@
 # Knowledge document processing
 
+## Document names
+
+Document names, including image names and file extensions, can contain up to 256 characters.
+Creation, editing and name filters enforce this limit. File imports, workflow writes and remote
+syncs shorten longer names in the middle, keeping the extension and inserting a short hash
+when space permits. Existing names are unchanged.
+
 ## PDF parser regression checks
 
 From the integration repository root, run:

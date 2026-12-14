@@ -33,8 +33,9 @@ from knowledge.models import (
     Tag,
 )
 from knowledge.serializers.common import ProblemParagraphManage, ProblemParagraphObject
-from knowledge.serializers.document import DocumentSerializers
+from knowledge.serializers.document import DocumentNameField, DocumentSerializers
 from knowledge.serializers.document_strategy import DocumentStrategySerializer
+from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     document_source_hash,
     normalize_document_strategy,
@@ -63,15 +64,27 @@ class TagInstanceSerializer(serializers.Serializer):
 
 
 class KnowledgeWriteParamSerializer(serializers.Serializer):
-    name = serializers.CharField(
-        required=True, label=_("document name"), max_length=128, min_length=1, source=_("document name")
-    )
+    name = DocumentNameField(required=True, max_length=None)
     meta = serializers.DictField(required=False)
     tags = serializers.ListField(required=False, label=_("Tags"), child=TagInstanceSerializer())
     paragraphs = ParagraphInstanceSerializer(required=False, many=True, allow_null=True)
     source_file_id = serializers.UUIDField(required=False, allow_null=True)
     user_id = serializers.UUIDField(required=False, allow_null=True)
     doc_strategy = DocumentStrategySerializer(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        name = attrs["name"]
+        if len(name) > Document.NAME_MAX_LENGTH:
+            attrs["name"] = imported_document_name(name)
+            # Custom nodes can supply name-based questions without going through the split node.
+            original_question = name.strip()
+            for paragraph in attrs.get("paragraphs") or []:
+                if "problem_list" in paragraph:
+                    paragraph["problem_list"] = [
+                        attrs["name"] if question == original_question else question
+                        for question in paragraph["problem_list"]
+                    ]
+        return attrs
 
 
 class KnowledgeWriteNodeParamSerializer(serializers.Serializer):
@@ -381,16 +394,16 @@ class KnowledgeWriteNode(INode):
 
         write_content_list = [
             {
-                "name": document.get("name"),
+                "name": document_model.name,
                 "paragraphs": [
                     {
                         "title": p.get("title"),
                         "content": p.get("content"),
                     }
-                    for p in document.get("paragraphs")[0:5]
+                    for p in document.get("paragraphs", [])[:5]
                 ],
             }
-            for document in documents
+            for document, document_model in zip(documents, document_model_list)
         ]
         self.data["write_content"] = write_content_list
 

@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from knowledge.models import DocumentResourceType
-from knowledge.serializers.document import DocumentInstanceFileIdsSerializer, DocumentSerializers
+from knowledge.serializers.document import DocumentInstanceFileIdsSerializer, DocumentNameField, DocumentSerializers
 from knowledge.serializers.document_strategy import DocumentStrategySerializer
 from knowledge.serializers.paragraph import ParagraphInstanceSerializer
 from knowledge.services.image_documents import ImageDocumentService
@@ -23,7 +23,7 @@ class ImagePreviewResultSerializer(serializers.Serializer):
 
 
 class ImagePreviewUpdateRequest(serializers.Serializer):
-    name = serializers.CharField(required=False, min_length=1, max_length=150)
+    name = DocumentNameField(required=False)
     caption = serializers.CharField(required=False, allow_blank=True, max_length=1024)
     ocr_text = serializers.CharField(required=False, allow_blank=True, max_length=102400)
     description = serializers.CharField(required=False, allow_blank=True, max_length=102400)

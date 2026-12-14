@@ -353,7 +353,7 @@ onBeforeUnmount(() => {
         <MkEditName
           :key="row.id"
           v-model="row.name"
-          :maxlength="128"
+          :maxlength="256"
           :validate="validateDocumentName"
           :save="(name) => saveDocumentName(row.id, name)"
           :disabled="!canImage('edit')"
