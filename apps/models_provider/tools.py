@@ -211,6 +211,22 @@ def cache_base_model_list(provider, model_type, api_key, api_base, credential, m
         )
 
 
+def _is_endpoint_credential_field(field):
+    field_name = str(field).lower()
+    return field_name in {"base", "domain", "endpoint", "host", "url"} or field_name.endswith(
+        ("_base", "_domain", "_endpoint", "_host", "_url")
+    )
+
+
+def _get_credential_endpoints(credential):
+    endpoints = {}
+    for field, value in credential.items():
+        normalized = str(value or "").strip().rstrip("/")
+        if normalized and _is_endpoint_credential_field(field):
+            endpoints[field] = normalized
+    return endpoints
+
+
 def restore_model_credential(provider, model_type, model_id, credential, provider_handler=None):
     """用已保存模型的真实凭证替换编辑表单中未改动的脱敏字段。"""
     if not model_id or not isinstance(credential, dict):
@@ -220,6 +236,8 @@ def restore_model_credential(provider, model_type, model_id, credential, provide
         return credential
     try:
         source_credential = json.loads(rsa_long_decrypt(model.credential))
+        if _get_credential_endpoints(credential) != _get_credential_endpoints(source_credential):
+            return credential
         provider_handler = provider_handler or ModelProvideConstants[provider]
         encrypted_credential = provider_handler.get_model_credential(model_type, model.model_name).encryption_dict(
             source_credential
