@@ -613,6 +613,7 @@ class ApplicationChatRecordImproveSerializer(serializers.Serializer):
                 row for row in chat_record.improve_paragraph_id_list if str(row) != paragraph_id
             ]
             chat_record.save()
+            ChatCountSerializer(data={"chat_id": self.data.get("chat_id")}).update_chat()
             o = ParagraphSerializers.Operate(
                 data={
                     "workspace_id": workspace_id,
