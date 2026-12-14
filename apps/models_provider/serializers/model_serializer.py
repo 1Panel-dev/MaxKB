@@ -205,6 +205,7 @@ class ModelSerializer(serializers.Serializer):
             #         raise AppApiException(500, f"该模型关联了{dataset_count} 个应用，无法删除该模型。")
             model.delete()
             ResourceMapping.objects.filter(target_id=model_id).delete()
+            transaction.on_commit(lambda: ModelManage.delete_key(str(model_id)))
             return True
 
         def edit(self, instance: Dict, user_id: str, with_valid=True):
@@ -239,8 +240,8 @@ class ModelSerializer(serializers.Serializer):
                     else:
                         model.__setattr__(update_key, instance.get(update_key))
 
-            ModelManage.delete_key(str(model.id))
             model.save()
+            ModelManage.delete_key(str(model.id))
             if model.status == Status.DOWNLOAD:
                 thread = threading.Thread(target=ModelPullManage.pull, args=(model, credential))
                 thread.start()
@@ -558,6 +559,7 @@ class ModelSerializer(serializers.Serializer):
 
             model.model_params_form = model_params_form
             model.save()
+            ModelManage.delete_key(str(model.id))
             return True
 
 
