@@ -398,6 +398,8 @@ h6 {
   text-decoration: none;
   &:hover {
     text-decoration: underline;
+    text-decoration-skip-ink: auto;
+    text-underline-offset: 2px;
   }
 }
 
