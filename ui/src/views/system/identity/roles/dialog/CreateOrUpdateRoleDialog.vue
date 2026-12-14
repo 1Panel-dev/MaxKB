@@ -5,7 +5,7 @@ import type { RoleItem, RolePayload, RoleType } from '@/api/types'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ROLE_TYPE } from '@/api/enums'
 import RoleApi from '@/api/admin/system/role'
-import { ROLE_TYPE_LABELS } from '@/constants'
+import { ROLE_TYPE_LABELS } from '@/constants/auth'
 import { MsgSuccess } from '@/utils/message'
 
 const emit = defineEmits<{ refresh: [role: RoleItem] }>()

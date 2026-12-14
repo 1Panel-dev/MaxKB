@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { Dict, LoginMethod, OptionItem, RoleInfo, SystemUserGroup, SystemUserGroupMember } from '@/api/types'
 import { LOGIN_METHOD } from '@/api/enums'
 import UserGroupsApi from '@/api/admin/system/user-groups'
-import { LOGIN_METHOD_LABELS } from '@/constants'
+import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 import { useStore } from '@/stores'
 import { getRoleName } from '@/utils/role-name'
 

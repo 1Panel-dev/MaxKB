@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { KnowledgeDetail } from '@/api/types'
 import ResourceDetailLayout from '@/layout/ResourceDetailLayout.vue'
 import { provideKnowledgeDetailContext } from './context'
-import { FOLDER_ENTRY_ID } from '@/constants'
+import { FOLDER_ENTRY_ID } from '@/constants/folder'
 import { getWorkspaceId, isSystemResource, isSystemSharedResource, isWorkspaceResource, isWorkspaceSharedResource } from '@/utils/resource-context'
 
 defineOptions({ name: 'KnowledgeDetailView' })

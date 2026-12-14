@@ -9,7 +9,7 @@ import ButtonBatchSetUserGroup from './batch-set-user-group/ButtonBatchSetUserGr
 import ButtonImportUsers from './import-users/ButtonImportUsers.vue'
 import ButtonQuotaSettings from './quota-settings/ButtonQuotaSettings.vue'
 import ButtonChangeUserPassword from './user-password/ButtonChangeUserPassword.vue'
-import { LOGIN_METHOD_LABELS } from '@/constants'
+import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 import { useStore } from '@/stores'
 import { toOrderBy } from '@/utils/common'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'

@@ -6,7 +6,7 @@ import { LOGIN_METHOD } from '@/api/enums'
 import ChatGroupsApi from '@/api/admin/system/chat-management/chat-user-groups.ts'
 import CreateGroupMemberDialog from './dialog/CreateGroupMemberDialog.vue'
 import CreateOrUpdateGroupDialog from './dialog/CreateOrUpdateGroupDialog.vue'
-import { LOGIN_METHOD_LABELS } from '@/constants'
+import { LOGIN_METHOD_LABELS } from '@/constants/auth'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
 import perm from '@/permission/index.ts'
 

@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { FolderSource } from '@/api/types'
 import FolderTree from './index.vue'
-import { FOLDER_ENTRY_ID } from '@/constants'
+import { FOLDER_ENTRY_ID } from '@/constants/folder'
 
 const { t } = useI18n({ useScope: 'global' })
 
