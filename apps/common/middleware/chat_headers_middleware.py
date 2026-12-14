@@ -21,6 +21,9 @@ class ChatHeadersMiddleware(MiddlewareMixin):
             # 路由会把 URL 规范成带结尾斜杠的形式，去掉末尾 '/' 后再校验，
             # 否则刷新页面时 access_token 会带 '/'，标题替换会被跳过、退回默认 MaxKB
             access_token = request.path.replace(CONFIG.get_chat_path() + '/', '').rstrip('/')
+            # 对话用户登录页 /chat/login/<access_token> 同样需要白名单与标题处理
+            if access_token.startswith('login/'):
+                access_token = access_token[len('login/'):]
             if access_token == '' or access_token == 'undefined' or '/' in access_token:
                 return response
             application_access_token = get_application_access_token(access_token, True)
