@@ -8,6 +8,7 @@
 
 from typing import Dict, Type, Optional
 
+from application.workflow.content_type import ContentType
 from application.workflow.message.aggregator.content_aggregator import ContentAggregator
 from application.workflow.message.aggregator.impl import (
     EchartsAggregator,
@@ -43,6 +44,28 @@ class AggregatorFactory:
         FileContent: FileAggregator(),
         EchartsContent: EchartsAggregator(),
     }
+
+    # to_dict() 写出的 type 对应的内容类，用于把序列化后的块（如消息队列里的数据）还原后再聚合。
+    # 与 _aggregators 一一对应：只还原可聚合的类型
+    _content_classes: Dict[str, Type[Content]] = {
+        ContentType.TEXT.value: TextContent,
+        ContentType.REASONING.value: ReasoningContent,
+        ContentType.TOOL.value: ToolContent,
+        ContentType.FORM.value: FormContent,
+        ContentType.HTML.value: HtmlContent,
+        ContentType.FILE.value: FileContent,
+        ContentType.ECHARTS.value: EchartsContent,
+    }
+
+    @classmethod
+    def content_from_dict(cls, data) -> Optional[Content]:
+        """
+        把 to_dict() 的结果还原成可聚合的内容对象；不可聚合的类型（FAILURE、USAGE 等）返回 None。
+        """
+        if not isinstance(data, dict):
+            return None
+        content_class = cls._content_classes.get(data.get("type"))
+        return content_class.from_dict(data) if content_class else None
 
     @classmethod
     def get_aggregator(cls, content_class: Type[Content]) -> ContentAggregator:

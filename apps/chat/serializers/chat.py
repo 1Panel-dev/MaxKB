@@ -678,9 +678,44 @@ class OpenChatSerializers(serializers.Serializer):
 # ==================== 运行中断 ====================
 
 
+# 读队列时每批的条数
+_QUEUE_READ_BATCH = 500
+
+
+def _aggregate_streamed(mq, chat_record_id: str) -> list:
+    """
+    读完队列里已经流出的内容块，按正常结束时的规则聚合（与 on_complete 的 aggregation 结果一致）。
+    FAILURE、USAGE 等不可聚合的块会被跳过；单个块解析失败只跳过该块。
+    """
+    aggregation = AggregationManager()
+    cursor = "0"
+    while True:
+        batch = mq.get_messages(chat_record_id, cursor, _QUEUE_READ_BATCH)
+        for item in batch:
+            try:
+                aggregation.aggregate_dict(json.loads(item["data"]))
+            except Exception as e:
+                maxkb_logger.warning(f"Skip unreadable streamed block [{chat_record_id}] {item.get('id')}: {e}")
+        if len(batch) < _QUEUE_READ_BATCH:
+            return aggregation.get_contents()
+        cursor = batch[-1]["id"]
+
+
+def _merge_messages(saved: list, streamed: list) -> list:
+    """
+    库里已有的消息与队列聚合结果按 (id, type) 合并：同一块以队列为准、保留原位置，新块追加在后。
+    进程恰好在写库之后、结束标记之前退出时，两边是同一批块，合并后不会重复。
+    """
+    merged = {}
+    for message in [*saved, *streamed]:
+        merged[(message.get("id"), message.get("type"))] = message
+    return list(merged.values())
+
+
 def interrupt_chat_record(chat_record_id: str) -> bool:
     """
-    运行所在的进程已异常退出：往队列追加一条中断消息并结束，对话记录追加同一条消息。
+    运行所在的进程已异常退出：往队列追加一条中断消息并结束；
+    对话记录写入已经流出的回答（从队列聚合）和同一条中断消息。
     多个续传请求同时发现时只有一个会写入。
     """
     if not run_owner.claim_interrupt(chat_record_id):
@@ -693,12 +728,25 @@ def interrupt_chat_record(chat_record_id: str) -> bool:
         None,
     ).to_dict()
     mq = get_message_queue()
+    # 先结束队列，让等待中的续传尽快收尾；之后读队列时即使读到这条中断消息，也会因不可聚合被跳过
     mq.produce(chat_record_id, message)
     mq.produce_done(chat_record_id)
-    chat_record = QuerySet(ChatRecord).filter(id=chat_record_id).only("messages").first()
+    try:
+        streamed = _aggregate_streamed(mq, chat_record_id)
+    except Exception as e:
+        # 读不到已流出的内容也要写入中断消息，不能让记录一直停在运行中
+        maxkb_logger.error(f"Read streamed blocks failed [{chat_record_id}]: {e}")
+        streamed = []
+    chat_record = (
+        QuerySet(ChatRecord)
+        .filter(id=chat_record_id)
+        .only("id", "chat_id", "question", "messages", "details", "create_time")
+        .first()
+    )
     if chat_record is not None:
-        chat_record.messages = [*(chat_record.messages or []), message]
+        chat_record.messages = [*_merge_messages(chat_record.messages or [], streamed), message]
         chat_record.save(update_fields=["messages"])
+        ChatHistory(chat_record.chat_id).append(chat_record)
     return True
 
 

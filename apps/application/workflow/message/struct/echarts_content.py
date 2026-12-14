@@ -16,6 +16,10 @@ class EchartsContent(Content):
         self.content = content
         super().__init__(_id, status, ContentType.ECHARTS, node_info, position, **kwargs)
 
+    @classmethod
+    def from_dict(cls, data: dict):
+        return cls(data.get("id"), data.get("content"), **cls._base_from_dict(data, "content"))
+
     def to_dict(self):
         result = super().to_dict()
         result["content"] = self.content

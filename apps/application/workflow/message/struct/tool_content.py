@@ -29,6 +29,16 @@ class ToolContent(Content):
         self.content = result
         super().__init__(_id, status, ContentType.TOOL, node_info, position, **kwargs)
 
+    @classmethod
+    def from_dict(cls, data: dict):
+        return cls(
+            data.get("id"),
+            data.get("name"),
+            data.get("arguments"),
+            data.get("content"),
+            **cls._base_from_dict(data, "name", "arguments", "content"),
+        )
+
     def to_dict(self):
         result = super().to_dict()
         result["content"] = self.content
