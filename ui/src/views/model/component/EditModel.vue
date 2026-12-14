@@ -217,17 +217,17 @@ const getSecretFields = () => {
   return model_form_field.value.filter((field) => field.input_type === 'PasswordInput')
 }
 
-// watch(
-//   credential_form_data,
-//   () => {
-//     clearStoredSecretsOnEndpointChange(
-//       credential_form_data.value,
-//       original_credential.value,
-//       model_form_field.value,
-//     )
-//   },
-//   { deep: true },
-// )
+watch(
+  credential_form_data,
+  () => {
+    clearStoredSecretsOnEndpointChange(
+      credential_form_data.value,
+      original_credential.value,
+      model_form_field.value,
+    )
+  },
+  { deep: true },
+)
 
 const getCredentialPayload = () => {
   const credential = { ...credential_form_data.value }
