@@ -29,6 +29,7 @@ class ApplicationAccessToken(AppModelMixin):
     )
     show_source = models.BooleanField(default=False, verbose_name="是否显示知识来源")
     show_exec = models.BooleanField(default=False, verbose_name="是否显示执行详情")
+    show_login_button = models.BooleanField(default=False, verbose_name="是否显示登录按钮")
     authentication = models.BooleanField(default=False, verbose_name="是否需要认证")
     authentication_value = models.JSONField(verbose_name="认证的值", default=dict)
     enable_api_key = models.BooleanField(default=False, verbose_name="是否启用api key访问应用")

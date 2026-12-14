@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ApplicationAuthProfileMeta } from '@/api/types'
 import type { Conversation } from '../../core/types'
 import type { ViewType } from '../../view/index'
 import { useMessageListStore } from '../../components/message-list/index'
@@ -21,6 +22,7 @@ const { auth } = useStore()
 // 单应用对话（含嵌入）使用当前应用的认证配置
 const APPLICATION_CHAT_VIEWS: readonly ViewType[] = [VIEW_TYPE.CHAT, VIEW_TYPE.EMBED]
 const authProfile = computed(() => (APPLICATION_CHAT_VIEWS.includes(viewType) ? auth.authProfile : null))
+const showLoginButton = computed(() => !authProfile.value || (authProfile.value.meta as ApplicationAuthProfileMeta).show_login_button)
 
 const SHOW_PROFILE: readonly ViewType[] = [VIEW_TYPE.CHAT, VIEW_TYPE.EMBED, VIEW_TYPE.PORTAL]
 const msgs = useMessageListStore()
@@ -29,8 +31,19 @@ const shareLink = useShareLinkStoreOptional()
 const showShare = useShowShare()
 const canShare = computed(() => msgs.messages.value.length > 0 && !msgs.streamLoading.value && !msgs.loading.value)
 
-const { appInfo, conversations, initialLoading, currentChatId, selectConversation, newConversation, deleteChat, toggleLeftSide, hasMore, loadMore } =
-  useConversationListStore()
+const {
+  account,
+  appInfo,
+  conversations,
+  initialLoading,
+  currentChatId,
+  selectConversation,
+  newConversation,
+  deleteChat,
+  toggleLeftSide,
+  hasMore,
+  loadMore,
+} = useConversationListStore()
 
 // 非当前会话先激活并加载消息，避免分享到其他会话。
 async function handleShareConversation(conversation: Conversation) {
@@ -159,7 +172,7 @@ function handleClearConversations() {
     <!-- 关闭历史记录时保留弹性占位，账户入口仍吸底。 -->
     <div v-else class="min-h-0 flex-1" />
     <!-- 账户入口固定在侧栏底部，不随历史列表滚动。 -->
-    <div class="mt-3 shrink-0" v-if="SHOW_PROFILE.includes(viewType)">
+    <div class="mt-3 shrink-0" v-if="SHOW_PROFILE.includes(viewType) && (account || showLoginButton)">
       <AccountMenu />
     </div>
   </div>

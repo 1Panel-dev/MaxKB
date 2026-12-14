@@ -437,8 +437,9 @@ Workspace 后台已提供此接口；System 路径按资源管理前缀接入，
 
 #### 访问限制
 
-访问限制复用上述 GET／PUT，读取与保存 `access_num`、`white_active`、`white_list`、`authentication` 和
-`authentication_value`。提问次数为 0～10000000 的整数；社区版仅编辑认证开关，保留已有 `authentication_value`，
+访问限制复用上述 GET／PUT，读取与保存 `access_num`、`white_active`、`white_list`、`authentication`、
+`authentication_value` 和 `show_login_button`。未开启身份认证时可设置登录按钮是否显示，默认关闭。
+提问次数为 0～10000000 的整数；社区版仅编辑认证开关，保留已有 `authentication_value`，
 不生成登录配置字段，身份认证读写待后台联调。Xpack 版认证配置使用 `type: 'login'`、`login_value`、
 `max_attempts`，保留原配置中的其他字段；已有认证 `type` 不自动转换，缺省为 `login`。
 保存访问限制携带原 `language`，避免后台省略字段时清空语言配置。

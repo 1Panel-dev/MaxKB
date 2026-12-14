@@ -31,6 +31,7 @@ Axios 请求的通用错误提示使用响应的 `message`；响应为 HTML 时�
 
 `auth.ts` 维护门户与单应用的认证：`getApplicationAuthProfile(accessToken)` 请求 `/v3/profile`，
 `getPortalAuthProfile()` 请求 `/v3/portal/profile`，两者返回结构相同的 `AuthProfile`，差异字段在 `meta`。
+单应用的 `meta.show_login_button` 仅控制匿名用户的侧栏登录入口，不改变 `enable_auth` 的认证要求。
 主题配置位于响应顶层 `custom_theme`，不在 `meta` 内；Chat Auth Store 获取或复用该配置后，
 显式应用 `custom_theme.theme_color`，登录页与正式对话共用此主题。
 `postAnonymousAuth(accessToken?)` 与 `postLogin(loginRequest, accessToken?)` 传入 accessToken 时为应用认证，
