@@ -1,11 +1,15 @@
 from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 from common.exception.app_exception import AppApiException
-from django.test import SimpleTestCase
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from knowledge.models import (
     Document,
+    Knowledge,
     Paragraph,
     ParagraphAsset,
     Problem,
@@ -25,6 +29,33 @@ from knowledge.services.retrieval_stats import (
     record_recall,
 )
 from knowledge.vector.pg_vector import PGVector
+
+
+class RecallUpdateTests(TestCase):
+    def test_overlapping_hits_lock_in_primary_key_order_in_one_update_per_table(self):
+        kb = Knowledge.objects.create(name="recall")
+        hits = []
+        for i in range(2):
+            doc = Document.objects.create(knowledge=kb, name=str(i), char_length=100)
+            paragraph = Paragraph.objects.create(knowledge=kb, document=doc, content="answer")
+            problem = Problem.objects.create(knowledge=kb, content=f"question {i}")
+            fields = dict(knowledge=kb, document=doc, paragraph=paragraph)
+            mapping = ProblemParagraphMapping.objects.create(problem=problem, **fields)
+            image = ParagraphAsset.objects.create(file_id=uuid4(), **fields)
+            for kind, source in ((SourceType.PROBLEM, mapping), (SourceType.IMAGE, image)):
+                hits.append({"paragraph_id": str(paragraph.id), "source_type": kind.value, "source_id": str(source.id)})
+
+        with CaptureQueriesContext(connection) as queries:
+            record_recall(hits)
+        updates = [q["sql"] for q in queries if q["sql"].startswith("UPDATE")]
+        self.assertEqual(len(updates), 4)
+        for sql in updates:
+            self.assertIn("ORDER BY", sql)
+            self.assertIn("FOR NO KEY UPDATE", sql)
+
+        record_recall(reversed(hits))
+        for model in (Paragraph, Document, Problem, ParagraphAsset):
+            self.assertEqual(model.objects.filter(knowledge=kb, hit_num=2).count(), 2)
 
 
 class ProblemRecallSerializerTests(SimpleTestCase):
