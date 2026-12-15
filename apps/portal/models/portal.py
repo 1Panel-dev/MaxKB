@@ -43,6 +43,58 @@ class Portal(AppModelMixin):
         db_table = "portal"
 
 
+class PortalCategory(AppModelMixin):
+    """门户一级分类"""
+
+    id = models.UUIDField(primary_key=True, max_length=128, default=uuid.uuid7, editable=False, verbose_name="主键id")
+    name = models.CharField(max_length=64, unique=True, verbose_name="分类名称")
+    sort_order = models.PositiveIntegerField(default=0, db_index=True, verbose_name="排序")
+    applications = models.ManyToManyField(
+        "application.Application",
+        through="PortalCategoryApplication",
+        related_name="portal_categories",
+        blank=True,
+    )
+
+    class Meta:
+        db_table = "portal_category"
+        ordering = ["sort_order", "create_time", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sort_order"],
+                name="uniq_portal_category_sort_order",
+                deferrable=models.Deferrable.DEFERRED,
+            )
+        ]
+
+
+class PortalCategoryApplication(AppModelMixin):
+    """门户分类与智能体的关联关系"""
+
+    id = models.UUIDField(primary_key=True, max_length=128, default=uuid.uuid7, editable=False, verbose_name="主键id")
+    category = models.ForeignKey(
+        PortalCategory,
+        on_delete=models.CASCADE,
+        related_name="application_relations",
+        verbose_name="分类",
+    )
+    application = models.ForeignKey(
+        "application.Application",
+        on_delete=models.CASCADE,
+        related_name="portal_category_relations",
+        verbose_name="智能体",
+    )
+
+    class Meta:
+        db_table = "portal_category_application"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["category", "application"],
+                name="uniq_portal_category_application",
+            )
+        ]
+
+
 def get_portal_setting(field):
     """
     读取门户开关；门户未初始化时取字段默认值
