@@ -2258,6 +2258,14 @@ msgstr "聊天记录链接"
 msgid "Get chat record by share link"
 msgstr "通过分享链接获取聊天记录"
 
+#: apps/application/views/application_chat_link.py
+msgid "Get share link list by page"
+msgstr "分页获取分享链接列表"
+
+#: apps/application/views/application_chat_link.py
+msgid "Delete share link"
+msgstr "删除分享链接"
+
 #: apps/application/views/application_chat_record.py:42
 #: apps/application/views/application_chat_record.py:43
 #: apps/application/views/application_chat_record.py:44
