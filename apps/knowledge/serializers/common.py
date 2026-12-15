@@ -19,6 +19,7 @@ from common.db.sql_execute import update_execute
 from common.exception.app_exception import AppApiException
 from common.utils.common import get_file_content
 from common.utils.fork import Fork
+from common.utils.thread_pool import release_connection_before_wait
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from knowledge.models import (
@@ -167,12 +168,9 @@ def get_embedding_model_by_knowledge_id_list(knowledge_id_list: List):
 
 def get_embedding_model_by_knowledge_id(knowledge_id: str):
     knowledge = QuerySet(Knowledge).select_related("embedding_model").filter(id=knowledge_id).first()
-
-    default_params = get_model_default_params(knowledge.embedding_model)
-
-    return ModelManage.get_model(
-        str(knowledge.embedding_model_id), lambda _id: get_model(knowledge.embedding_model, **{**default_params})
-    )
+    # 模型配置已随知识库载入，等待模型锁和创建客户端期间无需占用查询连接。
+    release_connection_before_wait()
+    return get_embedding_model_by_knowledge(knowledge)
 
 
 def get_embedding_model_by_knowledge(knowledge):

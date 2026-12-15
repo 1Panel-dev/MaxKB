@@ -395,7 +395,9 @@ class RetrievalCoreTests(SimpleTestCase):
         return core.retrieve(KID, access.RetrievalIdentity(), {"query_text": "hello", **data})
 
     def test_keyword_search_and_scoped_citations(self):
-        result = self.retrieve(search_mode="keywords")
+        with patch.object(core, "release_connection_before_wait") as release:
+            result = self.retrieve(search_mode="keywords")
+        release.assert_not_called()
         self.model.assert_not_called()
         self.assertEqual(result["hits"][0]["citation"]["document_name"], "document")
         self.assertEqual(result["hits"][0]["knowledge_type"], KnowledgeType.BASE)
@@ -431,8 +433,9 @@ class RetrievalCoreTests(SimpleTestCase):
 
     def test_revoke_or_close_while_model_runs_discards_result(self):
         self.authorize.side_effect = [knowledge(), access.RetrievalError("access_denied", "denied", 403)]
-        with self.assertRaises(access.RetrievalError):
+        with patch.object(core, "release_connection_before_wait") as release, self.assertRaises(access.RetrievalError):
             self.retrieve()
+        release.assert_called_once_with()
         self.stats.assert_not_called()
 
 

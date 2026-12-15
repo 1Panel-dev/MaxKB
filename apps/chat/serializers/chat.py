@@ -59,6 +59,7 @@ from common.handle.base_to_response import BaseToResponse
 from common.handle.impl.response.openai_to_response import OpenaiToResponse
 from common.handle.impl.response.system_to_response import SystemToResponse
 from common.utils.logger import maxkb_logger
+from common.utils.thread_pool import release_connection_before_wait
 from models_provider.models import Status
 from system_manage.models.chat_user_token_quota import ChatUserTokenQuota
 
@@ -848,6 +849,7 @@ class ResumeSerializers(serializers.Serializer):
                 # 判定中断时会在本线程查库写库；非请求线程的连接 Django 不会回收，这里主动关闭
                 connection.close()
 
+        release_connection_before_wait()
         worker = threading.Thread(target=pump, name=f"resume-{chat_record_id}", daemon=True)
         worker.start()
 

@@ -47,6 +47,7 @@ from common.utils.common import guess_image_format
 from common.utils.logger import maxkb_logger
 from common.utils.messages_util import to_ai_message_list, to_human_message_list
 from common.utils.shared_resource_auth import filter_authorized_ids
+from common.utils.thread_pool import release_connection_before_wait
 from common.utils.tool_code import ToolExecutor
 from models_provider.models import Model
 from models_provider.tools import get_model_instance_by_model_workspace_id, get_workspace_model_default_form_data
@@ -445,6 +446,7 @@ class AIChatNode(INode):
                     )
                 )
             else:
+                release_connection_before_wait()
                 r = chat_model.invoke(message_list_with_system)
                 self._invoke_response(r, text_content_id)
 
