@@ -187,9 +187,14 @@ def create_agent(
     os.makedirs(skills_dir, exist_ok=True)
 
     async def _run():
+        servers = json.loads(mcp_servers)
+        if servers == {}:
+            return await _stream([])
+        async with create_mcp_client(servers).agent_tools() as tools:
+            await _stream(tools)
+
+    async def _stream(tools):
         checkpointer = MemorySaver()
-        client = create_mcp_client(json.loads(mcp_servers))
-        tools = await client.get_tools()
         for tool in tools:
             tool.handle_tool_error = True
         if extra_tools:
@@ -225,12 +230,11 @@ def create_agent(
             call_back.on_next(msg)
 
     def _classify_error(e):
-        # 取消：原样保留（保持节点取消语义）；MCP TaskGroup 的 ExceptionGroup：展开取真实异常并包成 RuntimeError
+        # MCP 会话的 TaskGroup 也可能包裹回调抛出的节点取消异常。
+        while isinstance(e, ExceptionGroup):
+            e = e.exceptions[0]
         if isinstance(e, CancelledException):
             return e
-        if isinstance(e, ExceptionGroup):
-            while isinstance(e, ExceptionGroup):
-                e = e.exceptions[0]
         return RuntimeError(f"{type(e).__name__}: {str(e)}")
 
     error = None

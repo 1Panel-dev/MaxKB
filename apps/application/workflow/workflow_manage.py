@@ -19,6 +19,7 @@ from application.workflow.message.struct.content import Content
 
 from application.workflow.status import Status
 from common.utils.prompt_template import render_prompt
+from common.utils.thread_pool import release_connection_before_wait, run_db_task
 
 # context 中记录已执行结束节点的保留 key
 FINISHED_NODES_KEY = "__finished_nodes__"
@@ -80,6 +81,8 @@ class WorkflowManage:
         self.nodes.append(self.start_node)
         self.node_dict = {node.node.id: node for node in self.nodes}
         self.mark_node_started(self.start_node.node.id)
+        # 调用方即将等待节点输出，节点和回调在各自的线程中取用连接。
+        release_connection_before_wait()
         self._run_async(self.start_node)
 
     def _run(self, node):
@@ -189,7 +192,7 @@ class WorkflowManage:
         return node_context.get(key)
 
     def _run_async(self, node):
-        t = threading.Thread(target=lambda: self._run(node))
+        t = threading.Thread(target=run_db_task, args=(self._run, node))
         t.start()
         return t
 
