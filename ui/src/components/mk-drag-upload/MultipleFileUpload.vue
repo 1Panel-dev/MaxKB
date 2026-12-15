@@ -51,7 +51,7 @@ const removingFiles = new Set<DragUploadFile>()
 /* 图片缩略图只保留当前文件的本地 URL，移除或卸载时释放。 */
 const imagePreviewUrls = ref(new Map<File, string>())
 watch(
-  () => (props.mode === 'image' ? fileList.value.flatMap((file) => (file.raw ? [file.raw] : [])) : []),
+  () => (props.mode === 'image' ? fileList.value.flatMap((file) => (file.raw && !file.name.toLowerCase().endsWith('.zip') ? [file.raw] : [])) : []),
   (files) => {
     const nextUrls = new Map<File, string>()
     for (const file of files) nextUrls.set(file, imagePreviewUrls.value.get(file) ?? URL.createObjectURL(file))

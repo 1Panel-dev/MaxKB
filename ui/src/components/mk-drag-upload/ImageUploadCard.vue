@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { UploadCardFile } from './types'
+import zipIcon from '@/assets/file-type/zip-icon.svg'
 
 defineOptions({ name: 'ImageUploadCard' })
 const { t } = useI18n({ useScope: 'global' })
@@ -26,8 +27,15 @@ const percentage = computed(() => props.percentage ?? props.file.percentage ?? 0
 
 <template>
   <div class="group relative shrink-0 overflow-hidden rounded-md" :style="{ width: `${size}px`, height: `${size}px` }">
+    <!-- TODO：ZIP 卡片为临时展示，待正式设计确认后替换样式 xinxinwu 🤔 -->
+    <MkTooltip v-if="file.name.toLowerCase().endsWith('.zip')" :content="file.name" placement="bottom">
+      <div class="flex-center h-full w-full rounded-md border" :class="{ 'border-danger!': file.status === 'fail' }">
+        <img :src="zipIcon" :alt="file.name" class="h-12 w-12 object-contain" />
+      </div>
+    </MkTooltip>
     <!-- 查看图片，未提供预览列表时仅展示缩略图。 -->
     <el-image
+      v-else
       :src="src"
       :alt="file.name"
       :preview-src-list="previewSrcList"
