@@ -6,7 +6,6 @@ import mimetypes
 import re
 from collections import defaultdict
 from functools import partial
-from pathlib import Path
 from typing import Callable, Dict, Iterable, List, Optional
 
 import uuid_utils.compat as uuid
@@ -458,21 +457,19 @@ def _write_asset_description(asset: ParagraphAsset) -> None:
     images[index]["description"] = asset.description
     paragraph.content_schema = schema
     update_fields = ["content_schema", "update_time"]
-    if asset.document.resource_type == DocumentResourceType.IMAGE and paragraph.local_state == LocalState.CLEAN:
-        content = (
-            "\n".join(
-                value.strip() for value in (asset.caption, asset.ocr_text, asset.description) if value and value.strip()
-            )
-            or Path(asset.file.file_name).stem
+    if (
+        asset.document.resource_type == DocumentResourceType.IMAGE
+        and paragraph.local_state == LocalState.CLEAN
+        and asset.process_status == AssetProcessStatus.SUCCESS
+    ):
+        content = "\n".join(
+            value.strip() for value in (asset.caption, asset.ocr_text, asset.description) if value and value.strip()
         )
-        strategy = normalize_document_strategy(asset.document.doc_strategy)
-        paragraph.content = content
-        paragraph.chunks = text_to_chunk(content, strategy["split"]["child_length"])
-        update_fields.extend(["content", "chunks"])
-        Document.objects.filter(id=asset.document_id).update(
-            char_length=len(content),
-            source_hash=document_source_hash([{"title": paragraph.title, "content": content}]),
-        )
+        if content:
+            strategy = normalize_document_strategy(asset.document.doc_strategy)
+            paragraph.content = content
+            paragraph.chunks = text_to_chunk(content, strategy["split"]["child_length"])
+            update_fields.extend(["content", "chunks"])
     elif (
         asset.document.resource_type == DocumentResourceType.DOCUMENT
         and asset.process_status == AssetProcessStatus.SUCCESS
@@ -499,6 +496,17 @@ def _write_asset_description(asset: ParagraphAsset) -> None:
                 update_fields.extend(["content", "chunks"])
                 Document.objects.filter(id=asset.document_id).update(char_length=F("char_length") + length_delta)
     paragraph.save(update_fields=update_fields)
+    if asset.document.resource_type == DocumentResourceType.IMAGE and "content" in update_fields:
+        # ZIP imports can restore other paragraphs before and after the image.
+        parts = list(
+            asset.document.paragraph_set.exclude(local_state=LocalState.DELETED)
+            .order_by("position", "id")
+            .values("title", "content")
+        )
+        Document.objects.filter(id=asset.document_id).update(
+            char_length=sum(len(part["content"]) for part in parts),
+            source_hash=document_source_hash(parts),
+        )
 
 
 def _image_data_url(asset: ParagraphAsset) -> str:

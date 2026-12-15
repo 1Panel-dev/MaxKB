@@ -30,6 +30,7 @@ from knowledge.models import (
 from knowledge.serializers.image_document import ImageDocumentSerializers
 from knowledge.services.document_strategy import document_source_hash
 from knowledge.services.image_documents import ImageDocumentService
+from knowledge.services.paragraph_assets import process_pending_visual_assets
 
 
 class ImageArchiveTests(TestCase):
@@ -167,6 +168,121 @@ class ImageArchiveTests(TestCase):
         self.assertEqual(doc.assets.get().description, "Edited text")
         self.assertEqual(Document.objects.get(knowledge=self.target, name="blue").paragraph_set.get().content, "blue")
 
+    def test_direct_batch_create_imports_exported_zip_without_preview(self):
+        first = self.add_image("red", "First", "  Original\n")
+        second = self.add_image("blue", "Second", "Body")
+        Paragraph.objects.create(
+            document=Document.objects.get(knowledge=self.source, paragraph__title="First"),
+            knowledge=self.source,
+            position=2,
+            title="Extra",
+            content="Another paragraph",
+        )
+        zip_id = self.upload(self.request("get", self.source, "export_image_zip"))
+        with patch.object(ImageDocumentService, "_run_visual_processor") as recognize:
+            result = self.request(
+                "put",
+                self.target,
+                "document/image/batch_create",
+                {"file_id_list": [zip_id], "doc_strategy": {"visual": {"enabled": False}}},
+            )
+        recognize.assert_not_called()
+        self.assertEqual(len(result), 2)
+        documents = [Document.objects.get(knowledge=self.target, id=item["id"]) for item in result]
+        self.assertEqual([doc.name for doc in documents], ["改名", "改名"])
+        self.assertEqual([doc.assets.get().file.get_bytes() for doc in documents], [first, second])
+        self.assertEqual(
+            list(documents[0].paragraph_set.order_by("position").values_list("title", "content")),
+            [("First", "  Original\n"), ("Extra", "Another paragraph")],
+        )
+        self.assertEqual(documents[1].paragraph_set.get().title, "Second")
+        self.assertTrue(File.objects.filter(id=zip_id, source_type=FileSourceType.TEMPORARY_120_MINUTE).exists())
+
+    def test_direct_mixed_import_defers_all_images_with_the_selected_model_in_order(self):
+        self.target.file_count_limit = 2
+        self.target.save()
+        loose_id = self.upload(self.add_image("green", "Loose", ""), "loose.png")
+        zip_id = self.upload_archive("blue", "red")
+        strategy = {"visual": {"enabled": True, "model_id": str(uuid4())}}
+        ids = self.service.import_previews([zip_id, loose_id], strategy)
+        docs = [Document.objects.get(id=doc_id) for doc_id in ids]
+        self.assertEqual([doc.name for doc in docs], ["blue", "red", "loose.png"])
+        for doc in docs:
+            self.assertEqual(doc.assets.get().process_status, AssetProcessStatus.PENDING)
+            self.assertEqual(doc.doc_strategy["visual"]["model_id"], strategy["visual"]["model_id"])
+        self.assertEqual(docs[2].meta["source_file_id"], loose_id)
+
+    def test_direct_enhancement_updates_only_the_image_and_recalculates_the_whole_document(self):
+        self.add_image("blue", "Title", "Old")
+        owner = Paragraph.objects.get(knowledge=self.source)
+        owner.position = 2
+        owner.save()
+        for position, text in [(1, "Before"), (3, "After")]:
+            Paragraph.objects.create(
+                knowledge=self.source, document=owner.document, position=position, title=text, content=text
+            )
+        zip_id = self.upload(self.request("get", self.source, "export_image_zip"))
+        strategy = {"visual": {"enabled": True, "model_id": str(uuid4())}}
+        self.request(
+            "put", self.target, "document/image/batch_create", {"file_id_list": [zip_id], "doc_strategy": strategy}
+        )
+        doc = Document.objects.get(knowledge=self.target)
+        asset = doc.assets.get()
+        self.assertEqual(asset.paragraph.content, "Old")
+        with patch("knowledge.services.paragraph_assets._get_llm_model") as get_model:
+            get_model.return_value.invoke.return_value = SimpleNamespace(
+                content=json.dumps({"caption": "Chart", "ocr_text": "123", "description": "Recognized"})
+            )
+            process_pending_visual_assets([asset.paragraph_id])
+            process_pending_visual_assets([asset.paragraph_id])
+        get_model.assert_called_once_with(strategy["visual"]["model_id"], "default")
+        get_model.return_value.invoke.assert_called_once()
+        doc.refresh_from_db()
+        asset.refresh_from_db()
+        self.assertEqual(asset.process_status, AssetProcessStatus.SUCCESS)
+        self.assertEqual(asset.paragraph.content_schema[0]["description"], "Recognized")
+        self.assertIn("123", "\n".join(asset.paragraph.chunks))
+        expected = [
+            {"title": "Before", "content": "Before"},
+            {"title": "Title", "content": "Chart\n123\nRecognized"},
+            {"title": "After", "content": "After"},
+        ]
+        self.assertEqual(list(doc.paragraph_set.order_by("position").values("title", "content")), expected)
+        self.assertEqual(doc.char_length, sum(len(part["content"]) for part in expected))
+        self.assertEqual(doc.source_hash, document_source_hash(expected))
+
+    def test_failed_or_empty_recognition_keeps_zip_text_in_preview_and_direct_import(self):
+        strategy = {"visual": {"enabled": True, "model_id": str(uuid4())}}
+        zip_id = self.upload_archive("red", "blue")
+        with patch("knowledge.services.paragraph_assets._get_llm_model") as get_model:
+            get_model.return_value.invoke.side_effect = [RuntimeError("failed"), SimpleNamespace(content="{}")] * 2
+            previews = self.service.generate_previews_by_file_ids([zip_id], strategy)
+            self.assertEqual(previews[0]["process_status"], AssetProcessStatus.FAILURE)
+            self.assertEqual([preview["content"][0]["content"] for preview in previews], ["red", "blue"])
+            ids = self.service.import_previews([zip_id], strategy)
+            process_pending_visual_assets(Paragraph.objects.filter(document_id__in=ids).values_list("id", flat=True))
+        for doc in Document.objects.filter(id__in=ids):
+            self.assertEqual(doc.paragraph_set.get().content, doc.name)
+
+    def test_direct_zip_import_rejects_invalid_batches_and_cleans_up_on_document_failure(self):
+        self.target.file_count_limit = 2
+        self.target.save()
+        zip_id = self.upload_archive("red", "blue")
+        invalid_id = self.upload(b"bad zip")
+        original_objects = self.storage.copy()
+        with patch.object(File, "save") as save, self.assertRaises(AppApiException):
+            self.service.import_previews([zip_id, invalid_id])
+        save.assert_not_called()
+        with self.assertRaises(AppApiException):
+            self.service.import_previews(
+                [zip_id], preview_list=[{"source_file_id": zip_id, "content": [{"content": "invalid"}]}]
+            )
+        with patch.object(Document, "save", side_effect=RuntimeError("save failed")), self.assertRaises(RuntimeError):
+            self.service.import_previews([zip_id])
+        self.assertEqual(self.storage, original_objects)
+        self.assertFalse(Document.objects.filter(knowledge=self.target).exists())
+        self.assertEqual(File.objects.count(), 2)
+
     def test_all_archives_are_validated_before_saving_images(self):
         self.target.file_count_limit = 2
         self.target.save()
@@ -263,7 +379,7 @@ class ImageArchiveTests(TestCase):
                 "post",
                 self.target,
                 "document/image/preview",
-                {"file_id_list": [zip_id], "doc_strategy": {"visual": {"enabled": True, "model_id": str(uuid4())}}},
+                {"file_id_list": [zip_id], "doc_strategy": {"visual": {"enabled": False}}},
             )
             recognize.assert_not_called()
         self.assertEqual([item["name"] for item in previews], ["改名", "改名"])
@@ -299,7 +415,7 @@ class ImageArchiveTests(TestCase):
         with ZipFile(BytesIO(self.request("get", self.target, "export_image_zip"))) as archive:
             self.assertEqual(len(archive.namelist()), 3)
 
-    def test_mixed_upload_recognizes_only_loose_images_and_keeps_the_upload_order(self):
+    def test_mixed_upload_recognizes_zip_and_loose_images_and_keeps_the_upload_order(self):
         original = self.add_image("green", "Archived", "Original text")
         data = self.request("get", self.source, "export_image_zip")
         self.target.file_count_limit = 2
@@ -310,8 +426,8 @@ class ImageArchiveTests(TestCase):
         with patch("knowledge.services.image_documents.resolve_visual_processor") as resolve_processor:
             resolve_processor.return_value.return_value = {"description": "Recognized"}
             previews = self.service.generate_previews_by_file_ids([zip_id, image_id], strategy)
-        resolve_processor.return_value.assert_called_once()
-        self.assertEqual(previews[0]["content"], [{"title": "Archived", "content": "Original text"}])
+        self.assertEqual(resolve_processor.return_value.call_count, 2)
+        self.assertEqual(previews[0]["content"], [{"title": "Archived", "content": "Recognized"}])
         self.assertEqual(previews[1]["content"], [{"title": "loose", "content": "Recognized"}])
         self.assertEqual(previews[1]["source_file_id"], image_id)
         ids = [preview["source_file_id"] for preview in previews]
@@ -320,6 +436,50 @@ class ImageArchiveTests(TestCase):
         with self.assertRaises(AppApiException):
             self.service.import_previews(ids, preview_list=previews)
         self.assertFalse(Document.objects.filter(knowledge=self.target).exists())
+
+    def test_enhanced_zip_preview_import_keeps_model_and_draft_without_recognizing_twice(self):
+        self.target.type = KnowledgeType.BASE
+        self.target.save()
+        strategy = {"visual": {"enabled": True, "model_id": str(uuid4())}}
+        zip_id = self.upload_archive("blue", "green")
+        with patch("knowledge.services.paragraph_assets._get_llm_model") as get_model:
+            get_model.return_value.invoke.return_value = SimpleNamespace(
+                content=json.dumps({"caption": "Chart", "ocr_text": "123", "description": "Result"})
+            )
+            previews = self.request(
+                "post", self.target, "document/image/preview", {"file_id_list": [zip_id], "doc_strategy": strategy}
+            )
+            ids = [preview["source_file_id"] for preview in previews]
+            expected = [{"title": "Original", "content": "Chart\n123\nResult"}]
+            self.assertEqual(previews[0]["doc_strategy"]["visual"]["model_id"], strategy["visual"]["model_id"])
+            self.assertEqual(previews[0]["content"], expected)
+            self.assertEqual(self.service.get_preview(ids[0])["content"], expected)
+            previews[1]["content"][0]["content"] = "User edit"
+            self.request(
+                "put", self.target, "document/image/batch_create", {"file_id_list": ids, "preview_list": previews}
+            )
+            process_pending_visual_assets(Paragraph.objects.filter(knowledge=self.target).values_list("id", flat=True))
+            self.assertEqual(get_model.return_value.invoke.call_count, 2)
+        for name, text in [("blue", expected[0]["content"]), ("green", "User edit")]:
+            doc = Document.objects.get(knowledge=self.target, name=name)
+            self.assertEqual(doc.doc_strategy["visual"]["model_id"], strategy["visual"]["model_id"])
+            self.assertEqual(doc.paragraph_set.get().content, text)
+            self.assertEqual(doc.assets.get().process_status, AssetProcessStatus.SUCCESS)
+
+    def test_pending_zip_preview_respects_edits_made_before_recognition_finishes(self):
+        strategy = {"visual": {"enabled": True, "model_id": str(uuid4())}}
+        with patch.object(self.service, "_enqueue_preview") as enqueue, self.captureOnCommitCallbacks(execute=True):
+            preview = self.service.create_previews_by_file_ids([self.upload_archive("red")], strategy)[0]
+            enqueue.assert_not_called()
+        file_id = preview["source_file_id"]
+        enqueue.assert_called_once_with(file_id)
+        self.service.update_preview(file_id, {"description": "Edited"})
+        with patch("knowledge.services.image_documents.resolve_visual_processor") as resolve_processor:
+            resolve_processor.return_value.return_value = {"caption": "Model", "description": "New description"}
+            self.service.process_preview(file_id)
+        self.assertEqual(self.service.get_preview(file_id)["content"], [{"title": "Original", "content": "Edited"}])
+        doc_id = self.service.import_previews([file_id])[0]
+        self.assertEqual(Paragraph.objects.get(document_id=doc_id).content, "Edited")
 
     def test_count_limit_cannot_be_bypassed_by_copying_an_archive_entry(self):
         self.add_image("red", "Caption", "Body")

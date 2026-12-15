@@ -118,8 +118,8 @@ def _sign_archive_entry(file_id, entry):
 def _preview_transaction():
     objects = {}
     try:
-        with transaction.atomic():
-            yield objects
+        with transaction.atomic(), SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staging:
+            yield staging, objects
     except Exception:
         # Roll back DB rows first. The cleanup helper retains objects still referenced by other files.
         for key, file_id in objects.items():
@@ -133,20 +133,32 @@ def _recognition_text(preview: Dict) -> str:
 
 
 def _preview_paragraphs(file, entry):
+    preview = _preview_meta(file)
     if entry:
-        return entry["paragraphs"]
+        paragraphs = entry["paragraphs"]
+        # The signed entry holds the original paragraphs or explicit preview edits.
+        if preview.get("process_status") == AssetProcessStatus.SUCCESS and not preview.get("edited_fields"):
+            if content := _recognition_text(preview):
+                paragraphs = paragraphs.copy()
+                index = entry["image_index"]
+                paragraphs[index] = {**paragraphs[index], "content": content}
+        return paragraphs
     title = Path(file.file_name).stem
-    return [{"title": title, "content": _recognition_text(_preview_meta(file)) or title}]
+    return [{"title": title, "content": _recognition_text(preview) or title}]
 
 
 def _import_parts(file, entry, drafts):
     originals = _preview_paragraphs(file, entry)
+    preview = _preview_meta(file)
+    pending = preview.get("process_status") == AssetProcessStatus.PENDING and not preview.get("edited_fields")
     parts = []
-    for original, draft in zip(originals, drafts if drafts is not None else originals, strict=True):
+    for index, original in enumerate(originals):
+        draft = drafts[index] if drafts is not None else original
         title = draft.get("title", original["title"]) or ""
         content = draft.get("content", original["content"]) or ""
-        # Recognition may replace clean text. Restored text must survive reprocessing.
-        edited = bool(entry) or title != original["title"] or content != original["content"]
+        # Only the unedited image paragraph may receive deferred recognition.
+        restored = bool(entry) and not (pending and index == entry["image_index"])
+        edited = restored or title != original["title"] or content != original["content"]
         parts.append(
             {
                 "title": title,
@@ -213,6 +225,7 @@ class ImageDocumentService:
                 "process_error": "",
                 "meta": {},
             }
+        fallback = "" if _preview_meta(file).get("archive_entry") else Path(file.file_name).stem
         try:
             processor = resolve_visual_processor(visual, workspace_id)
             if processor is None:
@@ -223,17 +236,16 @@ class ImageDocumentService:
             return {
                 "caption": caption,
                 "ocr_text": str(output.get("ocr_text") or ""),
-                "description": str(output.get("description") or caption or Path(file.file_name).stem),
+                "description": str(output.get("description") or caption or fallback),
                 "process_status": AssetProcessStatus.SUCCESS,
                 "process_error": "",
                 "meta": output.get("meta") if isinstance(output.get("meta"), dict) else {},
             }
         except Exception as exc:
-            original_text = Path(file.file_name).stem
             return {
                 "caption": "",
                 "ocr_text": "",
-                "description": original_text,
+                "description": fallback,
                 "process_status": AssetProcessStatus.FAILURE,
                 "process_error": str(exc)[:2000],
                 "meta": {},
@@ -377,31 +389,30 @@ class ImageDocumentService:
             previews.append(self._initialize_preview(file, normalized_strategy))
         return previews
 
-    def _initialize_preview(self, file: File, strategy: Dict, *, enqueue=True) -> Dict:
-        if strategy["visual"]["enabled"]:
-            processed = {
-                "caption": "",
-                "ocr_text": "",
-                "description": "",
-                "process_status": AssetProcessStatus.PENDING,
-                "process_error": "",
-                "meta": {},
-            }
-        else:
-            processed = self._run_visual_processor(file, strategy, self.workspace_id)
-        preview = {
-            **processed,
+    def _new_preview(self, strategy: Dict) -> Dict:
+        return {
+            "caption": "",
+            "ocr_text": "",
+            "description": "",
+            "process_status": AssetProcessStatus.PENDING
+            if strategy["visual"]["enabled"]
+            else AssetProcessStatus.SKIPPED,
+            "process_error": "",
+            "meta": {},
             "knowledge_id": self.knowledge_id,
             "doc_strategy": strategy,
             "imported": False,
             "document_id": None,
         }
-        meta = {**(file.meta or {}), "image_preview": preview}
-        QuerySet(File).filter(id=file.id).update(meta=meta)
-        file.meta = meta
+
+    def _initialize_preview(self, file: File, strategy: Dict, *, enqueue=True, entry=None) -> Dict:
+        # Expanded images already saved their signed preview with the file.
+        if not entry:
+            file.meta = {**(file.meta or {}), "image_preview": self._new_preview(strategy)}
+            QuerySet(File).filter(id=file.id).update(file_name=file.file_name, meta=file.meta)
         if enqueue and strategy["visual"]["enabled"]:
             transaction.on_commit(partial(self._enqueue_preview, str(file.id)), robust=True)
-        return self.serialize_preview(file)
+        return self.serialize_preview(file, entry=entry)
 
     def _get_uploaded_image_files(self, ordered_ids: List[str]) -> Dict[str, File]:
         files = {
@@ -412,18 +423,15 @@ class ImageDocumentService:
             raise AppApiException(500, _("File does not exist or no permission to access"))
         return files
 
-    def _archive_previews(self, images, staging, objects) -> Iterable[Dict]:
+    def _archive_files(self, images, staging, objects, strategy) -> Iterable[tuple[File, Dict]]:
         batch_id = str(uuid.uuid7())
-        strategy = normalize_document_strategy(None)
         for image in images:
             file_id = uuid.uuid7()
             entry = {key: image[key] for key in ("name", "paragraphs", "image_index")}
             entry["batch_id"] = batch_id
             preview = {
+                **self._new_preview(strategy),
                 "archive_entry": _sign_archive_entry(file_id, entry),
-                "knowledge_id": self.knowledge_id,
-                "doc_strategy": strategy,
-                "process_status": AssetProcessStatus.SKIPPED,
             }
             file = File(
                 id=file_id,
@@ -436,7 +444,34 @@ class ImageDocumentService:
                 # File.save can fail after the object was written but before its row was saved.
                 if key := file.meta.get("seaweedfs_key"):
                     objects[key] = file.id
-            yield self.serialize_preview(file, entry=entry)
+            yield file, entry
+
+    def _prepare_images(self, knowledge, source_files, staging, objects, strategy, *, import_entries=None):
+        """Validate every source before expanding archives in the order selected by the user."""
+        archives = []
+        for file in source_files:
+            preview = _preview_meta(file)
+            if preview.get("imported"):
+                raise AppApiException(500, _("Image preview has already been imported"))
+            if Path(file.file_name).suffix.lower() == ".zip":
+                archives.append(file)
+            elif import_entries is None or not preview:
+                with ContentFile(file.get_bytes(), name=file.file_name) as content:
+                    file.file_name = self._validate_image(content, knowledge)
+
+        loose_count = len(source_files) - len(archives)
+        remaining = max(0, MAX_ARCHIVE_IMAGES - loose_count)
+        staged = {}
+        for file in archives:
+            staged[file.id] = stage_image_archive(file, knowledge, self._validate_image, remaining, staging)
+            remaining -= len(staged[file.id])
+
+        staging.seek(0)
+        for file in source_files:
+            if file.id in staged:
+                yield from self._archive_files(staged[file.id], staging, objects, strategy)
+            else:
+                yield file, import_entries[str(file.id)] if import_entries is not None else {}
 
     def create_previews_by_file_ids(
         self, file_ids: Iterable, strategy: Dict | None = None, *, enqueue=True
@@ -446,35 +481,12 @@ class ImageDocumentService:
         if not ordered_ids or len(ordered_ids) > knowledge.file_count_limit:
             raise AppApiException(500, _("Invalid number of image files"))
         normalized_strategy = normalize_document_strategy(strategy)
-        with _preview_transaction() as objects, SpooledTemporaryFile(max_size=8 * 1024 * 1024) as staging:
+        with _preview_transaction() as (staging, objects):
             files = self._get_uploaded_image_files(ordered_ids)
             source_files = [files[file_id] for file_id in ordered_ids]
-            archives = []
-            for file in source_files:
-                if _preview_meta(file).get("imported"):
-                    raise AppApiException(500, _("Image preview has already been imported"))
-                if Path(file.file_name).suffix.lower() == ".zip":
-                    archives.append(file)
-                else:
-                    with ContentFile(file.get_bytes(), name=file.file_name) as content:
-                        file.file_name = self._validate_image(content, knowledge)
-
-            loose_count = len(source_files) - len(archives)
-            remaining = max(0, MAX_ARCHIVE_IMAGES - loose_count)
-            staged = {}
-            for file in archives:
-                staged[file.id] = stage_image_archive(file, knowledge, self._validate_image, remaining, staging)
-                remaining -= len(staged[file.id])
-
-            staging.seek(0)
             previews = []
-            for file in source_files:
-                if file.id in staged:
-                    previews.extend(self._archive_previews(staged[file.id], staging, objects))
-                    continue
-                # Previewing does not transfer ownership or exempt temporary uploads from cleanup.
-                QuerySet(File).filter(id=file.id).update(file_name=file.file_name)
-                previews.append(self._initialize_preview(file, normalized_strategy, enqueue=enqueue))
+            for file, entry in self._prepare_images(knowledge, source_files, staging, objects, normalized_strategy):
+                previews.append(self._initialize_preview(file, normalized_strategy, enqueue=enqueue, entry=entry))
             return previews
 
     def generate_previews_by_file_ids(self, file_ids: Iterable, strategy: Dict | None = None) -> List[Dict]:
@@ -529,7 +541,6 @@ class ImageDocumentService:
         file.delete()
         return True
 
-    @transaction.atomic
     def import_previews(
         self, file_ids: Iterable, strategy: Dict | None = None, *, preview_list: List[Dict] | None = None
     ) -> List[str]:
@@ -543,41 +554,40 @@ class ImageDocumentService:
         drafts = {str(preview["source_file_id"]): preview["content"] for preview in preview_list or []}
         if preview_list is not None and (len(drafts) != len(preview_list) or set(drafts) != set(ordered_ids)):
             raise AppApiException(500, _("Image preview drafts must match the imported files"))
-        files_by_id = self._get_uploaded_image_files(ordered_ids)
-        entries = {file_id: _archive_entry(file) for file_id, file in files_by_id.items()}
-        # The upload quota counts sources. Batches containing ZIPs also have a total image cap.
-        sources = {("zip", entry["batch_id"]) if entry else ("file", file_id) for file_id, entry in entries.items()}
-        if len(sources) > limit or (any(entries.values()) and len(ordered_ids) > MAX_ARCHIVE_IMAGES):
-            raise AppApiException(500, _("Invalid number of image files"))
         normalized_strategy = normalize_document_strategy(strategy)
-        file_names = {}
-        # Direct imports use uploaded images; validate the entire batch before creating documents.
-        for file_id, file in files_by_id.items():
-            preview = _preview_meta(file)
-            expected_count = len(entries[file_id]["paragraphs"]) if entries[file_id] else 1
-            if file_id in drafts and len(drafts[file_id]) != expected_count:
-                raise AppApiException(500, _("Image preview drafts must match the imported files"))
-            if preview.get("imported"):
-                raise AppApiException(500, _("One or more image previews cannot be imported"))
-            if preview.get("knowledge_id", self.knowledge_id) != self.knowledge_id:
-                raise AppApiException(500, _("File does not exist or no permission to access"))
-            if not preview:
-                with ContentFile(file.get_bytes(), name=file.file_name) as content:
-                    file_names[file.id] = self._validate_image(content, knowledge)
+        with _preview_transaction() as (staging, objects):
+            files_by_id = self._get_uploaded_image_files(ordered_ids)
+            entries = {file_id: _archive_entry(file) for file_id, file in files_by_id.items()}
+            # A raw ZIP counts once, as does a group of previews from the same signed batch.
+            sources = {("zip", entry["batch_id"]) if entry else ("file", file_id) for file_id, entry in entries.items()}
+            if len(sources) > limit or (any(entries.values()) and len(ordered_ids) > MAX_ARCHIVE_IMAGES):
+                raise AppApiException(500, _("Invalid number of image files"))
+            for file_id, file in files_by_id.items():
+                if _preview_meta(file).get("knowledge_id", self.knowledge_id) != self.knowledge_id:
+                    raise AppApiException(500, _("File does not exist or no permission to access"))
+                # Drafts belong to expanded image IDs, never to the uploaded ZIP itself.
+                expected_count = len(entries[file_id]["paragraphs"]) if entries[file_id] else 1
+                if file_id in drafts and (
+                    Path(file.file_name).suffix.lower() == ".zip" or len(drafts[file_id]) != expected_count
+                ):
+                    raise AppApiException(500, _("Image preview drafts must match the imported files"))
+            source_files = [files_by_id[file_id] for file_id in ordered_ids]
+            images = self._prepare_images(
+                knowledge, source_files, staging, objects, normalized_strategy, import_entries=entries
+            )
+            return self._import_images(knowledge, images, normalized_strategy, drafts)
 
+    def _import_images(self, knowledge, images, normalized_strategy, drafts):
         document_ids = []
-        for file_id in ordered_ids:
-            file = files_by_id[file_id]
+        for file, entry in images:
             preview = _preview_meta(file)
             if not preview:
-                file.file_name = file_names[file.id]
                 # The embedding worker processes pending assets after import; no preview job is needed.
                 self._initialize_preview(file, normalized_strategy, enqueue=False)
                 preview = _preview_meta(file)
             strategy = normalize_document_strategy(preview.get("doc_strategy"))
             hashes = strategy_hashes(strategy)
-            entry = entries[file_id]
-            parts = _import_parts(file, entry, drafts.get(file_id))
+            parts = _import_parts(file, entry, drafts.get(str(file.id)))
             document = Document(
                 id=uuid.uuid7(),
                 knowledge_id=knowledge.id,

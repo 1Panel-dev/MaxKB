@@ -254,9 +254,17 @@ class DeferredImageContentTests(SimpleTestCase):
             caption="recognized chart",
             ocr_text="revenue 100",
             description="upward trend",
+            process_status=AssetProcessStatus.SUCCESS,
             meta={},
-            document=SimpleNamespace(resource_type=DocumentResourceType.IMAGE, doc_strategy=None),
+            document=SimpleNamespace(
+                resource_type=DocumentResourceType.IMAGE,
+                type=KnowledgeType.BASE,
+                doc_strategy=None,
+                paragraph_set=MagicMock(),
+            ),
         )
+        parts = self.asset.document.paragraph_set.exclude.return_value.order_by.return_value
+        parts.values.side_effect = lambda *args: [{"title": self.paragraph.title, "content": self.paragraph.content}]
         paragraphs = self.enterContext(patch("knowledge.services.paragraph_assets.Paragraph.objects.select_for_update"))
         paragraphs.return_value.filter.return_value.first.return_value = self.paragraph
         self.documents = self.enterContext(patch("knowledge.services.paragraph_assets.Document.objects.filter"))
