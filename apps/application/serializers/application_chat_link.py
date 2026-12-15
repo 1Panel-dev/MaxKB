@@ -16,6 +16,7 @@ from rest_framework import serializers
 from application.models import Chat, ChatShareLink, ShareLinkType, ChatRecord
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
+from common.db.search import page_search
 from common.exception.app_exception import AppApiException
 from common.utils.chat_link_code import UUIDEncoder
 from knowledge.models import FileSourceType
@@ -209,3 +210,64 @@ class ChatShareLinkDetailSerializer(serializers.Serializer):
             }
 
         return {"abstract": abstract, "chat_record_list": chat_record_list, "app_info": app_info}
+
+
+def decode_share_link(link):
+    try:
+        return UUIDEncoder.decode_to_str(link)
+    except ValueError:
+        raise AppApiException(500, _("Share link does not exist"))
+
+
+class ChatShareLinkQuerySerializer(serializers.Serializer):
+    application_id = serializers.UUIDField(required=True, label=_("Application ID"))
+    user_id = serializers.UUIDField(required=True, label=_("User ID"))
+    abstract = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Abstract"))
+
+    def get_queryset(self):
+        queryset = ChatShareLink.objects.filter(
+            application_id=self.data.get("application_id"),
+            user_id=self.data.get("user_id"),
+            share_type=ShareLinkType.PUBLIC,
+            chat__is_deleted=False,
+        )
+        abstract = self.data.get("abstract")
+        if abstract:
+            queryset = queryset.filter(chat__abstract__icontains=abstract)
+        return queryset.select_related("chat").order_by("-create_time", "id")
+
+    @staticmethod
+    def to_dict(share_link):
+        return {
+            "link": UUIDEncoder.encode(share_link.id),
+            "chat_id": share_link.chat_id,
+            "abstract": share_link.chat.abstract,
+            "record_count": len(share_link.chat_record_ids),
+            "create_time": share_link.create_time,
+        }
+
+    def page(self, current_page, page_size):
+        self.is_valid(raise_exception=True)
+        return page_search(current_page, page_size, self.get_queryset(), self.to_dict)
+
+
+class ChatShareLinkOperateSerializer(serializers.Serializer):
+    application_id = serializers.UUIDField(required=True, label=_("Application ID"))
+    user_id = serializers.UUIDField(required=True, label=_("User ID"))
+    link = serializers.CharField(required=True, label=_("Link"))
+
+    def get_queryset(self):
+        return ChatShareLink.objects.filter(
+            id=decode_share_link(self.data.get("link")),
+            application_id=self.data.get("application_id"),
+            user_id=self.data.get("user_id"),
+            share_type=ShareLinkType.PUBLIC,
+        )
+
+    def delete(self, with_valid=True):
+        if with_valid:
+            self.is_valid(raise_exception=True)
+        deleted, _deleted_by_model = self.get_queryset().delete()
+        if not deleted:
+            raise AppApiException(500, _("Share link does not exist"))
+        return True

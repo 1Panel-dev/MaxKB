@@ -2264,6 +2264,14 @@ msgstr "Chat record link"
 msgid "Get chat record by share link"
 msgstr "Get chat record by share link"
 
+#: apps/application/views/application_chat_link.py
+msgid "Get share link list by page"
+msgstr "Get share link list by page"
+
+#: apps/application/views/application_chat_link.py
+msgid "Delete share link"
+msgstr "Delete share link"
+
 #: apps/application/views/application_chat_record.py:42
 #: apps/application/views/application_chat_record.py:43
 #: apps/application/views/application_chat_record.py:44

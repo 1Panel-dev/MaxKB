@@ -7,6 +7,8 @@ from application.models import Application, ApplicationFolder, Chat, ChatRecord,
 from application.serializers.application_chat_link import (
     ChatRecordShareLinkSerializer,
     ChatShareLinkDetailSerializer,
+    ChatShareLinkOperateSerializer,
+    ChatShareLinkQuerySerializer,
     extract_oss_file_urls,
     is_public_chat_attachment,
 )
@@ -195,3 +197,81 @@ class ChatShareLinkSettingTests(TestCase):
         with patch("django.core.cache.cache.get", return_value=True):
             with self.assertRaises(AppApiException):
                 ChatShareLinkDetailSerializer(data={"link": UUIDEncoder.encode(share_link.id)}).get_record_list()
+
+
+class ChatShareLinkManageTests(TestCase):
+    def setUp(self):
+        DatabaseModelManage.init()
+        folder, _ = ApplicationFolder.objects.get_or_create(id="default", defaults={"name": "默认分组"})
+        self.application = Application.objects.create(name="测试应用", folder=folder)
+        self.other_application = Application.objects.create(name="其他应用", folder=folder)
+        self.user_id = "01a1f6cf-9369-77d2-abf6-70f9db09c494"
+        self.other_user_id = "01a1f6cf-9369-77d2-abf6-70f9db09c495"
+        self.chat = Chat.objects.create(application=self.application, abstract="产品介绍", chat_user_id=self.user_id)
+        self.deleted_chat = Chat.objects.create(
+            application=self.application, abstract="已删除", chat_user_id=self.user_id, is_deleted=True
+        )
+        record = ChatRecord.objects.create(chat=self.chat, problem_text="q", answer_text="a", index=1)
+        self.own_link = self.create_link(self.chat, self.user_id, [record.id])
+
+    def create_link(self, chat, user_id, record_ids=None, application=None):
+        return ChatShareLink.objects.create(
+            chat=chat,
+            application=application or self.application,
+            user_id=user_id,
+            chat_record_ids=record_ids or [],
+        )
+
+    def page(self, user_id=None, abstract=None):
+        return ChatShareLinkQuerySerializer(
+            data={"application_id": self.application.id, "user_id": user_id or self.user_id, "abstract": abstract}
+        ).page(1, 10)
+
+    def delete(self, link, user_id=None):
+        return ChatShareLinkOperateSerializer(
+            data={"application_id": self.application.id, "user_id": user_id or self.user_id, "link": link}
+        ).delete()
+
+    def test_page_returns_only_current_user_links_of_live_chats(self):
+        other_chat = Chat.objects.create(application=self.application, chat_user_id=self.other_user_id)
+        self.create_link(other_chat, self.other_user_id)
+        self.create_link(self.deleted_chat, self.user_id)
+        self.create_link(self.chat, self.user_id, application=self.other_application)
+
+        page = self.page()
+
+        self.assertEqual(page["total"], 1)
+        item = page["records"][0]
+        self.assertEqual(item["link"], UUIDEncoder.encode(self.own_link.id))
+        self.assertEqual(item["chat_id"], self.chat.id)
+        self.assertEqual(item["abstract"], "产品介绍")
+        self.assertEqual(item["record_count"], 1)
+
+    def test_page_filters_by_abstract_and_orders_newest_first(self):
+        newer_chat = Chat.objects.create(application=self.application, abstract="价格说明", chat_user_id=self.user_id)
+        newer_link = self.create_link(newer_chat, self.user_id)
+
+        self.assertEqual(
+            [r["link"] for r in self.page()["records"]],
+            [UUIDEncoder.encode(newer_link.id), UUIDEncoder.encode(self.own_link.id)],
+        )
+        self.assertEqual([r["abstract"] for r in self.page(abstract="价格")["records"]], ["价格说明"])
+
+    def test_delete_removes_link_so_it_can_no_longer_be_opened(self):
+        link = UUIDEncoder.encode(self.own_link.id)
+
+        self.assertTrue(self.delete(link))
+
+        self.assertFalse(ChatShareLink.objects.filter(id=self.own_link.id).exists())
+        with self.assertRaises(AppApiException):
+            ChatShareLinkDetailSerializer(data={"link": link}).get_record_list()
+
+    def test_delete_rejects_link_of_another_user(self):
+        with self.assertRaises(AppApiException):
+            self.delete(UUIDEncoder.encode(self.own_link.id), user_id=self.other_user_id)
+
+        self.assertTrue(ChatShareLink.objects.filter(id=self.own_link.id).exists())
+
+    def test_delete_rejects_malformed_link(self):
+        with self.assertRaises(AppApiException):
+            self.delete("not-a-valid-link!")
