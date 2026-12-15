@@ -1944,6 +1944,9 @@ class DocumentSerializers(serializers.Serializer):
                 instance = request_serializer.validated_data
                 self.is_valid(raise_exception=True)
                 document_id_list = self.validate_document_ids(instance, "document_ids")
+                tag_ids = set(instance["tag_ids"])
+                if Tag.objects.filter(knowledge_id=self.data["knowledge_id"], id__in=tag_ids).count() != len(tag_ids):
+                    raise AppApiException(500, _("Tag id does not exist"))
             else:
                 document_id_list = instance.get("document_ids")
             tag_id_list = instance.get("tag_ids")
