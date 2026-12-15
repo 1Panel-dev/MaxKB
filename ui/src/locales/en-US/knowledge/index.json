@@ -120,6 +120,7 @@
     "title": "Export knowledge",
     "documentsExcel": "Export documents as Excel",
     "documentsZip": "Export documents as ZIP",
+    "imagesZip": "Export images as ZIP",
     "includeSourceFiles": "Include source files",
     "sourceFilesDescription": "Include the original files in the ZIP to restore file associations automatically on import. Leave this unchecked to export only the text."
   },

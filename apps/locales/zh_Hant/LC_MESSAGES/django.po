@@ -16435,3 +16435,34 @@ msgstr "聊天類型無效"
 #: apps/models_provider/serializers/model_serializer.py:366
 msgid "The API URL has changed. Please enter the credential again."
 msgstr "API URL 已修改，請重新輸入 API Key"
+
+
+#: apps/knowledge/services/image_archive.py
+msgid "There are no images to export"
+msgstr "目前知識庫沒有可導出的圖片"
+
+
+#: apps/knowledge/services/image_archive.py
+msgid "Invalid image ZIP. Upload a ZIP exported from the knowledge base."
+msgstr "圖片 ZIP 無效，請上傳知識庫導出的圖片 ZIP。"
+
+
+#: apps/knowledge/services/image_archive.py
+#, python-brace-format
+msgid "A maximum of {} images can be imported at a time from ZIP files"
+msgstr "包含 ZIP 的批次一次最多導入 {} 張圖片"
+
+
+#: apps/knowledge/views/image_document.py
+msgid "Export knowledge base images as ZIP"
+msgstr "導出知識庫圖片 ZIP"
+
+
+#: apps/resource_manage/views/image_document.py
+msgid "Export system knowledge base images as ZIP"
+msgstr "導出系統知識庫圖片 ZIP"
+
+
+#: apps/shared/views/shared_image_document.py
+msgid "Export shared knowledge base images as ZIP"
+msgstr "導出共享知識庫圖片 ZIP"

@@ -16693,3 +16693,34 @@ msgstr "Invalid chat type"
 #: apps/models_provider/serializers/model_serializer.py:366
 msgid "The API URL has changed. Please enter the credential again."
 msgstr "The API URL has changed. Please enter the credential again."
+
+
+#: apps/knowledge/services/image_archive.py
+msgid "There are no images to export"
+msgstr "There are no images to export"
+
+
+#: apps/knowledge/services/image_archive.py
+msgid "Invalid image ZIP. Upload a ZIP exported from the knowledge base."
+msgstr "Invalid image ZIP. Upload a ZIP exported from the knowledge base."
+
+
+#: apps/knowledge/services/image_archive.py
+#, python-brace-format
+msgid "A maximum of {} images can be imported at a time from ZIP files"
+msgstr "A maximum of {} images can be imported at a time from ZIP files"
+
+
+#: apps/knowledge/views/image_document.py
+msgid "Export knowledge base images as ZIP"
+msgstr "Export knowledge base images as ZIP"
+
+
+#: apps/resource_manage/views/image_document.py
+msgid "Export system knowledge base images as ZIP"
+msgstr "Export system knowledge base images as ZIP"
+
+
+#: apps/shared/views/shared_image_document.py
+msgid "Export shared knowledge base images as ZIP"
+msgstr "Export shared knowledge base images as ZIP"

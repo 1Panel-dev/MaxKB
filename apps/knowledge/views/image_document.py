@@ -3,8 +3,10 @@
 from common.auth import TokenAuth
 from common.auth.authentication import has_permissions
 from common.auth.constants.permission_constants import PermissionConstants
+from common.log.log import log
 from common.result import result
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
@@ -12,10 +14,31 @@ from rest_framework.views import APIView
 
 from knowledge.permissions import knowledge_permission
 from knowledge.api.document import ImageBatchCreateAPI, ImagePreviewAPI, ImagePreviewOperateAPI
+from knowledge.serializers.common import get_knowledge_operation_object
 from knowledge.serializers.image_document import ImageDocumentSerializers
 
 
 class ImageDocumentView:
+    class ExportImageZip(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            summary=_("Export knowledge base images as ZIP"),
+            parameters=ImagePreviewAPI.get_parameters(),
+            responses={(200, "application/zip"): OpenApiTypes.BINARY},
+            tags=[_("Knowledge Base/Images")],
+        )
+        @has_permissions(knowledge_permission(PermissionConstants.KNOWLEDGE_EXPORT))
+        @log(
+            menu="Knowledge Base",
+            operate="Export knowledge base images as ZIP",
+            get_operation_object=lambda r, keywords: get_knowledge_operation_object(keywords.get("knowledge_id")),
+        )
+        def get(self, request: Request, workspace_id: str, knowledge_id: str):
+            return ImageDocumentSerializers.Preview(
+                data={"workspace_id": workspace_id, "knowledge_id": knowledge_id, "user_id": request.user.id}
+            ).export_image_zip()
+
     class Preview(APIView):
         authentication_classes = [TokenAuth]
         parser_classes = [JSONParser]
