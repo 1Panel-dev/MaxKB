@@ -100,6 +100,8 @@ GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的
 部署时可通过配置项 `MCP_MAX_CONCURRENT_CALLS`（环境变量 `MAXKB_MCP_MAX_CONCURRENT_CALLS`）设置正整数上限。
 该上限只约束单次节点执行，不限制同时发起检索的用户数。
 
+工作流等待节点输出、AI 节点等待模型或工具调用、知识库等待嵌入模型时，当前线程会先归还
+处于自动提交状态的空闲数据库连接，后续查询按需重新获取。事务中的连接保留到事务结束。
 ## 验证
 
 `python apps/manage.py test knowledge.tests.retrieval.test_external_retrieval` 包含两个开关的组合和缺省值、

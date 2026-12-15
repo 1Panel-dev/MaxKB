@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import ValidationError
 
 from common.config.embedding_config import VectorStore
+from common.utils.thread_pool import release_connection_before_wait
 from knowledge.models import (
     Document,
     File,
@@ -62,6 +63,9 @@ def retrieve(knowledge_id, identity, data):
             image_inputs = load_image_query_inputs(data["image_list"], file_queryset=uploads)
         except QueryImageError as exc:
             raise ValidationError({"image_list": str(exc.message)}) from exc
+    if mode != SearchMode.keywords:
+        # 向量和混合检索会先请求嵌入模型，关键词检索直接使用数据库。
+        release_connection_before_wait()
     matches = VectorStore.get_embedding_vector().hit_test(
         data["query_text"],
         [str(knowledge.id)],

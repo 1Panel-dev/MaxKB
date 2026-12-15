@@ -10,6 +10,7 @@ from rest_framework import serializers
 from application.workflow.common import WorkflowType
 from application.workflow.i_node import INode
 from application.workflow.status import Status
+from common.utils.thread_pool import release_connection_before_wait
 from common.utils.tool_code import ToolExecutor
 from application.workflow.nodes.ai_chat_node.tools.mcp import get_referenced_mcp_tools
 
@@ -63,6 +64,7 @@ class McpNode(INode):
             async with client.session(mcp_server) as s:
                 return await s.call_tool(t, a)
 
+        release_connection_before_wait()
         res = asyncio.run(call_tool(mcp_tool, params))
         result = [content.text for content in res.content]
 
