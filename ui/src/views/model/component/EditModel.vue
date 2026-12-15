@@ -277,7 +277,7 @@ const open = (provider: Provider, model: Model) => {
     .getModelById(model.id, formLoading)
     .then((ok: any) => {
       modelValue.value = ok.data
-      //original_credential.value = { ...(ok.data.credential || {}) }
+      original_credential.value = { ...(ok.data.credential || {}) }
       ProviderApi.listModelType(model.provider, model_type_loading).then((ok) => {
         model_type_list.value = ok.data
         list_base_model(model.model_type)
@@ -299,7 +299,7 @@ const close = () => {
   base_form_data.value = { name: '', model_type: '', model_name: '' }
   dynamicsFormRef.value?.ruleFormRef?.resetFields()
   credential_form_data.value = {}
-  //original_credential.value = {}
+  original_credential.value = {}
   model_form_field.value = []
   base_model_list.value = []
   dialogVisible.value = false
