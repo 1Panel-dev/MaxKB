@@ -111,9 +111,11 @@ Admin 与 Chat 分别维护请求客户端和业务接口。
 
 ## 请求约定
 
-- `constants.ts` 统一导出 `ADMIN_API_BASE_PATH` 和 `CHAT_API_BASE_PATH`，分别优先读取
-  `window.MaxKB.prefix` 和 `window.MaxKB.chatPrefix`，再回退到 `VITE_BASE_PATH` 和各自默认路径；
-  去掉末尾斜杠后追加 `/api`。Admin、Chat 请求客户端和会话流式请求复用这些常量。
+- `constants.ts` 统一导出 `ADMIN_API_BASE_PATH` 和 `CHAT_API_BASE_PATH`，去掉末尾斜杠后追加 `/api`。
+  `ADMIN_API_BASE_PATH` 优先读取 `window.MaxKB.prefix`，再回退到 `VITE_BASE_PATH` 和 `/admin/`。
+  `CHAT_API_BASE_PATH` 按入口取值：Chat 入口（`VITE_APP_NAME=chat`）读取 `window.MaxKB.prefix`，
+  Admin 入口读取 `window.MaxKB.chatPrefix`，缺失时回退到 `/chat/`，不回退 `VITE_BASE_PATH`。
+  后端返回入口 HTML 时按 `CHAT_PATH` 改写这些运行时前缀。Admin、Chat 请求客户端和会话流式请求复用这些常量。
 - Admin 普通业务接口只声明相对资源路径，由 `core/request.ts` 的 Axios baseURL 处理部署前缀；
   流式接口显式传入对应的 API base 常量。
 - Admin Router 直接读取 `window.MaxKB` 运行时路径配置，请求客户端通过上述常量读取；`Window` 和
