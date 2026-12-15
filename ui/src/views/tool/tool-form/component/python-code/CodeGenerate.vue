@@ -11,7 +11,7 @@ import type {
   ToolInputField,
   ToolItem,
 } from '@/api/types'
-import { MODEL_STATUS } from '@/api/enums'
+import { MODEL_STATUS, TOOL_TYPE } from '@/api/enums'
 import ModelProviderApi from '@/api/admin/model-provider'
 import SystemResourceModelApi from '@/api/admin/system/resource-management/model'
 import SystemResourceToolApi from '@/api/admin/system/resource-management/tool/tool'
@@ -21,6 +21,7 @@ import ModelApi from '@/api/admin/workspace/model'
 import ToolApi from '@/api/admin/workspace/tool/tool'
 import GenerateContent from '@/components/business/generate-content/index.vue'
 import PythonCodeEditor from '@/components/codemirror-editor/python.vue'
+import { buildDataSourceGenerationContext } from './data-source-generation'
 import { MsgSuccess } from '@/utils/message'
 import { isSystemResource, isSystemSharedResource } from '@/utils/resource-context'
 
@@ -112,19 +113,24 @@ function loadModels() {
     })
 }
 
-// 生成上下文：打开时复制当前参数定义，关闭后清理模型配置。
+// 生成上下文：同一轮会话沿用打开弹窗时的提示词和参数定义。
+const prompt = ref(PROMPT_TEMPLATE)
 const initFieldList = ref<DynamicFormField[]>([])
 const inputFieldList = ref<ToolInputField[]>([])
 // 模型和参数就绪后允许提交，入口始终可打开。
 const generateDisabled = computed(() => !activeModelId.value || modelLoading.value || modelParamsLoading.value)
 
 function initGenerate() {
-  initFieldList.value = cloneDeep(props.toolForm?.init_field_list ?? [])
-  inputFieldList.value = cloneDeep(props.toolForm?.input_field_list ?? [])
+  const form = props.toolForm
+  const context = form?.tool_type === TOOL_TYPE.DATA_SOURCE ? buildDataSourceGenerationContext(form, code.value) : undefined
+  prompt.value = context?.prompt ?? PROMPT_TEMPLATE
+  initFieldList.value = context?.init_field_list ?? cloneDeep(form?.init_field_list ?? [])
+  inputFieldList.value = context?.input_field_list ?? cloneDeep(form?.input_field_list ?? [])
   return loadModels()
 }
 
 function resetData() {
+  prompt.value = PROMPT_TEMPLATE
   initFieldList.value = []
   inputFieldList.value = []
   activeModelId.value = ''
@@ -134,7 +140,7 @@ function resetData() {
 function requestGenerateCode(messages: ToolGenerateMessage[]) {
   const payload: ToolGenerateCodePayload = {
     messages,
-    prompt: PROMPT_TEMPLATE,
+    prompt: prompt.value,
     init_field_list: cloneDeep(initFieldList.value),
     input_field_list: cloneDeep(inputFieldList.value),
     model_id: activeModelId.value,
