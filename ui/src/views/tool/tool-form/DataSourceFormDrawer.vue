@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import type SystemResourceToolApi from '@/api/admin/system/resource-management/tool/tool'
 import type SystemSharedToolApi from '@/api/admin/system/shared-resources/tool/tool'
 import type ToolApi from '@/api/admin/workspace/tool/tool'
-import type { DynamicFormField, ToolInputField, ToolItem, ToolPayload } from '@/api/types'
+import type { DynamicFormField, ToolInputField, ToolItem } from '@/api/types'
 import type { FormInstance, FormRules } from 'element-plus'
 import { FILE_SOURCE_TYPE, TOOL_TYPE } from '@/api/enums'
 import FileApi from '@/api/admin/file'
@@ -36,6 +36,8 @@ const props = defineProps<{ api: typeof ToolApi | typeof SystemSharedToolApi | t
 const emit = defineEmits<{ closed: []; refresh: []; update: [tool: ToolItem] }>()
 
 interface DataSourceFormModel {
+  workspace_id?: string
+  tool_type: typeof TOOL_TYPE.DATA_SOURCE
   code: string
   desc: string
   icon: string
@@ -49,13 +51,15 @@ const codeTemplate = `def get_form_list(node, **kwargs):
     return []
 
 
-def get_file_list(**kwargs):
-    """返回可选择的文件列表。"""
+def get_file_list(current_node=None, **kwargs):
+    """返回根目录或当前目录下可供选择的文件和文件夹。"""
     pass
 
 
+# 逐个下载文件时，在此定义 get_download_file_list(**kwargs) 返回待下载项列表。
+# 直接返回文档时，省略该函数，并将 download 放在脚本末尾。
 def download(**kwargs):
-    """下载选中的文件。"""
+    """返回文档列表，或根据 kwargs["download_item"] 返回单个文件的 name 和 file_bytes。"""
     pass
 `
 const formRef = ref<FormInstance>()
@@ -64,7 +68,15 @@ const loading = ref(false)
 const formLoading = ref(false)
 const editId = ref<string>()
 const originalForm = ref('')
-const dataSourceForm = reactive<DataSourceFormModel>({ code: codeTemplate, desc: '', icon: '', init_field_list: [], input_field_list: [], name: '' })
+const dataSourceForm = reactive<DataSourceFormModel>({
+  tool_type: TOOL_TYPE.DATA_SOURCE,
+  code: codeTemplate,
+  desc: '',
+  icon: '',
+  init_field_list: [],
+  input_field_list: [],
+  name: '',
+})
 const formRules = computed<FormRules<DataSourceFormModel>>(() => ({
   code: [{ whitespace: true, required: true, message: t('tool.dataSource.code.requiredMessage'), trigger: 'blur' }],
   name: [{ whitespace: true, required: true, message: t('tool.dataSource.name.requiredMessage'), trigger: 'blur' }],
@@ -93,7 +105,8 @@ function handleSubmit() {
 
     return uploadIcon
       .then(() => {
-        const payload: ToolPayload = { ...cloneDeep(dataSourceForm), tool_type: TOOL_TYPE.DATA_SOURCE }
+        const payload = cloneDeep(dataSourceForm)
+        delete payload.workspace_id
         const request = currentEditId
           ? props.api.putTool(currentEditId, payload)
           : 'postTool' in props.api
@@ -118,6 +131,7 @@ function handleSubmit() {
 
 function fillDataSourceForm(tool: ToolItem) {
   Object.assign(dataSourceForm, {
+    workspace_id: tool.workspace_id,
     code: tool.code ?? codeTemplate,
     desc: tool.desc ?? '',
     icon: tool.icon ?? '',
@@ -230,7 +244,7 @@ defineExpose({ open })
 
       <InitFieldTable v-model="dataSourceForm.init_field_list" class="mb-6" />
       <InputFieldTable v-model="dataSourceForm.input_field_list" class="mb-6" />
-      <ToolCodeGenerate v-model="dataSourceForm.code" />
+      <ToolCodeGenerate v-model="dataSourceForm.code" :tool-form="dataSourceForm" show-generate />
     </el-form>
 
     <template #footer>
