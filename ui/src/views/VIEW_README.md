@@ -293,7 +293,8 @@ Workspace 共享保持只读，不装配导入 API。System 请求不依赖路�
 保留完整 id、key、value，不模拟多行保存。名称／值上限 64／128，提交清理可编辑文本并检查重复。
 `ButtonImportTags` 内聚 XLS／XLSX 导入及模板下载，失败保留文件。
 
-`AssociatedDocumentDrawer` 从上下文读取 Document API，按已关联／未关联切换，搜索与布尔启用筛选可组合；
+`AssociatedResourceDrawer` 从上下文读取 Document API，按已关联／未关联切换，搜索与布尔启用筛选可组合；
+文档和图片数量入口共用该抽屉，`open(tag, resourceType)` 默认文档，图片传 `image`，文案与查询类型同步切换。
 切换、分页和搜索清空选择，变更刷新数量，末页为空回退。
 文档 `DocumentTags`、标签 Drawer 和批量 Action 各自维护添加弹窗；添加候选仅取前 100 组并本地搜索，
 不禁选已关联值，后台去重。创建候选成功重载但不自动选择。删除仅解除文档关联，不删除知识库标签。

@@ -694,7 +694,7 @@ Workspace 共享仅有 `getProblemsPage`，不补造详情或写接口，不回�
 | putUnlinkTagDocuments       | PUT tag/<tagId>/docs_delete，`{ id_list }`，取消同一标签的文档关联                      |
 
 标签名称／值上限 64／128；导入第一行“标签、标签值”，空行跳过，所有工作表统一校验。
-关联文档复用 getDocumentPage，resource_type: document、tags: [tagId]；未关联另传 tag_exclude: true。
+关联文档和图片复用 getDocumentPage，resource_type 分别为 document／image、tags: [tagId]；未关联另传 tag_exclude: true。
 
 ### 工作空间共享资源查询
 
