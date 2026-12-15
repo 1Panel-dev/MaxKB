@@ -120,6 +120,7 @@
     "title": "导出知识库",
     "documentsExcel": "导出文档 Excel",
     "documentsZip": "导出文档 ZIP",
+    "imagesZip": "导出图片 ZIP",
     "includeSourceFiles": "同时导出源文件",
     "sourceFilesDescription": "勾选后将原始文件一并打包至 ZIP，导入时可自动恢复文件关联；不勾选，则仅导出文本内容。"
   },

@@ -293,7 +293,7 @@ Workspace、System 资源管理和 System 共享资源均在各自 `knowledge/kn
 
 `system/shared-resources/knowledge/knowledge.ts` 使用 `/system/shared/knowledge`，维护分页、详情、
 通用 / Web / 飞书 / 工作流创建、导入、删除、重新向量化、Web 同步、关联问题、分词索引、MCP
-配置与三种导出。工作流创建在 Workspace 与 System 共享范围均由同一个 Knowledge API 的
+配置与四种导出。工作流创建在 Workspace 与 System 共享范围均由同一个 Knowledge API 的
 `postKnowledgeWorkflow` 提交；工作流转换由各范围的 `knowledge.ts` 维护，
 `workspace/knowledge/workflow.ts` 仅维护已创建知识库的画布接口。System 共享范围没有工作空间文件夹或批量接口。复用创建入口
 和卡片 Action 时使用完整 Workspace / System 资源管理 / System 共享知识库 API 的联合类型，由页面显式传入当前范围的 API。
@@ -334,6 +334,9 @@ PUT `/<id>/document/batch_generate_related`，单项也传 document_id_list，�
 putKnowledgeKeywordIndex 通过 PUT tokenize 提交分词索引；MCP 配置查询见下文“知识库权限与详情范围”。
 exportKnowledgeExcel、exportKnowledgeZip、exportKnowledge 下载文档 Excel、带图片文档 ZIP、可导入知识库 ZIP；
 exportKnowledge 第三个参数为 withSourceFile，通过查询参数 with_source_file 传入是否包含源文件。
+通用和工作流知识库通过 exportKnowledgeImageZip 请求 GET `/<id>/export_image_zip`，下载独立图片 ZIP。
+包内 `manifest.json` 包含 version 和 images，按 path 对应 `images/` 中的原图，分别保留图片名称 name、
+原始文件名 file_name、分段标题 title 和正文 content。文档内嵌图仍随文档 ZIP 导出。
 postKnowledgeImport 以 FormData file、folder_id 上传，响应 knowledge_id、type。
 
 putKnowledge 更新通用字段，Workspace 飞书使用 putLarkKnowledge；编辑接口不允许修改文件夹。

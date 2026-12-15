@@ -120,6 +120,7 @@
     "title": "導出知識庫",
     "documentsExcel": "導出文檔 Excel",
     "documentsZip": "導出文檔 ZIP",
+    "imagesZip": "導出圖片 ZIP",
     "includeSourceFiles": "同時導出源文件",
     "sourceFilesDescription": "勾選後將原始文件一並打包至 ZIP，導入時可自動恢復文件關聯；不勾選，則僅導出文本內容。"
   },

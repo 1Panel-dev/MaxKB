@@ -5,6 +5,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
+from zipfile import ZipFile
 
 from common.exception.app_exception import AppApiException
 from django.test import SimpleTestCase
@@ -13,7 +14,7 @@ from PIL import Image
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from knowledge.api.document import ImageBatchCreateAPI
-from knowledge.models import AssetProcessStatus, DocumentResourceType, FileSourceType, Knowledge, KnowledgeType
+from knowledge.models import AssetProcessStatus, DocumentResourceType, File, FileSourceType, Knowledge, KnowledgeType
 from knowledge.serializers.image_document import ImagePreviewBatchCreateRequest
 from knowledge.services.document_strategy import normalize_document_strategy
 from knowledge.services.image_documents import ImageDocumentService
@@ -168,7 +169,8 @@ class ImageDocumentImportTests(SimpleTestCase):
         self.knowledge.file_count_limit = 1
         with self.assertRaises(AppApiException):
             self.service.import_previews(self.ids)
-        self.query.assert_not_called()
+        for file in self.files:
+            file.get_bytes.assert_not_called()
         self.knowledge.file_count_limit = 2
         self.files[0].get_bytes.return_value = self.content + b"a" * (1024 * 1024)
         with self.assertRaises(AppApiException):
@@ -190,14 +192,77 @@ class ImageDocumentImportTests(SimpleTestCase):
         self.assertEqual(len(result), 51)
         self.assertEqual([call.kwargs["meta"]["source_file_id"] for call in self.documents.call_args_list], ids)
 
-    def test_default_and_larger_configured_limits_reject_excess_before_file_lookup(self):
+    def test_default_and_larger_configured_limits_reject_loose_images_before_reading_bytes(self):
         for limit in (Knowledge().file_count_limit, 60):
             with self.subTest(limit=limit):
                 self.knowledge.file_count_limit = limit
+                files = [MagicMock(id=uuid4(), meta={}) for _ in range(limit + 1)]
+                self.query.return_value.filter.return_value.select_for_update.return_value.__iter__.return_value = files
                 with self.assertRaises(AppApiException):
-                    self.service.import_previews([str(uuid4()) for _ in range(limit + 1)])
+                    self.service.import_previews([file.id for file in files])
+                for file in files:
+                    file.get_bytes.assert_not_called()
+        self.documents.assert_not_called()
+
+    def test_absolute_import_limit_rejects_excess_before_file_lookup(self):
+        with patch("knowledge.services.image_documents.MAX_ARCHIVE_IMAGES", 2), self.assertRaises(AppApiException):
+            self.service.import_previews([str(uuid4()) for _ in range(3)])
         self.query.assert_not_called()
         self.documents.assert_not_called()
+
+    def test_zip_with_500_images_counts_as_one_upload_at_the_default_limit(self):
+        self.knowledge.file_count_limit = Knowledge().file_count_limit
+        self.assertLess(self.knowledge.file_count_limit, 500)
+        buffer = BytesIO()
+        images = []
+        with ZipFile(buffer, "w") as archive:
+            for index in range(1, 501):
+                path = f"images/{index:06d}.png"
+                archive.writestr(path, self.content)
+                images.append(
+                    {"path": path, "file_name": "same.png", "name": "same.png", "title": str(index), "content": "Body"}
+                )
+            archive.writestr("manifest.json", json.dumps({"version": 1, "images": images}))
+        source = File(id=uuid4(), file_name="images.zip", file_size=buffer.tell(), meta={"user_id": self.user_id})
+        saved = {}
+        lookups = []
+
+        def filter_files(*args, **kwargs):
+            rows = MagicMock()
+            if "id__in" in kwargs:
+                ids = kwargs["id__in"]
+                lookups.append(ids)
+                available = {str(source.id): source, **saved}
+                rows.select_for_update.return_value = [available[file_id] for file_id in reversed(ids)]
+            return rows
+
+        self.query.return_value.filter.side_effect = filter_files
+        with (
+            patch.object(source, "get_bytes", return_value=buffer.getvalue()) as read,
+            patch.object(
+                File, "save", autospec=True, side_effect=lambda file, data: saved.update({str(file.id): file})
+            ) as save,
+        ):
+            previews = self.service.generate_previews_by_file_ids([source.id])
+        read.assert_called_once_with()
+        self.assertEqual(save.call_count, 500)
+        self.assertEqual(len(previews), 500)
+        ids = [item["source_file_id"] for item in previews]
+        self.assertEqual(len(set(ids)), 500)
+        self.assertEqual(set(ids), set(saved))
+        self.assertTrue(all(file.file_name == "same.png" for file in saved.values()))
+        request = ImagePreviewBatchCreateRequest(data={"file_id_list": ids, "preview_list": previews})
+        self.assertTrue(request.is_valid(), request.errors)
+        self.assertEqual(len(request.validated_data["file_id_list"]), 500)
+        imported = self.service.import_previews(
+            request.validated_data["file_id_list"], preview_list=request.validated_data["preview_list"]
+        )
+        self.assertEqual(len(imported), 500)
+        self.assertEqual(lookups, [[str(source.id)], ids])
+        self.assertEqual([call.kwargs["meta"]["source_file_id"] for call in self.documents.call_args_list], ids)
+        self.assertEqual(
+            [call.kwargs["title"] for call in self.paragraphs.call_args_list], [str(i) for i in range(1, 501)]
+        )
 
     def test_batch_create_route_imports_uploaded_files_with_strategy_and_returns_document_list(self):
         path = f"/workspace/default/knowledge/{self.service.knowledge_id}/document/image/batch_create"

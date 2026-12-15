@@ -67,6 +67,10 @@ const exportKnowledgeZip = (knowledgeId: string, knowledgeName: string) => {
   return getExportFile(`${knowledgeName}.zip`, `${prefix}/${knowledgeId}/export_zip`)
 }
 
+/** 导出独立图片及其标题和分段正文。 */
+const exportKnowledgeImageZip = (knowledgeId: string, knowledgeName: string) =>
+  getExportFile(`${knowledgeName}_images.zip`, `${prefix}/${knowledgeId}/export_image_zip`)
+
 /** 导出可用于导入创建的知识库压缩包。 */
 const exportKnowledge = (knowledgeId: string, knowledgeName: string, withSourceFile: boolean) => {
   return getExportFile(`${knowledgeName}.zip`, `${prefix}/${knowledgeId}/export_knowledge`, { with_source_file: withSourceFile })
@@ -95,6 +99,7 @@ export default {
   putKnowledgeKeywordIndex,
   exportKnowledgeExcel,
   exportKnowledgeZip,
+  exportKnowledgeImageZip,
   exportKnowledge,
   deleteKnowledge,
   getAllKnowledge,

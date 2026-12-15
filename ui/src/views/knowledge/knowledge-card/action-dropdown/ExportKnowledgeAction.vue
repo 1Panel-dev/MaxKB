@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, inject, reactive, ref, useTemplateRef } from 'vue'
+import { computed, inject, ref, useTemplateRef } from 'vue'
 import { DROPDOWN_INJECTION_KEY } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import type SystemResourceKnowledgeApi from '@/api/admin/system/resource-management/knowledge/knowledge'
 import type SystemSharedKnowledgeApi from '@/api/admin/system/shared-resources/knowledge/knowledge'
 import type KnowledgeApi from '@/api/admin/workspace/knowledge/knowledge'
 import type { KnowledgeItem } from '@/api/types'
+import { KNOWLEDGE_TYPE } from '@/api/enums'
 
 defineOptions({ name: 'ExportKnowledgeAction' })
 const { t } = useI18n({ useScope: 'global' })
@@ -25,16 +26,21 @@ const exportTriggerRef = useTemplateRef<HTMLDivElement>('exportTriggerRef')
 const exportMenuContainer = computed(() => exportTriggerRef.value?.closest<HTMLElement>('.el-dropdown__popper'))
 
 /* 知识库导出菜单 */
-const exportOptions = reactive([
-  { label: computed(() => t('knowledge.export.documentsExcel')), method: 'exportKnowledgeExcel' },
-  { label: computed(() => t('knowledge.export.documentsZip')), method: 'exportKnowledgeZip' },
-  { label: computed(() => t('knowledge.export.title')), method: 'exportKnowledge' },
-] as const)
+const exportOptions = computed(() => {
+  const supportsImages = props.knowledge.type === KNOWLEDGE_TYPE.BASE || props.knowledge.type === KNOWLEDGE_TYPE.WORKFLOW
+  const options = [
+    { label: t('knowledge.export.documentsExcel'), method: 'exportKnowledgeExcel' },
+    { label: t('knowledge.export.documentsZip'), method: 'exportKnowledgeZip' },
+    { label: t('knowledge.export.imagesZip'), method: 'exportKnowledgeImageZip' },
+    { label: t('knowledge.export.title'), method: 'exportKnowledge' },
+  ] as const
+  return options.filter((option) => supportsImages || option.method !== 'exportKnowledgeImageZip')
+})
 
 const exportDialogVisible = ref(false)
 const withSourceFile = ref(false)
 
-function handleExportKnowledge(method: (typeof exportOptions)[number]['method']) {
+function handleExportKnowledge(method: (typeof exportOptions.value)[number]['method']) {
   if (loading.value) return
   if (method === 'exportKnowledge') {
     exportDialogVisible.value = true
