@@ -1,2 +1,5 @@
 # coding=utf-8
-from .portal import *
+from .category import PortalCategoryAPI
+from .portal import PortalAPI
+
+__all__ = ["PortalAPI", "PortalCategoryAPI"]

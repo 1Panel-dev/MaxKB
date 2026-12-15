@@ -16732,3 +16732,100 @@ msgstr "Export system knowledge base images as ZIP"
 #: apps/shared/views/shared_image_document.py
 msgid "Export shared knowledge base images as ZIP"
 msgstr "Export shared knowledge base images as ZIP"
+
+#: apps/portal/serializers/category.py
+msgid "Application IDs"
+msgstr "Application IDs"
+
+#: apps/portal/serializers/category.py
+msgid "Applications are already linked to this category"
+msgstr "Applications are already linked to this category"
+
+#: apps/portal/serializers/category.py
+msgid "Applications must be published and available on the portal"
+msgstr "Applications must be published and available on the portal"
+
+#: apps/portal/serializers/category.py
+msgid "Association status"
+msgstr "Association status"
+
+#: apps/portal/views/category.py
+msgid "Create portal categories"
+msgstr "Create portal categories"
+
+#: apps/portal/views/category.py
+msgid "Delete portal category"
+msgstr "Delete portal category"
+
+#: apps/portal/serializers/category.py
+msgid "Duplicate portal category IDs"
+msgstr "Duplicate portal category IDs"
+
+#: apps/portal/views/category.py
+msgid "Get applications in a portal category"
+msgstr "Get applications in a portal category"
+
+#: apps/chat/views/v3/portal.py
+#: apps/portal/views/category.py
+msgid "Get portal categories"
+msgstr "Get portal categories"
+
+#: apps/portal/views/category.py
+msgid "Get portal category options"
+msgstr "Get portal category options"
+
+#: apps/portal/serializers/category.py
+msgid "Keyword"
+msgstr "Keyword"
+
+#: apps/portal/views/category.py
+msgid "Link applications to a portal category"
+msgstr "Link applications to a portal category"
+
+#: apps/chat/serializers/portal.py
+msgid "Portal category ID"
+msgstr "Portal category ID"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category IDs"
+msgstr "Portal category IDs"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category IDs do not match the existing categories"
+msgstr "Portal category IDs do not match the existing categories"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category does not exist"
+msgstr "Portal category does not exist"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category name"
+msgstr "Portal category name"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category name already exists"
+msgstr "Portal category name already exists"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category name cannot be empty"
+msgstr "Portal category name cannot be empty"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category names"
+msgstr "Portal category names"
+
+#: apps/portal/views/category.py
+msgid "Rename portal category"
+msgstr "Rename portal category"
+
+#: apps/portal/serializers/category.py
+msgid "Search field"
+msgstr "Search field"
+
+#: apps/portal/views/category.py
+msgid "Sort portal categories"
+msgstr "Sort portal categories"
+
+#: apps/portal/views/category.py
+msgid "Unlink applications from a portal category"
+msgstr "Unlink applications from a portal category"

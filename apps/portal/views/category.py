@@ -1,0 +1,175 @@
+# coding=utf-8
+
+from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema
+from rest_framework.request import Request
+from rest_framework.views import APIView
+
+from common import result
+from common.auth import TokenAuth
+from common.auth.authentication import has_permissions
+from common.auth.constants.permission_constants import PermissionConstants
+from common.auth.constants.role_constants import RoleConstants
+from common.log.log import log
+from common.utils.common import query_params_to_single_dict
+from portal.api.category import PortalCategoryAPI
+from portal.serializers.category import (
+    PortalCategoryApplicationQuerySerializer,
+    PortalCategoryApplicationsSerializer,
+    PortalCategoryCreateSerializer,
+    PortalCategoryDeleteSerializer,
+    PortalCategoryListSerializer,
+    PortalCategoryOptionSerializer,
+    PortalCategoryRenameSerializer,
+    PortalCategorySortSerializer,
+)
+
+
+class PortalCategoryView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["GET"],
+        description=_("Get portal categories"),
+        summary=_("Get portal categories"),
+        operation_id=_("Get portal categories"),
+        parameters=PortalCategoryAPI.List.get_parameters(),
+        responses=PortalCategoryAPI.List.get_response(),
+        tags=[_("Portal")],
+    )
+    @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
+    def get(self, request: Request):
+        return result.success(
+            PortalCategoryListSerializer(data=query_params_to_single_dict(request.query_params)).list()
+        )
+
+    @extend_schema(
+        methods=["POST"],
+        description=_("Create portal categories"),
+        summary=_("Create portal categories"),
+        operation_id=_("Create portal categories"),
+        request=PortalCategoryAPI.Create.get_request(),
+        responses=PortalCategoryAPI.Create.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Create portal categories")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def post(self, request: Request):
+        return result.success(PortalCategoryCreateSerializer(data=request.data).insert())
+
+
+class PortalCategoryOptionView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["GET"],
+        description=_("Get portal category options"),
+        summary=_("Get portal category options"),
+        operation_id=_("Get portal category options"),
+        responses=PortalCategoryAPI.Options.get_response(),
+        tags=[_("Portal")],
+    )
+    def get(self, request: Request):
+        return result.success(PortalCategoryOptionSerializer().list())
+
+
+class PortalCategorySortView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["PUT"],
+        description=_("Sort portal categories"),
+        summary=_("Sort portal categories"),
+        operation_id=_("Sort portal categories"),
+        request=PortalCategoryAPI.Sort.get_request(),
+        responses=PortalCategoryAPI.Sort.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Sort portal categories")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def put(self, request: Request):
+        return result.success(PortalCategorySortSerializer(data=request.data).sort())
+
+
+class PortalCategoryOperateView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["PUT"],
+        description=_("Rename portal category"),
+        summary=_("Rename portal category"),
+        operation_id=_("Rename portal category"),
+        request=PortalCategoryAPI.Rename.get_request(),
+        responses=PortalCategoryAPI.Rename.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Rename portal category")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def put(self, request: Request, category_id: str):
+        return result.success(PortalCategoryRenameSerializer(data=request.data).edit(category_id))
+
+    @extend_schema(
+        methods=["DELETE"],
+        description=_("Delete portal category"),
+        summary=_("Delete portal category"),
+        operation_id=_("Delete portal category"),
+        responses=PortalCategoryAPI.Rename.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Delete portal category")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def delete(self, request: Request, category_id: str):
+        return result.success(PortalCategoryDeleteSerializer().delete(category_id))
+
+
+class PortalCategoryApplicationView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["GET"],
+        description=_("Get applications in a portal category"),
+        summary=_("Get applications in a portal category"),
+        operation_id=_("Get applications in a portal category"),
+        parameters=PortalCategoryAPI.Applications.get_parameters(),
+        responses=PortalCategoryAPI.Applications.get_response(),
+        tags=[_("Portal")],
+    )
+    @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
+    def get(self, request: Request, category_id: str):
+        return result.success(
+            PortalCategoryApplicationQuerySerializer(data=query_params_to_single_dict(request.query_params)).page(
+                category_id
+            )
+        )
+
+    @extend_schema(
+        methods=["POST"],
+        description=_("Link applications to a portal category"),
+        summary=_("Link applications to a portal category"),
+        operation_id=_("Link applications to a portal category"),
+        request=PortalCategoryAPI.ApplicationsOperate.get_request(),
+        responses=PortalCategoryAPI.ApplicationsOperate.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Link applications to a portal category")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def post(self, request: Request, category_id: str):
+        return result.success(PortalCategoryApplicationsSerializer(data=request.data).link(category_id))
+
+
+class PortalCategoryApplicationUnlinkView(APIView):
+    authentication_classes = [TokenAuth]
+
+    @extend_schema(
+        methods=["PUT"],
+        description=_("Unlink applications from a portal category"),
+        summary=_("Unlink applications from a portal category"),
+        operation_id=_("Unlink applications from a portal category"),
+        request=PortalCategoryAPI.ApplicationsOperate.get_request(),
+        responses=PortalCategoryAPI.ApplicationsOperate.get_response(),
+        tags=[_("Portal")],
+    )
+    @log(menu="Portal", operate="Unlink applications from a portal category")
+    @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
+    def put(self, request: Request, category_id: str):
+        return result.success(PortalCategoryApplicationsSerializer(data=request.data).unlink(category_id))

@@ -75,8 +75,20 @@ class PortalAPI(APIMixin):
                     location="query",
                     required=False,
                 ),
+                OpenApiParameter(
+                    name="category_id",
+                    description="门户分类ID",
+                    type=OpenApiTypes.UUID,
+                    location="query",
+                    required=False,
+                ),
             ]
 
+        @staticmethod
+        def get_response():
+            return DefaultResultSerializer
+
+    class Category(APIMixin):
         @staticmethod
         def get_response():
             return DefaultResultSerializer

@@ -12,12 +12,14 @@ from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from application.models import Application, Chat
+from application.models import Chat
 from application.models.application_access_token import ApplicationAccessToken
 from common.auth.handle.impl.chat_user_token import login_type_list
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.db.search import page_search
+from portal.serializers.application import on_portal_applications
+from portal.serializers.category import get_portal_category_tabs
 from system_manage.models.chat_user import (
     ChatUser,
     ResourceChatUserAuthorize,
@@ -85,11 +87,7 @@ class PortalApplicationAuthMixin:
         # 非登录用户、或登录方式无效时，仅返回匿名（公开）应用
         invalid_login_type = check_login_type and (not login_type or login_type.upper() not in login_type_list)
         if invalid_login_type or not ChatUser.objects.filter(id=user_id).exists():
-            return (
-                Application.objects.filter(is_publish=True, is_portal=True)
-                .filter(Exists(public_apps))
-                .values_list("id", flat=True)
-            )
+            return on_portal_applications().filter(Exists(public_apps)).values_list("id", flat=True)
         # 登录认证应用：登录会话需要应用的登录方式包含当前登录方式（与 chat_user_token.get_auth 保持一致）
         authed_token_exists = ApplicationAccessToken.objects.filter(
             application_id=OuterRef("id"),
@@ -110,7 +108,7 @@ class PortalApplicationAuthMixin:
             user_group_id__in=user_groups,
         )
         return (
-            Application.objects.filter(is_publish=True, is_portal=True)
+            on_portal_applications()
             .filter(Exists(public_apps) | (Exists(authed_token_exists) & (Exists(direct_auth) | Exists(group_auth))))
             .values_list("id", flat=True)
         )
@@ -133,13 +131,27 @@ class PortalApplicationSerializer(serializers.Serializer):
         name = serializers.CharField(
             required=False, allow_blank=True, label=_("Application Name"), help_text=_("Application name")
         )
+        category_id = serializers.UUIDField(
+            required=False,
+            allow_null=True,
+            label=_("Portal category ID"),
+            help_text=_("Portal category ID"),
+        )
+
+        def to_internal_value(self, data):
+            if isinstance(data, dict) and isinstance(data.get("category_id"), str) and not data["category_id"].strip():
+                data = {**data, "category_id": None}
+            return super().to_internal_value(data)
 
         def get_query_set(self):
-            queryset = Application.objects.filter(is_publish=True, is_portal=True)
+            queryset = on_portal_applications()
             name = self.data.get("name")
             if name:
                 queryset = queryset.filter(name__icontains=name)
-            return queryset.order_by("-create_time")
+            category_id = self.data.get("category_id")
+            if category_id:
+                queryset = queryset.filter(portal_category_relations__category_id=category_id).distinct()
+            return queryset.order_by("-create_time", "id")
 
         def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):
             if with_valid:
@@ -154,6 +166,12 @@ class PortalApplicationSerializer(serializers.Serializer):
                 queryset,
                 post_records_handler=lambda app: ApplicationResponseSerializer(app).data,
             )
+
+
+class PortalCategoryQuerySerializer(PortalApplicationAuthMixin, serializers.Serializer):
+    def list(self, user_id, login_type=None, check_login_type=True):
+        authorized_application_ids = self.get_authorized_application_ids(user_id, login_type, check_login_type)
+        return get_portal_category_tabs(authorized_application_ids)
 
 
 def get_recent_chats_map(user_id, application_ids, limit=5):
@@ -189,15 +207,13 @@ class PortalHistoricalConversationSerializer(serializers.Serializer):
 
         def get_query_set(self, user_id, login_type, check_login_type=True):
             # 主表是应用：返回用户有权限访问的已发布门户应用
-            queryset = Application.objects.filter(
-                is_publish=True,
-                is_portal=True,
-                id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type),
+            queryset = on_portal_applications().filter(
+                id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type)
             )
             name = self.data.get("name")
             if name:
                 queryset = queryset.filter(name__icontains=name)
-            return queryset.order_by("-create_time")
+            return queryset.order_by("-create_time", "id")
 
         def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):
             if with_valid:
