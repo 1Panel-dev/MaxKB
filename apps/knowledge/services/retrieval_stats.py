@@ -60,6 +60,18 @@ def get_recall_tracker(owner) -> dict:
     return tracker
 
 
+def _increment_hits(model, ids, recalled_at, **filters):
+    if not ids:
+        return
+    rows = QuerySet(model).filter(id__in=ids, **filters)
+    if len(ids) > 1:
+        # 并发召回的结果集可能部分重叠。IN 列表的顺序不能控制 PostgreSQL 的加锁顺序，
+        # 在同一条 UPDATE 的子查询里按主键锁行，避免按不同的扫描顺序相互等待。
+        ordered_ids = rows.order_by("pk").select_for_update(no_key=True).values("pk")
+        rows = QuerySet(model).filter(pk__in=ordered_ids)
+    rows.update(hit_num=F("hit_num") + 1, last_hit_time=recalled_at)
+
+
 def record_recall(recall_items: Iterable, tracker: dict | None = None, recalled_at=None) -> None:
     recall_items = list(recall_items or [])
     paragraph_ids, problem_mapping_ids = collect_recall_source_ids(recall_items)
@@ -90,19 +102,10 @@ def record_recall(recall_items: Iterable, tracker: dict | None = None, recalled_
     recalled_at = recalled_at or timezone.now()
 
     with transaction.atomic():
-        if existing_paragraph_ids:
-            QuerySet(Paragraph).filter(id__in=existing_paragraph_ids).update(
-                hit_num=F("hit_num") + 1, last_hit_time=recalled_at
-            )
-        if document_ids:
-            QuerySet(Document).filter(id__in=document_ids).update(hit_num=F("hit_num") + 1, last_hit_time=recalled_at)
-        if problem_ids:
-            QuerySet(Problem).filter(id__in=problem_ids).update(hit_num=F("hit_num") + 1, last_hit_time=recalled_at)
-        if asset_ids:
-            QuerySet(ParagraphAsset).filter(
-                id__in=asset_ids,
-                paragraph_id__in=recalled_paragraph_ids,
-            ).update(hit_num=F("hit_num") + 1, last_hit_time=recalled_at)
+        _increment_hits(Paragraph, existing_paragraph_ids, recalled_at)
+        _increment_hits(Document, document_ids, recalled_at)
+        _increment_hits(Problem, problem_ids, recalled_at)
+        _increment_hits(ParagraphAsset, asset_ids, recalled_at, paragraph_id__in=recalled_paragraph_ids)
 
 
 def record_recall_safely(recall_items: Iterable, tracker: dict | None = None) -> None:
