@@ -17,6 +17,7 @@ from typing import List, Dict
 from django.utils.translation import gettext as _
 from common.exception.app_exception import AppApiException
 from common.utils.common import group_by
+from common.utils.thread_pool import release_connection_before_wait
 
 
 class Node:
@@ -319,6 +320,8 @@ class AsyncRunner:
         if threading.current_thread() is loop._thread:
             # 在常驻循环线程内同步等待自身会死锁;协程内应直接 await
             raise RuntimeError("AsyncRunner.run_async cannot be called from the shared event loop thread")
+        # 工具和模型配置已读取完毕，回调本机知识库的 MCP 请求还需要从同一个池取连接。
+        release_connection_before_wait()
         future = asyncio.run_coroutine_threadsafe(self._run(async_factory), loop)
         try:
             # 取消时任务先在循环内执行完 finally 清理(落盘已累积内容、关闭流),再以 CancelledError 结束

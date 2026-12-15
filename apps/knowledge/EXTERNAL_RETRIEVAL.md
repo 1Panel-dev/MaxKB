@@ -93,6 +93,13 @@ similarity 为 0–1（默认 0），search_mode 支持 embedding、keywords、b
 提供 initialize、ping、tools/list、tools/call；通知返回 202，不执行工具。不建立持久会话，
 GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的请求须与当前服务同源。
 
+在 MaxKB 的 AI 对话节点中，同一次节点执行对每个 MCP 服务只初始化一次客户端会话，
+工具发现和后续调用共用该会话。启用沙箱时也复用对应的代理进程。节点结束或取消后释放会话，
+不同节点执行之间不共享会话。知识库服务仍会对每个请求独立鉴权。
+单次节点执行对每个服务默认最多同时调用 4 次，超出的调用排队等待。
+部署时可通过配置项 `MCP_MAX_CONCURRENT_CALLS`（环境变量 `MAXKB_MCP_MAX_CONCURRENT_CALLS`）设置正整数上限。
+该上限只约束单次节点执行，不限制同时发起检索的用户数。
+
 ## 验证
 
 `python apps/manage.py test knowledge.tests.retrieval.test_external_retrieval` 包含两个开关的组合和缺省值、

@@ -9,7 +9,13 @@
 
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
+
+
+def release_connection_before_wait():
+    """等待工作流或外部服务前归还当前线程的空闲连接，不新建连接或打断事务。"""
+    if connection.connection is not None and not connection.in_atomic_block and connection.get_autocommit():
+        connection.close()
 
 
 def await_complete_or_cancel(done_event, cancel_event, on_cancel):
@@ -35,7 +41,7 @@ def await_complete_or_cancel(done_event, cancel_event, on_cancel):
 
 
 def run_db_task(fn, *args, **kwargs):
-    """在单线程写入器上执行 DB 任务;结束后归还该线程的 DB 连接,避免常驻连接老化/锁残留。"""
+    """工作线程没有 Django 请求结束信号，任务结束时主动清理数据库连接。"""
     try:
         return fn(*args, **kwargs)
     finally:

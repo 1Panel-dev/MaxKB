@@ -134,24 +134,27 @@ async def remote_transport(bootstrap):
                 yield read, write
 
 
-async def forward(source, destination, cancel_scope):
+async def forward(source, destination, cancel_scope, remote=False):
     try:
         async for message in source:
             if isinstance(message, Exception):
                 raise message
             await destination.send(message)
+        if remote:
+            # A remote EOF must also stop the SDK reader waiting on stdin.
+            raise anyio.EndOfStream
     finally:
         cancel_scope.cancel()
 
 
 async def proxy():
-    async with stdio_server(stdin=PipeInput(), stdout=PipeOutput()) as (local_read, local_write):
+    async with stdio_server(stdin=PipeInput(), stdout=PipeOutput()) as (local_read, local_write), local_write:
         with anyio.fail_after(30):
             first = await local_read.receive()
             bootstrap = extract_bootstrap(first)
         async with remote_transport(bootstrap) as (remote_read, remote_write):
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(forward, remote_read, local_write, tasks.cancel_scope)
+                tasks.start_soon(forward, remote_read, local_write, tasks.cancel_scope, True)
                 await remote_write.send(first)
                 tasks.start_soon(forward, local_read, remote_write, tasks.cancel_scope)
 
