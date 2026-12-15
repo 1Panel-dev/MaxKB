@@ -3,16 +3,26 @@ import shlex
 from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from django.test import RequestFactory, SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import resolve
 from rest_framework.exceptions import ValidationError
 
 from common.auth.constants.permission_constants import PermissionConstants
 from chat.mcp import knowledge as knowledge_mcp
 from chat.views.v3 import knowledge as views
-from knowledge.models import DocumentResourceType, Knowledge, KnowledgeType, SourceType
+from knowledge.models import (
+    Document,
+    DocumentResourceType,
+    Knowledge,
+    KnowledgeType,
+    Paragraph,
+    ParagraphAsset,
+    Problem,
+    ProblemParagraphMapping,
+    SourceType,
+)
 from knowledge.serializers.external_retrieval import (
     ExternalServiceSerializer,
     ExternalServiceSettings,
@@ -376,6 +386,7 @@ class RetrievalCoreTests(SimpleTestCase):
         self.vector = self.stack.enter_context(patch.object(core.VectorStore, "get_embedding_vector"))
         self.documents = self.stack.enter_context(patch.object(core.Document, "objects"))
         self.paragraphs = self.stack.enter_context(patch.object(core.Paragraph, "objects"))
+        self.paragraphs.select_related.return_value.only.return_value = self.paragraphs.select_related.return_value
         self.paragraphs.select_related.return_value.exclude.return_value = self.paragraphs.select_related.return_value
         self.paragraphs.select_related.return_value.filter.return_value = [
             SimpleNamespace(
@@ -437,6 +448,66 @@ class RetrievalCoreTests(SimpleTestCase):
             self.retrieve()
         release.assert_called_once_with()
         self.stats.assert_not_called()
+
+
+class RetrievalSourceTests(TestCase):
+    def setUp(self):
+        self.kb = Knowledge.objects.create(name="manual")
+        self.doc = Document.objects.create(knowledge=self.kb, name="guide", char_length=100)
+        self.problem = Problem.objects.create(knowledge=self.kb, content="question")
+        self.vector = self.enterContext(patch.object(core.VectorStore, "get_embedding_vector")).return_value
+        self.stats = self.enterContext(patch.object(core, "record_recall_safely"))
+        self.enterContext(patch.object(core, "authorize_external", return_value=self.kb))
+
+    def source_hit(self, kind):
+        paragraph = Paragraph.objects.create(knowledge=self.kb, document=self.doc, content="answer")
+        fields = dict(knowledge=self.kb, document=self.doc, paragraph=paragraph)
+        if kind == SourceType.PROBLEM:
+            source = ProblemParagraphMapping.objects.create(problem=self.problem, **fields)
+        else:
+            source = ParagraphAsset.objects.create(file_id=uuid4(), **fields)
+        return {"paragraph_id": str(paragraph.id), "source_type": kind.value, "source_id": str(source.id)}
+
+    def retrieve(self, matches, queries):
+        self.vector.hit_test.return_value = matches
+        # Inactive documents, joined paragraphs and at most one lookup for each referenced source type.
+        with self.assertNumQueries(queries):
+            return core.retrieve(
+                str(self.kb.id), access.RetrievalIdentity(), {"query_text": "text", "search_mode": "keywords"}
+            )["hits"]
+
+    def test_problem_only_retrieval_uses_one_mapping_query_and_no_asset_query(self):
+        matches = [self.source_hit(SourceType.PROBLEM) for _ in range(5)]
+        hits = self.retrieve(matches, queries=3)
+        self.assertEqual([hit["source_id"] for hit in hits], [hit["source_id"] for hit in matches])
+
+    def test_problem_and_image_sources_are_batched_and_keep_retrieval_order(self):
+        problems = [self.source_hit(SourceType.PROBLEM) for _ in range(3)]
+        images = [self.source_hit(SourceType.IMAGE) for _ in range(2)]
+        expected = [images[1], problems[2], images[0], problems[0], problems[1]]
+        hits = self.retrieve([*expected, images[1]], queries=4)
+        self.assertEqual([hit["source_id"] for hit in hits], [hit["source_id"] for hit in expected])
+        self.assertTrue(all(hit["citation"]["document_name"] == "guide" for hit in hits))
+        self.stats.assert_called_once_with(expected)
+
+    def test_mismatched_and_missing_sources_do_not_hide_a_later_valid_hit(self):
+        first = self.source_hit(SourceType.PROBLEM)
+        second = self.source_hit(SourceType.IMAGE)
+        wrong_doc = self.source_hit(SourceType.PROBLEM)
+        wrong_kb = self.source_hit(SourceType.IMAGE)
+        ProblemParagraphMapping.objects.filter(id=wrong_doc["source_id"]).update(document_id=uuid4())
+        ParagraphAsset.objects.filter(id=wrong_kb["source_id"]).update(knowledge_id=uuid4())
+        matches = [
+            {**first, "paragraph_id": second["paragraph_id"]},
+            {**second, "source_id": str(uuid4())},
+            wrong_doc,
+            wrong_kb,
+            first,
+            second,
+        ]
+        hits = self.retrieve(matches, queries=4)
+        self.assertEqual([hit["source_id"] for hit in hits], [first["source_id"], second["source_id"]])
+        self.stats.assert_called_once_with([first, second])
 
 
 class RetrievalAuthenticationTests(SimpleTestCase):
