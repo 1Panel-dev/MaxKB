@@ -32,6 +32,11 @@
       "related": "已關聯文檔",
       "unrelated": "未關聯文檔"
     },
+    "images": {
+      "title": "關聯圖片",
+      "related": "已關聯圖片",
+      "unrelated": "未關聯圖片"
+    },
     "import": {
       "title": "導入標籤",
       "downloadTemplate": "下載模板",

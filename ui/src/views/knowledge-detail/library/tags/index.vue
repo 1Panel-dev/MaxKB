@@ -2,11 +2,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import type { KnowledgeTagGroup, KnowledgeTagUpdatePayload } from '@/api/types'
+import type { DocumentResourceType, KnowledgeTagGroup, KnowledgeTagUpdatePayload } from '@/api/types'
 import type { ResourceDetailPageProps } from '@/layout/ResourceDetailLayout.vue'
 import type { TableColumnCtx } from 'element-plus'
+import { DOCUMENT_RESOURCE_TYPE, KNOWLEDGE_TYPE } from '@/api/enums'
 import { useKnowledgeDetailContext } from '@/views/knowledge-detail/context'
-import AssociatedDocumentDrawer from './AssociatedDocumentDrawer.vue'
+import AssociatedResourceDrawer from './AssociatedResourceDrawer.vue'
 import ButtonImportTags from './components/ButtonImportTags.vue'
 import CreateTagDialog from './components/CreateTagDialog.vue'
 import EditTagDialog from './components/EditTagDialog.vue'
@@ -33,10 +34,11 @@ function knowledgeTagPermission(method: KnowledgeTagPermissionMethod): boolean {
 
 interface TagTableRow extends KnowledgeTagUpdatePayload {
   doc_count?: number
+  image_count?: number
   rowspan: number
 }
 
-const { resourceApi } = useKnowledgeDetailContext()
+const { knowledge, resourceApi } = useKnowledgeDetailContext()
 const route = useRoute()
 const knowledgeId = computed(() => String(route.params.knowledgeId ?? ''))
 const loading = ref(false)
@@ -124,7 +126,7 @@ function handleCellLeave() {
 /* 共用创建、编辑弹窗和关联文档抽屉。 */
 const createTagRef = ref<InstanceType<typeof CreateTagDialog>>()
 const editTagRef = ref<InstanceType<typeof EditTagDialog>>()
-const associatedDocumentRef = ref<InstanceType<typeof AssociatedDocumentDrawer>>()
+const associatedResourceRef = ref<InstanceType<typeof AssociatedResourceDrawer>>()
 
 function handleOpenCreateTag() {
   createTagRef.value?.open()
@@ -142,8 +144,8 @@ function handleOpenEditTagValue(row: TagTableRow) {
   editTagRef.value?.open(row, 'value')
 }
 
-function handleOpenTagDocuments(row: TagTableRow) {
-  associatedDocumentRef.value?.open({ id: row.id, key: row.key, value: row.value })
+function handleOpenAssociatedResource(row: TagTableRow, resourceType: DocumentResourceType = DOCUMENT_RESOURCE_TYPE.DOCUMENT) {
+  associatedResourceRef.value?.open({ id: row.id, key: row.key, value: row.value }, resourceType)
 }
 
 /* 删除只确定后提交，标签删除与文档取消关联使用不同接口。 */
@@ -256,8 +258,21 @@ onMounted(() => {
     <el-table-column prop="doc_count" :label="t('knowledge.tags.documents.related')" min-width="140">
       <template #default="{ row }: { row: TagTableRow }">
         <!-- 查看标签关联文档 -->
-        <el-button type="primary" link class="mk-link" @click="handleOpenTagDocuments(row)">
+        <el-button type="primary" link class="mk-link" @click="handleOpenAssociatedResource(row)">
           {{ row.doc_count ?? 0 }}
+        </el-button>
+      </template>
+    </el-table-column>
+    <el-table-column
+      v-if="knowledge?.type === KNOWLEDGE_TYPE.BASE || knowledge?.type === KNOWLEDGE_TYPE.WORKFLOW"
+      prop="image_count"
+      :label="t('knowledge.tags.images.related')"
+      min-width="140"
+    >
+      <template #default="{ row }: { row: TagTableRow }">
+        <!-- 查看标签关联图片 -->
+        <el-button type="primary" link class="mk-link" @click="handleOpenAssociatedResource(row, DOCUMENT_RESOURCE_TYPE.IMAGE)">
+          {{ row.image_count ?? 0 }}
         </el-button>
       </template>
     </el-table-column>
@@ -288,5 +303,5 @@ onMounted(() => {
   </MkTable>
   <CreateTagDialog ref="createTagRef" :api="resourceApi.tags" :knowledge-id="knowledgeId" @refresh="loadTags" />
   <EditTagDialog ref="editTagRef" :api="resourceApi.tags" :knowledge-id="knowledgeId" @refresh="loadTags" />
-  <AssociatedDocumentDrawer ref="associatedDocumentRef" :tags-api="resourceApi.tags" :knowledge-id="knowledgeId" @refresh="loadTags" />
+  <AssociatedResourceDrawer ref="associatedResourceRef" :tags-api="resourceApi.tags" :knowledge-id="knowledgeId" @refresh="loadTags" />
 </template>

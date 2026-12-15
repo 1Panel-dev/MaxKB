@@ -2,8 +2,10 @@
 import { computed, ref } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
-import type { Dict, DocumentItem, KnowledgeTagUpdatePayload } from '@/api/types'
+import type { Dict, DocumentItem, DocumentResourceType, KnowledgeTagUpdatePayload } from '@/api/types'
+import { DOCUMENT_RESOURCE_TYPE } from '@/api/enums'
 import { useKnowledgeDetailContext } from '@/views/knowledge-detail/context'
+import { getFileUrl } from '@/utils/common'
 import { getFileIconUrl } from '@/utils/icon'
 import { MsgSuccess } from '@/utils/message'
 import { isSystemResource, isSystemSharedResource, isWorkspaceSharedResource } from '@/utils/resource-context'
@@ -22,7 +24,7 @@ function knowledgeDocPermission(method: KnowledgeDocPermissionMethod): boolean {
   return Boolean(perm.knowledge.workspace[method](props.knowledgeId))
 }
 
-defineOptions({ name: 'TagDocumentDrawer' })
+defineOptions({ name: 'AssociatedResourceDrawer' })
 const { t } = useI18n({ useScope: 'global' })
 
 const props = defineProps<{ knowledgeId: string; tagsApi: ReturnType<typeof useKnowledgeDetailContext>['resourceApi']['tags'] }>()
@@ -32,7 +34,15 @@ const { resourceApi } = useKnowledgeDetailContext()
 const visible = ref(false)
 const loading = ref(false)
 const currentTag = ref<KnowledgeTagUpdatePayload>()
-const title = computed(() => (currentTag.value ? `${currentTag.value.key}—${currentTag.value.value}` : t('knowledge.tags.documents.title')))
+const resourceType = ref<DocumentResourceType>(DOCUMENT_RESOURCE_TYPE.DOCUMENT)
+const isImage = computed(() => resourceType.value === DOCUMENT_RESOURCE_TYPE.IMAGE)
+const title = computed(() =>
+  currentTag.value
+    ? `${currentTag.value.key}—${currentTag.value.value}`
+    : isImage.value
+      ? t('knowledge.tags.images.title')
+      : t('knowledge.tags.documents.title'),
+)
 const activeTab = ref<'linked' | 'unlinked'>('linked')
 const searchName = ref('')
 const documentActiveOptions = computed(() => [
@@ -45,13 +55,19 @@ const paginationConfig = ref({ currentPage: 1, pageSize: 20, total: 0 })
 const documentTableRef = ref<{ clearSelection: () => void }>()
 const selectedDocuments = ref<DocumentItem[]>([])
 
+function getThumbnailUrl(document: DocumentItem) {
+  const fileId = document.meta?.source_file_id
+  if (!fileId || typeof fileId !== 'string') return undefined
+  return `${getFileUrl(fileId)}?variant=thumbnail&v=0`
+}
+
 /* 两个页签复用同一文档查询，未关联页通过 tag_exclude 排除当前标签。 */
 function loadDocuments(): Promise<void> {
   if (!currentTag.value) return Promise.resolve()
   clearSelection()
   loading.value = true
   const query: Dict<unknown> = {
-    resource_type: 'document',
+    resource_type: resourceType.value,
     tags: [currentTag.value.id],
     is_active: selectedDocumentActive.value ?? undefined,
     ...(activeTab.value === 'unlinked' ? { tag_exclude: true } : {}),
@@ -79,8 +95,9 @@ function loadDocuments(): Promise<void> {
     })
 }
 
-function open(tag: KnowledgeTagUpdatePayload) {
+function open(tag: KnowledgeTagUpdatePayload, type: DocumentResourceType = DOCUMENT_RESOURCE_TYPE.DOCUMENT) {
   currentTag.value = cloneDeep(tag)
+  resourceType.value = type
   visible.value = true
   return loadDocuments()
 }
@@ -153,8 +170,8 @@ defineExpose({ open })
   <MkDrawer v-model="visible" :title="title" size="840" @closed="resetData">
     <div class="flex-column gap-4" :inert="loading">
       <el-tabs v-model="activeTab" :before-leave="() => !loading" @tab-change="handleTabChange">
-        <el-tab-pane :label="t('knowledge.tags.documents.related')" name="linked" />
-        <el-tab-pane :label="t('knowledge.tags.documents.unrelated')" name="unlinked" />
+        <el-tab-pane :label="isImage ? t('knowledge.tags.images.related') : t('knowledge.tags.documents.related')" name="linked" />
+        <el-tab-pane :label="isImage ? t('knowledge.tags.images.unrelated') : t('knowledge.tags.documents.unrelated')" name="unlinked" />
       </el-tabs>
       <div class="flex-between gap-3">
         <!-- 批量关联或取消关联文档 -->
@@ -174,10 +191,19 @@ defineExpose({ open })
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="40" />
-        <el-table-column prop="name" :label="t('knowledge.document.name.label')" min-width="200">
+        <el-table-column prop="name" :label="isImage ? t('knowledge.image.name.label') : t('knowledge.document.name.label')" min-width="200">
           <template #default="{ row }: { row: DocumentItem }">
             <div class="flex-align-center gap-2">
-              <img :src="getFileIconUrl(row.name)" alt="" class="size-5 shrink-0" />
+              <el-image
+                v-if="isImage"
+                class="size-7.5 shrink-0"
+                :src="getThumbnailUrl(row)"
+                :alt="row.name"
+                fit="cover"
+                loading="lazy"
+                decoding="async"
+              />
+              <img v-else :src="getFileIconUrl(row.name)" alt="" class="size-5 shrink-0" />
               <span class="truncate" :title="row.name">{{ row.name }}</span>
             </div>
           </template>

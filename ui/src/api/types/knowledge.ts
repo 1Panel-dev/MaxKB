@@ -63,7 +63,7 @@ export interface KnowledgeDetail extends KnowledgeItem {
 /** 按标签名称分组的知识库标签。 */
 export interface KnowledgeTagGroup {
   key: string
-  values: { id: string; value: string; doc_count?: number; create_time: string; update_time: string }[]
+  values: { id: string; value: string; doc_count?: number; image_count?: number; create_time: string; update_time: string }[]
 }
 
 /** 创建知识库标签的名称和值。 */

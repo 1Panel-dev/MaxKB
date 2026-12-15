@@ -32,6 +32,11 @@
       "related": "Related documents",
       "unrelated": "Unrelated documents"
     },
+    "images": {
+      "title": "Related images",
+      "related": "Related images",
+      "unrelated": "Unrelated images"
+    },
     "import": {
       "title": "Import tags",
       "downloadTemplate": "Download template",
