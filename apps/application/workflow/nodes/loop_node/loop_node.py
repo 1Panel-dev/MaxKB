@@ -18,8 +18,10 @@ from application.workflow.loop_workflow_manage import LoopWorkFlowManage, get_lo
 from application.workflow.message.struct.content import Position
 from application.workflow.status import Status
 from common.exception.app_exception import AppApiException
+from common.utils.logger import maxkb_logger
+from maxkb.const import CONFIG
 
-MAX_LOOP_COUNT = 500
+DEFAULT_MAX_LOOP_COUNT = 500
 # 本节点自身写入上下文的 key;循环变量也存放在本节点的上下文里,不能与它们重名
 LOOP_RESERVED_FIELDS = ("index", "item", "last_context", "error_message", "exception_message")
 
@@ -65,6 +67,23 @@ def _generate_loop_number(number, start_index=0):
 
 def _generate_loop_array(array, start_index=0):
     return iter([(item, i) for i, item in enumerate(array) if i >= start_index])
+
+
+def get_max_loop_count():
+    """
+    无限循环的最大执行次数,环境变量 MAXKB_WORKFLOW_LOOP_NODE_MAX_LOOP_COUNT,非法值回退为默认值
+    """
+    value = CONFIG.get("WORKFLOW_LOOP_NODE_MAX_LOOP_COUNT", DEFAULT_MAX_LOOP_COUNT)
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        count = 0
+    if count <= 0:
+        maxkb_logger.warning(
+            f"Invalid WORKFLOW_LOOP_NODE_MAX_LOOP_COUNT: {value}, fallback to {DEFAULT_MAX_LOOP_COUNT}"
+        )
+        return DEFAULT_MAX_LOOP_COUNT
+    return count
 
 
 def _generate_while_loop(number, start_index=0):
@@ -119,8 +138,8 @@ class LoopNode(INode):
         if loop_type == "ARRAY":
             iterator = _generate_loop_array(array, start_index=start_index)
         elif loop_type == "LOOP":
-            # 无限循环以 MAX_LOOP_COUNT 作为上限
-            iterator = _generate_while_loop(MAX_LOOP_COUNT, start_index=start_index)
+            # 无限循环以 MAXKB_WORKFLOW_LOOP_NODE_MAX_LOOP_COUNT 作为上限(默认 500)
+            iterator = _generate_while_loop(get_max_loop_count(), start_index=start_index)
         else:
             iterator = _generate_loop_number(number, start_index=start_index)
         self._workflow_params = workflow_params
