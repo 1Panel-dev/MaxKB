@@ -104,7 +104,13 @@ GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的
 处于自动提交状态的空闲数据库连接，后续查询按需重新获取。事务中的连接保留到事务结束。
 命中问题和图片时，每类来源批量查询一次，逐项核对知识库、文档和段落归属。检索前后仍校验权限。
 多个检索结果重叠时，召回统计按段落、文档、问题、图片的顺序更新，每张表内按主键顺序锁行。
+聊天流和续传流空闲 15 秒时发送 SSE 注释 `: ping`，不写入消息历史、不推进续传 ID，也不延长续传超时。
+客户端应忽略注释行，收到 `[DONE]` 后还要检查是否有失败消息以及工具结果是否有效。
+
 ## 验证
+
+`python apps/manage.py test application.tests.test_workflow_connections common.tests.test_rsa_cache chat.tests.test_stream_heartbeat`
+覆盖工作流等待时归还连接、事务保护、线程清理、RSA 密钥缓存的读写与失效，以及聊天流保活和续传超时。
 
 `python apps/manage.py test knowledge.tests.retrieval.test_external_retrieval` 包含两个开关的组合和缺省值、
 原有 Key、所有授权模式下的必填 Key 校验、授权撤销、跨库过滤、管理员调试、JSON-RPC 和真实 MCP Python SDK 的内存 HTTP 往返测试。

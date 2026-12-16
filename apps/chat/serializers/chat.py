@@ -64,6 +64,35 @@ from models_provider.models import Status
 from system_manage.models.chat_user_token_quota import ChatUserTokenQuota
 
 _CHAT_UNSET = object()
+_SSE_HEARTBEAT_SECONDS = 15
+
+
+def _wait_for_stream_item(source, idle_timeout=None, *, prepare=None):
+    """等待业务消息时发送 SSE 注释，心跳不写入消息队列，也不延长续传的空闲期限。"""
+    now = time.monotonic()
+    deadline = now + idle_timeout if idle_timeout is not None else None
+    next_ping = now + _SSE_HEARTBEAT_SECONDS
+    while True:
+        if deadline is not None and now >= deadline:
+            raise queue.Empty
+        if now >= next_ping:
+            yield ": ping\n\n"
+            now = time.monotonic()
+            next_ping = now + _SSE_HEARTBEAT_SECONDS
+            continue
+        wake_at = min(next_ping, deadline) if deadline is not None else next_ping
+        try:
+            item = source.get(timeout=wake_at - now)
+        except queue.Empty:
+            pass
+        else:
+            if prepare is None:
+                return item
+            # OpenAI 兼容流可能连续过滤进度消息，只有实际输出的帧才能重新计时。
+            frame = prepare(item)
+            if frame is not None:
+                return frame
+        now = time.monotonic()
 
 
 def get_work_flow(application):
@@ -455,10 +484,17 @@ class ChatSerializers(serializers.Serializer):
 
         if stream:
 
+            def prepare(item):
+                msg_type, data = item
+                if msg_type != "chunk":
+                    return item
+                frame = base_to_response.to_stream(chat_id, chat_record_id_str, data)
+                return (msg_type, frame) if frame is not None else None
+
             def generate():
                 work_flow_manage.run()
                 while True:
-                    msg_type, data = result_queue.get()
+                    msg_type, data = yield from _wait_for_stream_item(result_queue, prepare=prepare)
                     if msg_type == "done":
                         end_frame = base_to_response.to_stream_end(
                             chat_id,
@@ -477,11 +513,11 @@ class ChatSerializers(serializers.Serializer):
                         yield "data: [DONE]\n\n"
                         break
                     if msg_type == "chunk":
-                        frame = base_to_response.to_stream(chat_id, chat_record_id_str, data)
-                        if frame is not None:
-                            yield "data: " + frame + "\n\n"
+                        yield "data: " + data + "\n\n"
 
-            return to_stream_response_simple(generate())
+            response = to_stream_response_simple(generate())
+            response["X-Accel-Buffering"] = "no"
+            return response
         else:
             work_flow_manage.run()
             while True:
@@ -857,7 +893,7 @@ class ResumeSerializers(serializers.Serializer):
             while True:
                 try:
                     # 略大于 consume timeout：正常情况下哨兵会先到，这里只防线程异常挂死
-                    item = bridge.get(timeout=_CONSUME_TIMEOUT + 5)
+                    item = yield from _wait_for_stream_item(bridge, _CONSUME_TIMEOUT + 5)
                 except thread_queue.Empty:
                     maxkb_logger.warning(f"ResumeStream bridge idle timeout [{chat_record_id}]")
                     break
