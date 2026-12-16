@@ -120,7 +120,7 @@ def archive_entry_fields(image, *, legacy=False):
 def _validate_manifest(archive, knowledge, remaining):
     entries = archive.infolist()
     paths = set(archive.namelist())
-    if len(entries) != len(paths) or len(entries) < 2:
+    if MANIFEST not in paths or len(entries) != len(paths) or len(entries) < 2:
         raise ValueError
     if len(entries) - 1 > remaining:
         raise AppApiException(

@@ -12,6 +12,7 @@ from common.exception.app_exception import AppApiException
 from django.core import signing
 from django.test import TestCase
 from django.urls import resolve
+from django.utils.translation import gettext
 from PIL import Image
 from rest_framework.test import APIRequestFactory, force_authenticate
 
@@ -490,6 +491,29 @@ class ImageArchiveTests(TestCase):
         File.objects.filter(id=ids[1]).update(meta=File.objects.get(id=ids[0]).meta)
         with self.assertRaises(AppApiException):
             self.service.import_previews(ids, preview_list=previews)
+        self.assertFalse(Document.objects.filter(knowledge=self.target).exists())
+
+    def test_preview_and_direct_import_reject_plain_image_zips_before_counting_images(self):
+        image = self.add_image("red", "Caption", "Body")
+        buffer = BytesIO()
+        with ZipFile(buffer, "w", ZIP_DEFLATED) as archive:
+            for index in range(1, 4):
+                archive.writestr(f"images/{index:06d}.png", image)
+        zip_id = self.upload(buffer.getvalue())
+        for limit in (1, 5):
+            for operation in (self.service.generate_previews_by_file_ids, self.service.import_previews):
+                with (
+                    self.subTest(operation=operation.__name__, limit=limit),
+                    patch("knowledge.services.image_documents.MAX_ARCHIVE_IMAGES", limit),
+                    patch.object(File, "save") as save,
+                ):
+                    with self.assertRaises(AppApiException) as error:
+                        operation([zip_id])
+                    self.assertEqual(
+                        str(error.exception.message),
+                        gettext("Invalid image ZIP. Upload a ZIP exported from the knowledge base."),
+                    )
+                    save.assert_not_called()
         self.assertFalse(Document.objects.filter(knowledge=self.target).exists())
 
     def test_invalid_zip_entries_and_images_are_rejected_before_storage(self):
