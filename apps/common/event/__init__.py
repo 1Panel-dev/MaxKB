@@ -25,6 +25,7 @@ update_document_status_sql = """
 
 
 def run():
+    from common.utils.rsa_util import key_pair_cache_key
     from models_provider.models import Model, Status
 
     rlock = RedisLock()
@@ -37,6 +38,6 @@ def run():
             # Embeddings are recovered by the worker; a web-only restart must not reset live tasks.
             update_execute(update_document_status_sql, [])
             version, get_key = Cache_Version.SYSTEM.value
-            cache.delete(get_key(key="rsa_key"), version=version)
+            cache.delete_many([key_pair_cache_key(), get_key(key="rsa_key")], version=version)
         finally:
             rlock.un_lock("event_init")
