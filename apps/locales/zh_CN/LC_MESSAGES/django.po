@@ -16479,10 +16479,6 @@ msgid "Application IDs"
 msgstr "智能体 ID"
 
 #: apps/portal/serializers/category.py
-msgid "Applications are already linked to this category"
-msgstr "智能体已关联到该分类"
-
-#: apps/portal/serializers/category.py
 msgid "Applications must be published and available on the portal"
 msgstr "智能体必须已发布并上架到门户"
 
@@ -16497,10 +16493,6 @@ msgstr "创建门户分类"
 #: apps/portal/views/category.py
 msgid "Delete portal category"
 msgstr "删除门户分类"
-
-#: apps/portal/serializers/category.py
-msgid "Duplicate portal category IDs"
-msgstr "门户分类 ID 不能重复"
 
 #: apps/portal/views/category.py
 msgid "Get applications in a portal category"
@@ -16528,14 +16520,6 @@ msgid "Portal category ID"
 msgstr "门户分类 ID"
 
 #: apps/portal/serializers/category.py
-msgid "Portal category IDs"
-msgstr "门户分类 ID 列表"
-
-#: apps/portal/serializers/category.py
-msgid "Portal category IDs do not match the existing categories"
-msgstr "门户分类 ID 与现有分类不匹配"
-
-#: apps/portal/serializers/category.py
 msgid "Portal category does not exist"
 msgstr "门户分类不存在"
 
@@ -16555,6 +16539,14 @@ msgstr "门户分类名称不能为空"
 msgid "Portal category names"
 msgstr "门户分类名称列表"
 
+#: apps/portal/serializers/category.py
+msgid "Portal category target ID"
+msgstr "门户分类目标 ID"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category target position"
+msgstr "门户分类目标位置"
+
 #: apps/portal/views/category.py
 msgid "Rename portal category"
 msgstr "重命名门户分类"
@@ -16566,6 +16558,10 @@ msgstr "搜索字段"
 #: apps/portal/views/category.py
 msgid "Sort portal categories"
 msgstr "门户分类排序"
+
+#: apps/portal/serializers/category.py
+msgid "Target portal category does not exist"
+msgstr "目标门户分类不存在"
 
 #: apps/portal/views/category.py
 msgid "Unlink applications from a portal category"

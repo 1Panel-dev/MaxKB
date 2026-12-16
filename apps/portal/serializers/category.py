@@ -2,7 +2,7 @@
 
 import uuid_utils.compat as uuid
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -16,6 +16,7 @@ from portal.serializers.application import (
 )
 
 CATEGORY_APPLICATION_PAGE_SIZE = 20
+_PORTAL_CATEGORY_ORDER_LOCK = (0x50434154, 1)
 
 
 def _to_uuid(value, message):
@@ -33,6 +34,9 @@ def _validate_category_name(name):
 
 
 def _lock_portal_categories():
+    # Serialize sort_order writes even when the category table is empty.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", _PORTAL_CATEGORY_ORDER_LOCK)
     categories = list(PortalCategory.objects.select_for_update().order_by("id"))
     categories.sort(key=lambda category: (category.sort_order, category.create_time, category.id))
     return categories
@@ -104,7 +108,7 @@ class PortalCategoryCreateSerializer(serializers.Serializer):
             max_length=64,
         ),
         required=True,
-        allow_empty=True,
+        allow_empty=False,
         max_length=20,
         label=_("Portal category names"),
     )
@@ -245,13 +249,6 @@ class PortalCategoryApplicationsSerializer(serializers.Serializer):
             if len(eligible_ids) != len(unique_application_ids):
                 raise AppApiException(500, _("Applications must be published and available on the portal"))
 
-            existing_ids = set(
-                PortalCategoryApplication.objects.filter(
-                    category_id=category.id, application_id__in=eligible_ids
-                ).values_list("application_id", flat=True)
-            )
-            if existing_ids:
-                raise AppApiException(500, _("Applications are already linked to this category"))
             PortalCategoryApplication.objects.bulk_create(
                 [
                     PortalCategoryApplication(category_id=category.id, application_id=application_id)

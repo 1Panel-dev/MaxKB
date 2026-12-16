@@ -16738,10 +16738,6 @@ msgid "Application IDs"
 msgstr "Application IDs"
 
 #: apps/portal/serializers/category.py
-msgid "Applications are already linked to this category"
-msgstr "Applications are already linked to this category"
-
-#: apps/portal/serializers/category.py
 msgid "Applications must be published and available on the portal"
 msgstr "Applications must be published and available on the portal"
 
@@ -16756,10 +16752,6 @@ msgstr "Create portal categories"
 #: apps/portal/views/category.py
 msgid "Delete portal category"
 msgstr "Delete portal category"
-
-#: apps/portal/serializers/category.py
-msgid "Duplicate portal category IDs"
-msgstr "Duplicate portal category IDs"
 
 #: apps/portal/views/category.py
 msgid "Get applications in a portal category"
@@ -16787,14 +16779,6 @@ msgid "Portal category ID"
 msgstr "Portal category ID"
 
 #: apps/portal/serializers/category.py
-msgid "Portal category IDs"
-msgstr "Portal category IDs"
-
-#: apps/portal/serializers/category.py
-msgid "Portal category IDs do not match the existing categories"
-msgstr "Portal category IDs do not match the existing categories"
-
-#: apps/portal/serializers/category.py
 msgid "Portal category does not exist"
 msgstr "Portal category does not exist"
 
@@ -16814,6 +16798,14 @@ msgstr "Portal category name cannot be empty"
 msgid "Portal category names"
 msgstr "Portal category names"
 
+#: apps/portal/serializers/category.py
+msgid "Portal category target ID"
+msgstr "Portal category target ID"
+
+#: apps/portal/serializers/category.py
+msgid "Portal category target position"
+msgstr "Portal category target position"
+
 #: apps/portal/views/category.py
 msgid "Rename portal category"
 msgstr "Rename portal category"
@@ -16825,6 +16817,10 @@ msgstr "Search field"
 #: apps/portal/views/category.py
 msgid "Sort portal categories"
 msgstr "Sort portal categories"
+
+#: apps/portal/serializers/category.py
+msgid "Target portal category does not exist"
+msgstr "Target portal category does not exist"
 
 #: apps/portal/views/category.py
 msgid "Unlink applications from a portal category"
