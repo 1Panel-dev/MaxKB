@@ -1,6 +1,13 @@
 {
   "label": "門戶",
   "title": "門戶訪問設置",
+  "applicationCategory": {
+    "title": "智能體分類",
+    "categoryName": "分類",
+    "relatedApplications": "已關聯智能體",
+    "createCategory": "創建分類",
+    "empty": "暫無數據，分類將作為門戶智能體列表的篩選維度，最多 {max} 個。"
+  },
   "loginTitle": "門戶登錄",
   "name": {
     "default": "智能體門戶",

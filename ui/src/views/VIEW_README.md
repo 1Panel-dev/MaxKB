@@ -501,6 +501,7 @@ System 资源管理的修正内容与添加知识库选项仅包含当前智能�
 
 ### 门户设置
 
+- `portal-setting/index.vue` 以 Tabs 组合 `setting/`（门户基本信息与访问设置，按钮与预览组件在其 `components/`）和 `application-category/`（智能体分类）。
 - 门户设置已通过 Portal API 持久化，JSON 保存开关、认证及 `cross_domain_list`，FormData 保存名称／Logo。
   成功以完整响应回显，保留现有编辑权限；认证选项来自门户配置的 `auth_config.system_options`，
   默认登录方式仅展示草稿中已选的 `login_value`；跨域地址按行清理，取消不回写。

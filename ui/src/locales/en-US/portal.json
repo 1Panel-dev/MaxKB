@@ -1,6 +1,13 @@
 {
   "label": "Portal",
   "title": "Portal access settings",
+  "applicationCategory": {
+    "title": "Agent categories",
+    "categoryName": "Category",
+    "relatedApplications": "Related agents",
+    "createCategory": "Create category",
+    "empty": "No categories yet. You can create up to {max} categories to filter the agent list in the portal."
+  },
   "loginTitle": "Portal login",
   "name": {
     "default": "Agent portal",
