@@ -35,6 +35,7 @@ class PortalCategoryAPI(APIMixin):
                         "names": {
                             "type": "array",
                             "items": {"type": "string"},
+                            "minItems": 1,
                             "maxItems": 20,
                             "description": "分类名称列表",
                         }
@@ -58,6 +59,11 @@ class PortalCategoryAPI(APIMixin):
                 }
             }
 
+        @staticmethod
+        def get_response():
+            return DefaultResultSerializer
+
+    class Delete(APIMixin):
         @staticmethod
         def get_response():
             return DefaultResultSerializer

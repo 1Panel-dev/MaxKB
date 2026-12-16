@@ -32,10 +32,10 @@ class PortalCategoryView(APIView):
         methods=["GET"],
         description=_("Get portal categories"),
         summary=_("Get portal categories"),
-        operation_id=_("Get portal categories"),
+        operation_id=_("Get portal categories"),  # type: ignore
         parameters=PortalCategoryAPI.List.get_parameters(),
         responses=PortalCategoryAPI.List.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
     def get(self, request: Request):
@@ -47,10 +47,10 @@ class PortalCategoryView(APIView):
         methods=["POST"],
         description=_("Create portal categories"),
         summary=_("Create portal categories"),
-        operation_id=_("Create portal categories"),
+        operation_id=_("Create portal categories"),  # type: ignore
         request=PortalCategoryAPI.Create.get_request(),
         responses=PortalCategoryAPI.Create.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Create portal categories")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
@@ -65,9 +65,9 @@ class PortalCategoryOptionView(APIView):
         methods=["GET"],
         description=_("Get portal category options"),
         summary=_("Get portal category options"),
-        operation_id=_("Get portal category options"),
+        operation_id=_("Get portal category options"),  # type: ignore
         responses=PortalCategoryAPI.Options.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     def get(self, request: Request):
         return result.success(PortalCategoryOptionSerializer().list())
@@ -80,10 +80,10 @@ class PortalCategorySortView(APIView):
         methods=["PUT"],
         description=_("Sort portal categories"),
         summary=_("Sort portal categories"),
-        operation_id=_("Sort portal categories"),
+        operation_id=_("Sort portal categories"),  # type: ignore
         request=PortalCategoryAPI.Sort.get_request(),
         responses=PortalCategoryAPI.Sort.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Sort portal categories")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
@@ -98,10 +98,10 @@ class PortalCategoryOperateView(APIView):
         methods=["PUT"],
         description=_("Rename portal category"),
         summary=_("Rename portal category"),
-        operation_id=_("Rename portal category"),
+        operation_id=_("Rename portal category"),  # type: ignore
         request=PortalCategoryAPI.Rename.get_request(),
         responses=PortalCategoryAPI.Rename.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Rename portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
@@ -112,9 +112,9 @@ class PortalCategoryOperateView(APIView):
         methods=["DELETE"],
         description=_("Delete portal category"),
         summary=_("Delete portal category"),
-        operation_id=_("Delete portal category"),
-        responses=PortalCategoryAPI.Rename.get_response(),
-        tags=[_("Portal")],
+        operation_id=_("Delete portal category"),  # type: ignore
+        responses=PortalCategoryAPI.Delete.get_response(),
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Delete portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
@@ -129,10 +129,10 @@ class PortalCategoryApplicationView(APIView):
         methods=["GET"],
         description=_("Get applications in a portal category"),
         summary=_("Get applications in a portal category"),
-        operation_id=_("Get applications in a portal category"),
+        operation_id=_("Get applications in a portal category"),  # type: ignore
         parameters=PortalCategoryAPI.Applications.get_parameters(),
         responses=PortalCategoryAPI.Applications.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
     def get(self, request: Request, category_id: str):
@@ -146,10 +146,10 @@ class PortalCategoryApplicationView(APIView):
         methods=["POST"],
         description=_("Link applications to a portal category"),
         summary=_("Link applications to a portal category"),
-        operation_id=_("Link applications to a portal category"),
+        operation_id=_("Link applications to a portal category"),  # type: ignore
         request=PortalCategoryAPI.ApplicationsOperate.get_request(),
         responses=PortalCategoryAPI.ApplicationsOperate.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Link applications to a portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
@@ -164,10 +164,10 @@ class PortalCategoryApplicationUnlinkView(APIView):
         methods=["PUT"],
         description=_("Unlink applications from a portal category"),
         summary=_("Unlink applications from a portal category"),
-        operation_id=_("Unlink applications from a portal category"),
+        operation_id=_("Unlink applications from a portal category"),  # type: ignore
         request=PortalCategoryAPI.ApplicationsOperate.get_request(),
         responses=PortalCategoryAPI.ApplicationsOperate.get_response(),
-        tags=[_("Portal")],
+        tags=[_("Portal")],  # type: ignore
     )
     @log(menu="Portal", operate="Unlink applications from a portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
