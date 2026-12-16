@@ -145,10 +145,10 @@ class PortalApplicationSerializer(serializers.Serializer):
 
         def get_query_set(self):
             queryset = on_portal_applications()
-            name = self.data.get("name")
+            name = self.validated_data.get("name")
             if name:
                 queryset = queryset.filter(name__icontains=name)
-            category_id = self.data.get("category_id")
+            category_id = self.validated_data.get("category_id")
             if category_id:
                 queryset = queryset.filter(portal_category_relations__category_id=category_id).distinct()
             return queryset.order_by("-create_time", "id")

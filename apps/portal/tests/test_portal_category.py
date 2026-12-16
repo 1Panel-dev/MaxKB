@@ -56,9 +56,9 @@ class PortalCategoryAssociationTests(PortalCategoryTestMixin, TestCase):
         )
 
         list_row = PortalCategoryListSerializer(data={}).list()[0]
-        drawer_page = PortalCategoryApplicationQuerySerializer(data={"tab": "linked", "current_page": 1}).page(
-            str(category.id)
-        )
+        drawer_page = PortalCategoryApplicationQuerySerializer(
+            data={"category_id": str(category.id), "tab": "linked", "current_page": 1}
+        ).page()
 
         self.assertEqual(list_row["associated_count"], 2)
         self.assertEqual(drawer_page["total"], list_row["associated_count"])
@@ -67,11 +67,13 @@ class PortalCategoryAssociationTests(PortalCategoryTestMixin, TestCase):
             {str(published_a.id), str(published_b.id)},
         )
 
-        PortalCategoryApplicationsSerializer(data={"application_ids": [str(published_a.id)]}).unlink(str(category.id))
+        PortalCategoryApplicationsSerializer(
+            data={"category_id": str(category.id), "application_ids": [str(published_a.id)]}
+        ).unlink()
         list_row = PortalCategoryListSerializer(data={}).list()[0]
-        drawer_page = PortalCategoryApplicationQuerySerializer(data={"tab": "linked", "current_page": 1}).page(
-            str(category.id)
-        )
+        drawer_page = PortalCategoryApplicationQuerySerializer(
+            data={"category_id": str(category.id), "tab": "linked", "current_page": 1}
+        ).page()
 
         self.assertEqual(list_row["associated_count"], 1)
         self.assertEqual(drawer_page["total"], list_row["associated_count"])
@@ -120,7 +122,7 @@ class PortalCategoryDeleteTests(PortalCategoryTestMixin, TestCase):
         PortalCategoryApplication.objects.create(category=category, application=application)
         PortalCategoryApplication.objects.create(category=other_category, application=application)
 
-        PortalCategoryDeleteSerializer().delete(str(category.id))
+        PortalCategoryDeleteSerializer(data={"category_id": str(category.id)}).delete()
 
         self.assertFalse(PortalCategory.objects.filter(id=category.id).exists())
         self.assertFalse(PortalCategoryApplication.objects.filter(category_id=category.id).exists())
@@ -144,13 +146,14 @@ class PortalCategoryApplicationTests(PortalCategoryTestMixin, TestCase):
 
         result = PortalCategoryApplicationsSerializer(
             data={
+                "category_id": str(category.id),
                 "application_ids": [
                     str(existing_application.id),
                     str(new_application.id),
                     str(existing_application.id),
-                ]
+                ],
             }
-        ).link(str(category.id))
+        ).link()
 
         self.assertTrue(result)
         self.assertCountEqual(
@@ -168,13 +171,16 @@ class PortalCategoryApplicationTests(PortalCategoryTestMixin, TestCase):
             with self.subTest(application=invalid_application.name):
                 with self.assertRaises(AppApiException):
                     PortalCategoryApplicationsSerializer(
-                        data={"application_ids": [str(valid_application.id), str(invalid_application.id)]}
-                    ).link(str(category.id))
+                        data={
+                            "category_id": str(category.id),
+                            "application_ids": [str(valid_application.id), str(invalid_application.id)],
+                        }
+                    ).link()
                 self.assertFalse(PortalCategoryApplication.objects.filter(category=category).exists())
 
-        PortalCategoryApplicationsSerializer(data={"application_ids": [str(valid_application.id)]}).link(
-            str(category.id)
-        )
+        PortalCategoryApplicationsSerializer(
+            data={"category_id": str(category.id), "application_ids": [str(valid_application.id)]}
+        ).link()
         self.assertTrue(
             PortalCategoryApplication.objects.filter(
                 category=category,
