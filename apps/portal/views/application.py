@@ -21,10 +21,10 @@ class PortalApplicationView(APIView):
         methods=["GET"],
         description=_("Get published application list by page"),
         summary=_("Get published application list by page"),
-        operation_id=_("Get published application list by page"), # type: ignore
+        operation_id=_("Get published application list by page"),  # type: ignore
         parameters=PortalAPI.Application.get_parameters(),
         responses=PortalAPI.Application.get_response(),
-        tags=[_("Portal")], # type: ignore
+        tags=[_("Portal")],  # type: ignore
     )
     @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
     def get(self, request: Request, current_page: int, page_size: int):
