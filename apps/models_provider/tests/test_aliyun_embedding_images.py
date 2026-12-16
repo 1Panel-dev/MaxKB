@@ -2,6 +2,9 @@
 
 import base64
 import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from types import SimpleNamespace
 from unittest import skipUnless
 from unittest.mock import patch
 from urllib.parse import quote
@@ -11,6 +14,7 @@ import resvg_py
 from django.test import SimpleTestCase
 from PIL import UnidentifiedImageError
 
+from models_provider.impl.aliyun_bai_lian_model_provider.model import embedding
 from models_provider.impl.aliyun_bai_lian_model_provider.model.embedding import AliyunBaiLianEmbedding
 from models_provider.tests.image_helpers import decode_image, image_data_url, svg_data_url
 
@@ -177,6 +181,92 @@ class AliyunImagePreparationTests(SimpleTestCase):
         self.assertEqual(self.model._prepare_image_input(original), original)
 
 
+@patch.object(embedding, "OpenAI")
+class AliyunEmbeddingClientTests(SimpleTestCase):
+    @patch.object(dashscope, "api_key", "global-key")
+    @patch.object(dashscope, "base_http_api_url", "https://global.example.com/api/v1")
+    @patch.object(dashscope.MultiModalEmbedding, "call")
+    def test_concurrent_multimodal_queries_use_request_scoped_dashscope_config(self, call, openai):
+        pending = Barrier(2, timeout=5)
+
+        def respond(**kwargs):
+            pending.wait()
+            self.assertEqual(dashscope.api_key, "global-key")
+            self.assertEqual(dashscope.base_http_api_url, "https://global.example.com/api/v1")
+            return SimpleNamespace(status_code=200, output={"embeddings": [{"embedding": [0.1]}]})
+
+        call.side_effect = respond
+        names = ("qwen3-vl-embedding", "tongyi-embedding-vision-plus-2026-03-06")
+        models = [
+            AliyunBaiLianEmbedding.new_instance(
+                "EMBEDDING",
+                name,
+                {"dashscope_api_key": f"key-{i}", "api_base": f"https://tenant-{i}.example.com/compatible-mode/v1"},
+                dimension=256,
+            )
+            for i, name in enumerate(names)
+        ]
+        url = "https://example.com/image.png"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            text = pool.submit(models[0].embed_query, "query")
+            image = pool.submit(models[1].embed_images, [url])
+            self.assertEqual(text.result(), [0.1])
+            self.assertEqual(image.result(), [[0.1]])
+        for i, item in enumerate(({"text": "query"}, {"image": url})):
+            call.assert_any_call(
+                model=names[i],
+                input=[item],
+                api_key=f"key-{i}",
+                base_address=f"https://tenant-{i}.example.com/api/v1",
+                dimension=256,
+            )
+        openai.assert_not_called()
+
+    @patch.object(dashscope.MultiModalEmbedding, "call")
+    def test_multimodal_requires_explicit_credentials_before_calling_sdk(self, call, openai):
+        with self.assertRaisesRegex(ValueError, "credentials"):
+            AliyunBaiLianEmbedding.new_instance("EMBEDDING", "qwen3-vl-embedding", None)
+        for invalid in ({}, {"dashscope_api_key": None}, {"dashscope_api_key": ""}, {"dashscope_api_key": "  "}):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "dashscope_api_key"):
+                AliyunBaiLianEmbedding.new_instance("EMBEDDING", "qwen3-vl-embedding", invalid)
+        with self.assertRaisesRegex(ValueError, "api_base"):
+            AliyunBaiLianEmbedding.new_instance(
+                "EMBEDDING", "qwen3-vl-embedding", {"dashscope_api_key": "test-key", "api_base": "  "}
+            )
+        call.assert_not_called()
+        openai.assert_not_called()
+
+    @patch.object(dashscope, "base_http_api_url", "https://global.example.com/api/v1")
+    @patch.object(dashscope.MultiModalEmbedding, "call")
+    def test_multimodal_keeps_default_endpoint_without_using_global_url(self, call, openai):
+        call.return_value = SimpleNamespace(status_code=200, output={"embeddings": [{"embedding": [0.1]}]})
+        for config in ({}, {"api_base": None}, {"api_base": ""}):
+            with self.subTest(config=config):
+                model = AliyunBaiLianEmbedding.new_instance(
+                    "EMBEDDING", "qwen3-vl-embedding", {"dashscope_api_key": "test-key", **config}
+                )
+                self.assertEqual(model.embed_query("query"), [0.1])
+                self.assertEqual(call.call_args.kwargs["base_address"], "https://dashscope.aliyuncs.com/api/v1")
+        openai.assert_not_called()
+
+    def test_text_model_keeps_default_compatible_endpoint(self, openai):
+        AliyunBaiLianEmbedding.new_instance("EMBEDDING", "text-embedding-v4", {"dashscope_api_key": "test-key"})
+        openai.assert_called_once_with(api_key="test-key", base_url="https://dashscope.aliyuncs.com/compatible-mode/v1")
+
+    def test_text_queries_reuse_openai_client(self, openai):
+        base = "https://example.com/compatible-mode/v1"
+        model = AliyunBaiLianEmbedding.new_instance(
+            "EMBEDDING", "text-embedding-v4", {"dashscope_api_key": "test-key", "api_base": base}, dimensions=512
+        )
+        create = openai.return_value.embeddings.create
+        create.return_value = SimpleNamespace(data=[SimpleNamespace(embedding=[0.1])])
+
+        for text in ("first", "second"):
+            self.assertEqual(model.embed_query(text), [0.1])
+            create.assert_called_with(input=[text], model="text-embedding-v4", encoding_format="float", dimensions=512)
+        openai.assert_called_once_with(api_key="test-key", base_url=base)
+
+
 class AliyunImageRequestTests(SimpleTestCase):
     def setUp(self):
         self.model = AliyunBaiLianEmbedding("test-key", "qwen3-vl-embedding", "http://127.0.0.1:0/api/v1", {})
@@ -244,9 +334,6 @@ class AliyunImageRequestTests(SimpleTestCase):
 @skipUnless(os.environ.get("ALIYUN_EMBEDDING_TEST_URL"), "Start the local Aliyun Postman simulation")
 class AliyunImageHTTPTests(SimpleTestCase):
     def setUp(self):
-        previous_key, previous_url = dashscope.api_key, dashscope.base_http_api_url
-        self.addCleanup(setattr, dashscope, "api_key", previous_key)
-        self.addCleanup(setattr, dashscope, "base_http_api_url", previous_url)
         self.model = AliyunBaiLianEmbedding(
             "test-key", "qwen3-vl-embedding", os.environ["ALIYUN_EMBEDDING_TEST_URL"], {"dimension": 256}
         )
