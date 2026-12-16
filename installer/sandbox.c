@@ -565,6 +565,10 @@ static int is_allow_dl(const char *filename) {
         return 1;
     } else {
         if (!realpath(filename, real_file)) return 0;
+        // 对解析后的真实路径再检查一次，防止 /proc/self/fd/N、/dev/fd/N、符号链接等别名绕过上面的文件名检查
+        if (!allow_dl_open && (strstr(real_file, "_ctypes") || strstr(real_file, "_cffi"))) {
+            throw_permission_denied_err(true, "open dynamic link library");
+        }
     }
     char *rules = strdup(allow_dl_paths);
     if (!rules) return 0;
