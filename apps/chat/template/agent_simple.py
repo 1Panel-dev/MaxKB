@@ -739,6 +739,7 @@ def build_workflow(application):
     data["nodes"][10]["properties"]["node_data"]["prompt"] = model_setting.get("no_references_prompt").replace(
         "{question}", "{{开始.question}}"
     )
+    data["nodes"][10]["properties"]["node_data"]["system"] = model_setting.get("system")
     data["nodes"][10]["properties"]["node_data"]["mcp_tool_ids"] = application.mcp_tool_ids
     data["nodes"][10]["properties"]["node_data"]["mcp_servers"] = application.mcp_servers
     data["nodes"][10]["properties"]["node_data"]["application_ids"] = application.application_ids
