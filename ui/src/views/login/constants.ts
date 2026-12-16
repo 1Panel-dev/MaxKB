@@ -49,8 +49,11 @@ export const buildAccountLoginRequest = (username: string, encryptedData: string
 
 const isPasswordlessLoginMethod = (method?: string) => Boolean(method && passwordlessLoginMethods.includes(method))
 
-export const resolveLogoutLoginRoute = (defaultValue: string | undefined) => {
-  return isPasswordlessLoginMethod(defaultValue) ? { name: 'login' as const, query: { login_mode: 'manual' as const } } : { name: 'login' as const }
+export const resolveLogoutLoginRoute = (defaultValue: string | undefined, redirect?: string) => {
+  const query: Record<string, string> = {}
+  if (redirect) query.redirect = redirect
+  if (isPasswordlessLoginMethod(defaultValue)) query.login_mode = 'manual'
+  return { name: 'login' as const, ...(Object.keys(query).length ? { query } : {}) }
 }
 
 export const resolveChatLogoutLoginRoute = (defaultValue: string | undefined, isPortal: boolean, accessToken = '') => {

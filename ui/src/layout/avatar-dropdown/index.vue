@@ -73,7 +73,7 @@ function handleLogout() {
   LoginApi.postLogout().then(async () => {
     auth.clearToken()
     const loginConfig = auth.isPE || auth.isEE ? await BaseInfoApi.getLoginConfig() : undefined
-    router.push(resolveLogoutLoginRoute(loginConfig?.default_value))
+    router.push(resolveLogoutLoginRoute(loginConfig?.default_value, route.fullPath))
   })
 }
 
