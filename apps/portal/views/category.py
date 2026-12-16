@@ -106,7 +106,7 @@ class PortalCategoryOperateView(APIView):
     @log(menu="Portal", operate="Rename portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
     def put(self, request: Request, category_id: str):
-        return result.success(PortalCategoryRenameSerializer(data=request.data).edit(category_id))
+        return result.success(PortalCategoryRenameSerializer(data={**request.data, "category_id": category_id}).edit())
 
     @extend_schema(
         methods=["DELETE"],
@@ -119,7 +119,7 @@ class PortalCategoryOperateView(APIView):
     @log(menu="Portal", operate="Delete portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
     def delete(self, request: Request, category_id: str):
-        return result.success(PortalCategoryDeleteSerializer().delete(category_id))
+        return result.success(PortalCategoryDeleteSerializer(data={"category_id": category_id}).delete())
 
 
 class PortalCategoryApplicationView(APIView):
@@ -136,11 +136,8 @@ class PortalCategoryApplicationView(APIView):
     )
     @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
     def get(self, request: Request, category_id: str):
-        return result.success(
-            PortalCategoryApplicationQuerySerializer(data=query_params_to_single_dict(request.query_params)).page(
-                category_id
-            )
-        )
+        data = {**query_params_to_single_dict(request.query_params), "category_id": category_id}
+        return result.success(PortalCategoryApplicationQuerySerializer(data=data).page())
 
     @extend_schema(
         methods=["POST"],
@@ -154,7 +151,9 @@ class PortalCategoryApplicationView(APIView):
     @log(menu="Portal", operate="Link applications to a portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
     def post(self, request: Request, category_id: str):
-        return result.success(PortalCategoryApplicationsSerializer(data=request.data).link(category_id))
+        return result.success(
+            PortalCategoryApplicationsSerializer(data={**request.data, "category_id": category_id}).link()
+        )
 
 
 class PortalCategoryApplicationUnlinkView(APIView):
@@ -172,4 +171,6 @@ class PortalCategoryApplicationUnlinkView(APIView):
     @log(menu="Portal", operate="Unlink applications from a portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
     def put(self, request: Request, category_id: str):
-        return result.success(PortalCategoryApplicationsSerializer(data=request.data).unlink(category_id))
+        return result.success(
+            PortalCategoryApplicationsSerializer(data={**request.data, "category_id": category_id}).unlink()
+        )
