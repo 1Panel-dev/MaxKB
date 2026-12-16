@@ -1,12 +1,15 @@
 """Knowledge equivalent of the application's MCPToolHandler."""
 
 import json
+import os
 import uuid
+from time import monotonic
 
 from django.db.models import QuerySet
 from rest_framework.exceptions import ValidationError
 
 from chat.mcp.common import initialize_result, json_result, tool_error
+from common.utils.logger import maxkb_logger
 from knowledge.models import Knowledge
 from knowledge.services.external_retrieval import retrieve
 from knowledge.services.multimodal_retrieval import MAX_QUERY_IMAGE_COUNT
@@ -90,13 +93,22 @@ def retrieve_result(knowledge_id, identity, arguments):
     执行检索并组装工具结果。参数不合法、开关关闭或授权被撤销等以工具错误返回并附原因，
     调用方模型可据此修正后重试，而不是让 MCP 会话因 HTTP 错误中断。
     """
+    started = monotonic()
     try:
         output = retrieve(knowledge_id, identity, arguments)
     except RetrievalError as e:
         return tool_error(e.message)
     except ValidationError as e:
         return tool_error(json.dumps(e.detail, ensure_ascii=False, default=str))
-    except Exception:
+    except Exception as exc:
+        # 工具错误仍以 HTTP 200 返回，和握手、鉴权阶段的 503 分开统计。
+        maxkb_logger.error(
+            "Knowledge MCP tool error pid=%d stage=retrieve error=%s.%s elapsed_ms=%.0f",
+            os.getpid(),
+            type(exc).__module__,
+            type(exc).__name__,
+            (monotonic() - started) * 1000,
+        )
         return tool_error("Knowledge retrieval failed.")
     return json_result(output)
 

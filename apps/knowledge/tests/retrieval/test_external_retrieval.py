@@ -1,4 +1,5 @@
 import json
+import os
 import shlex
 from contextlib import ExitStack
 from types import SimpleNamespace
@@ -8,6 +9,7 @@ from uuid import UUID, uuid4
 from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.urls import resolve
 from rest_framework.exceptions import ValidationError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from common.auth.constants.permission_constants import PermissionConstants
 from chat.mcp import knowledge as knowledge_mcp
@@ -669,9 +671,29 @@ class RetrievalTransportTests(SimpleTestCase):
     def test_mcp_rechecks_auth_on_every_request(self):
         self.assertEqual(self.rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).status_code, 200)
         self.auth.side_effect = access.RetrievalError("invalid_api_key", "Invalid API key.", 401)
-        response = self.rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        with self.assertNoLogs("max_kb", level="ERROR"):
+            response = self.rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         self.assertEqual(response.status_code, 401)
         self.assertEqual(response["WWW-Authenticate"], "Bearer")
+
+    def test_mcp_pool_timeout_logs_only_safe_diagnostics(self):
+        self.auth.side_effect = PoolTimeout("private connection details")
+        with self.assertLogs("max_kb", level="ERROR") as logs:
+            response = self.rpc(
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"query_text": "private query"}},
+                HTTP_AUTHORIZATION="Bearer private-key",
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            json.loads(response.content),
+            {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": "Knowledge retrieval failed."}},
+        )
+        (record,) = logs.records
+        self.assertIsNone(record.exc_info)
+        self.assertRegex(
+            record.getMessage(),
+            rf"^Knowledge MCP HTTP 503 pid={os.getpid()} stage=read_request error=sqlalchemy\.exc\.TimeoutError elapsed_ms=\d+$",
+        )
 
     def test_protocol_validation(self):
         for data, code in (
@@ -702,7 +724,17 @@ class RetrievalTransportTests(SimpleTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn(b"private", response.content)
         self.mcp.side_effect = RuntimeError("private credentials")
-        response = self.rpc({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": f"knowledge_{KID}"}})
+        with self.assertLogs("max_kb", level="ERROR") as logs:
+            response = self.rpc(
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": f"knowledge_{KID}"}}
+            )
+        (record,) = logs.records
+        self.assertIsNone(record.exc_info)
+        self.assertRegex(
+            record.getMessage(),
+            rf"^Knowledge MCP tool error pid={os.getpid()} stage=retrieve error=builtins\.RuntimeError elapsed_ms=\d+$",
+        )
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(json.loads(response.content)["result"]["isError"])
         self.assertNotIn(b"private", response.content)
 
@@ -782,6 +814,20 @@ class GlobalKnowledgeMCPTests(SimpleTestCase):
         self.assertEqual([tool["name"] for tool in tools], ["list_knowledge", "search_knowledge"])
         self.assertEqual(tools[1]["inputSchema"]["required"], ["knowledge_id"])
         self.assertIn("image_list", tools[1]["inputSchema"]["properties"])
+
+    def test_global_mcp_dispatch_failure_preserves_id_without_logging_it(self):
+        with (
+            patch.object(views, "authenticate_key", return_value=self.identity),
+            patch.object(
+                knowledge_mcp.ChatUserKnowledgeMCPToolHandler, "list_tools", side_effect=RuntimeError("private")
+            ),
+            self.assertLogs("max_kb", level="ERROR") as logs,
+        ):
+            response = self.rpc({"jsonrpc": "2.0", "id": "private-id", "method": "tools/list"})
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(json.loads(response.content)["id"], "private-id")
+        self.assertIn("stage=dispatch error=builtins.RuntimeError", logs.output[0])
+        self.assertNotIn("private", logs.output[0])
 
     def test_rejects_foreign_origin(self):
         response = self.rpc({"jsonrpc": "2.0", "id": 1, "method": "ping"}, HTTP_ORIGIN="https://foreign.example")

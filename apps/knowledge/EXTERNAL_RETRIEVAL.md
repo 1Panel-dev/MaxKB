@@ -107,6 +107,12 @@ GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的
 聊天流和续传流空闲 15 秒时发送 SSE 注释 `: ping`，不写入消息历史、不推进续传 ID，也不延长续传超时。
 客户端应忽略注释行，收到 `[DONE]` 后还要检查是否有失败消息以及工具结果是否有效。
 
+排查知识库 MCP 的 HTTP 503 时，可按 Web 进程 PID 查看 `Knowledge MCP HTTP 503` 日志。
+`read_request` 包含请求解析和鉴权，`dispatch` 包含工具发现和调用。若异常为
+`sqlalchemy.exc.TimeoutError` 且耗时接近连接池超时值，优先核对该进程的连接池占用。
+若工具请求返回 HTTP 200 且 `isError=true`，可查找 `Knowledge MCP tool error` 定位检索依赖异常。
+两类日志只记录进程号、阶段、异常类型和耗时，不输出请求内容、凭据或异常原文。
+
 ## 验证
 
 `python apps/manage.py test application.tests.test_workflow_connections common.tests.test_rsa_cache chat.tests.test_stream_heartbeat`
