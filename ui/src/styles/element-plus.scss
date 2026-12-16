@@ -1184,6 +1184,9 @@
   .el-table__cell {
     padding: 0;
   }
+  &__empty-text {
+    width: auto;
+  }
   .cell {
     line-height: var(--mk-line-height-base);
     padding: calc(var(--spacing) * 3);

@@ -1,6 +1,13 @@
 {
   "label": "门户",
   "title": "门户访问设置",
+  "applicationCategory": {
+    "title": "智能体分类",
+    "categoryName": "分类",
+    "relatedApplications": "已关联智能体",
+    "createCategory": "创建分类",
+    "empty": "暂无数据，分类将作为门户智能体列表的筛选维度，最多 {max} 个。"
+  },
   "loginTitle": "门户登录",
   "name": {
     "default": "智能体门户",
