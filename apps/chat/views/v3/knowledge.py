@@ -1,6 +1,8 @@
 """Public knowledge API/MCP endpoints, following the existing application MCP endpoint."""
 
 import json
+import os
+from time import monotonic
 from urllib.parse import urlsplit
 
 from django.http import HttpResponse, JsonResponse
@@ -10,6 +12,7 @@ from rest_framework.exceptions import ValidationError
 
 from chat.mcp.common import PROTOCOL_VERSIONS
 from chat.mcp.knowledge import ChatUserKnowledgeMCPToolHandler, KnowledgeMCPToolHandler
+from common.utils.logger import maxkb_logger
 from knowledge.services.external_retrieval import retrieve
 from knowledge.services.retrieval_access import (
     RetrievalError,
@@ -110,8 +113,11 @@ def knowledge_global_mcp_view(request):
 
 def mcp_response(request, read):
     request_id = None
+    started = monotonic()
+    stage = "read_request"
     try:
         handler, data = read()
+        stage = "dispatch"
         accept = request.headers.get("Accept", "")
         if not all(value in accept for value in ("application/json", "text/event-stream")):
             return rpc_response(
@@ -151,5 +157,14 @@ def mcp_response(request, read):
         return rpc_response(None, code=-32700, message="Parse error.", status=400)
     except ValidationError:
         return rpc_response(request_id, code=-32602, message="Invalid params.")
-    except Exception:
+    except Exception as exc:
+        # Credentials, queries and provider details may appear in the request or exception text.
+        maxkb_logger.error(
+            "Knowledge MCP HTTP 503 pid=%d stage=%s error=%s.%s elapsed_ms=%.0f",
+            os.getpid(),
+            stage,
+            type(exc).__module__,
+            type(exc).__name__,
+            (monotonic() - started) * 1000,
+        )
         return rpc_response(request_id, code=-32603, message="Knowledge retrieval failed.", status=503)
