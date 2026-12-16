@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("application", "0017_application_application_portal_requires_publish"),
         ("portal", "0001_initial"),
     ]
 
