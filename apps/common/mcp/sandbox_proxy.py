@@ -1,6 +1,7 @@
 """Forward MCP messages without converting tools, results or notifications."""
 
 from contextlib import asynccontextmanager
+import json
 import logging
 import os
 import socket
@@ -13,7 +14,11 @@ from mcp.client.sse import sse_client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.server.stdio import stdio_server
 from mcp.shared._httpx_utils import create_mcp_http_client
-from mcp.types import JSONRPCRequest
+from mcp.types import CONNECTION_CLOSED, ErrorData, JSONRPCError, JSONRPCNotification, JSONRPCRequest, JSONRPCResponse
+
+
+class _InitializedHTTPError(Exception):
+    """Keep only the status code of a failed initialization notification."""
 
 
 def sandbox_failure_message(error):
@@ -33,6 +38,8 @@ def sandbox_failure_message(error):
     for current in errors:
         if isinstance(current, httpx.HTTPStatusError):
             return f"MCP endpoint returned HTTP {current.response.status_code}; check endpoint and credentials"
+        if isinstance(current, _InitializedHTTPError):
+            return f"MCP initialized notification returned HTTP {current.args[0]}"
     for exception_type, message in (
         (ssl.SSLCertVerificationError, "MCP TLS certificate verification failed"),
         (socket.gaierror, "MCP hostname resolution failed; check container DNS"),
@@ -126,37 +133,108 @@ async def remote_transport(bootstrap):
             headers=config.get("headers"),
             timeout=httpx.Timeout(timeout, read=read_timeout),
         ) as client:
-            async with streamable_http_client(
-                config["url"],
-                http_client=client,
-                terminate_on_close=config.get("terminate_on_close", True),
-            ) as (read, write, _):
-                yield read, write
+            # The SDK can swallow an initialized notification's HTTP failure and
+            # close both streams. Retain only that failure for this transport.
+            failed_status = None
+
+            async def observe_response(response):
+                nonlocal failed_status
+                if response.request.method != "POST":
+                    return
+                failed_status = None
+                if response.is_server_error:
+                    try:
+                        rpc = json.loads(response.request.content)
+                    except (httpx.RequestNotRead, ValueError):
+                        return
+                    if isinstance(rpc, dict) and rpc.get("method") == "notifications/initialized" and "id" not in rpc:
+                        failed_status = response.status_code
+
+            client.event_hooks["response"].append(observe_response)
+            try:
+                async with streamable_http_client(
+                    config["url"],
+                    http_client=client,
+                    terminate_on_close=config.get("terminate_on_close", True),
+                ) as (read, write, _):
+                    yield read, write
+            except* (anyio.EndOfStream, anyio.ClosedResourceError, anyio.BrokenResourceError):
+                if failed_status is not None:
+                    raise _InitializedHTTPError(failed_status) from None
+                raise
 
 
-async def forward(source, destination, cancel_scope, remote=False):
-    try:
-        async for message in source:
-            if isinstance(message, Exception):
-                raise message
-            await destination.send(message)
-        if remote:
-            # A remote EOF must also stop the SDK reader waiting on stdin.
-            raise anyio.EndOfStream
-    finally:
-        cancel_scope.cancel()
+class _PendingRequests:
+    def __init__(self):
+        self.ids = {}
+        self.integer_ids_only = True
+
+    def track(self, rpc):
+        if isinstance(rpc, JSONRPCRequest):
+            self.ids[rpc.id] = None
+            if isinstance(rpc.id, str):
+                self.integer_ids_only = False
+        elif isinstance(rpc, JSONRPCNotification) and rpc.method == "notifications/cancelled":
+            request_id = (rpc.params or {}).get("requestId")
+            if type(request_id) in (int, str):
+                self.ids.pop(request_id, None)
+
+    def match(self, response_id):
+        # Some servers echo integer IDs as strings. Never alias 1 and "1" for a mixed-ID client.
+        if self.integer_ids_only and isinstance(response_id, str):
+            try:
+                response_id = int(response_id)
+            except ValueError:
+                return None
+        return response_id if response_id in self.ids else None
+
+
+async def forward_responses(remote_read, local_write, pending):
+    async for message in remote_read:
+        if isinstance(message, Exception):
+            raise message
+        response = message.message.root
+        if isinstance(response, (JSONRPCResponse, JSONRPCError)):
+            request_id = pending.match(response.id)
+            if request_id is None:
+                continue  # Late response after cancellation or completion.
+            await local_write.send(message)
+            pending.ids.pop(request_id, None)
+        else:
+            await local_write.send(message)
+    # A remote EOF must also stop the SDK reader waiting for the next stdin line.
+    raise anyio.EndOfStream
 
 
 async def proxy():
-    async with stdio_server(stdin=PipeInput(), stdout=PipeOutput()) as (local_read, local_write), local_write:
-        with anyio.fail_after(30):
-            first = await local_read.receive()
-            bootstrap = extract_bootstrap(first)
-        async with remote_transport(bootstrap) as (remote_read, remote_write):
-            async with anyio.create_task_group() as tasks:
-                tasks.start_soon(forward, remote_read, local_write, tasks.cancel_scope, True)
-                await remote_write.send(first)
-                tasks.start_soon(forward, local_read, remote_write, tasks.cancel_scope)
+    output = PipeOutput()
+    pending = _PendingRequests()
+    try:
+        # Close the send stream before stdio_server waits for its stdout writer.
+        async with stdio_server(stdin=PipeInput(), stdout=output) as (local_read, local_write), local_write:
+            with anyio.fail_after(30):
+                first = await local_read.receive()
+                bootstrap = extract_bootstrap(first)
+            pending.track(first.message.root)
+            async with remote_transport(bootstrap) as (remote_read, remote_write):
+                async with anyio.create_task_group() as tasks:
+                    tasks.start_soon(forward_responses, remote_read, local_write, pending)
+                    await remote_write.send(first)
+                    async for message in local_read:
+                        if isinstance(message, Exception):
+                            raise message
+                        pending.track(message.message.root)
+                        await remote_write.send(message)
+                    tasks.cancel_scope.cancel()
+    except Exception as exc:
+        # The stdio writer has stopped. Reply only to outstanding client requests,
+        # without exposing HTTP headers, URLs or the original exception text.
+        error = ErrorData(code=CONNECTION_CLOSED, message=sandbox_failure_message(exc))
+        with anyio.move_on_after(1):
+            for request_id in pending.ids:
+                response = JSONRPCError(jsonrpc="2.0", id=request_id, error=error)
+                await output.write(response.model_dump_json(exclude_none=True) + "\n")
+        raise
 
 
 def run():

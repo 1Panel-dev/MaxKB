@@ -100,12 +100,16 @@ GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的
 部署时可通过配置项 `MCP_MAX_CONCURRENT_CALLS`（环境变量 `MAXKB_MCP_MAX_CONCURRENT_CALLS`）设置正整数上限。
 该上限只约束单次节点执行，不限制同时发起检索的用户数。
 
+沙箱代理遇到传输故障时，只向仍在等待响应的请求回传脱敏错误。已完成或已取消的请求不再接收响应，
+代理也不会自动重试工具调用。排查时可结合下方的服务端日志区分 HTTP 503 和检索工具本身的错误。
+
 工作流等待节点输出、AI 节点等待模型或工具调用、知识库等待嵌入模型时，当前线程会先归还
 处于自动提交状态的空闲数据库连接，后续查询按需重新获取。事务中的连接保留到事务结束。
 命中问题和图片时，每类来源批量查询一次，逐项核对知识库、文档和段落归属。检索前后仍校验权限。
 多个检索结果重叠时，召回统计按段落、文档、问题、图片的顺序更新，每张表内按主键顺序锁行。
+
 聊天流和续传流空闲 15 秒时发送 SSE 注释 `: ping`，不写入消息历史、不推进续传 ID，也不延长续传超时。
-客户端应忽略注释行，收到 `[DONE]` 后还要检查是否有失败消息以及工具结果是否有效。
+心跳不会延长客户端设置的请求总时限。客户端应忽略注释行，收到 `[DONE]` 后还要检查是否有失败消息以及工具结果是否有效。
 
 排查知识库 MCP 的 HTTP 503 时，可按 Web 进程 PID 查看 `Knowledge MCP HTTP 503` 日志。
 `read_request` 包含请求解析和鉴权，`dispatch` 包含工具发现和调用。若异常为
@@ -117,6 +121,9 @@ GET/DELETE 返回 405。不提供旧 SSE 或 OAuth 自动发现。带 Origin 的
 
 `python apps/manage.py test application.tests.test_workflow_connections common.tests.test_rsa_cache chat.tests.test_stream_heartbeat`
 覆盖工作流等待时归还连接、事务保护、线程清理、RSA 密钥缓存的读写与失效，以及聊天流保活和续传超时。
+
+`python apps/manage.py test application.tests.test_agent_mcp common.tests.test_workflow_mcp_backend`
+使用内存 HTTP 和管道验证会话复用、并发限制、取消清理、代理退出及脱敏错误。Linux 沙箱隔离和部署容量需要另行验证。
 
 `python apps/manage.py test knowledge.tests.retrieval.test_external_retrieval` 包含两个开关的组合和缺省值、
 原有 Key、所有授权模式下的必填 Key 校验、授权撤销、跨库过滤、管理员调试、JSON-RPC 和真实 MCP Python SDK 的内存 HTTP 往返测试。
