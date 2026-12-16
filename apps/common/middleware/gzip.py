@@ -1,11 +1,12 @@
 # coding=utf-8
 """
-    @project: MaxKB
-    @Author：虎
-    @file： gzip.py
-    @date：2025/2/27 10:03
-    @desc:
+@project: MaxKB
+@Author：虎
+@file： gzip.py
+@date：2025/2/27 10:03
+@desc:
 """
+
 from django.utils.cache import patch_vary_headers
 from django.utils.deprecation import MiddlewareMixin
 from django.utils.regex_helper import _lazy_re_compile
@@ -24,7 +25,7 @@ class GZipMiddleware(MiddlewareMixin):
     max_random_bytes = 100
 
     def process_response(self, request, response):
-        if request.method != 'GET' or request.path.startswith('/api'):
+        if request.method != "GET" or request.path.startswith("/api"):
             return response
         # It's not worth attempting to compress really short responses.
         if not response.streaming and len(response.content) < 200:
@@ -32,6 +33,10 @@ class GZipMiddleware(MiddlewareMixin):
 
         # Avoid gzipping if we've already got a content-encoding.
         if response.has_header("Content-Encoding"):
+            return response
+
+        # 支持 Range 的音视频按原始字节偏移响应，压缩后 Content-Range 与 Content-Length 都会失效
+        if response.has_header("Accept-Ranges"):
             return response
 
         patch_vary_headers(response, ("Accept-Encoding",))

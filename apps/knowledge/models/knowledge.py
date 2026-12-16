@@ -654,6 +654,12 @@ class File(AppModelMixin):
             # 如果数据不是zip格式，直接返回原始数据
             return data
 
+    def get_stored_size(self):
+        """SeaweedFS 中保存的是原始字节，返回其大小；旧的 pg 大对象可能经过 zip 压缩，无法按字节偏移读取，返回 None。"""
+        if self.storage_type != "seaweedfs":
+            return None
+        return get_s3_client().head_object(Bucket=get_bucket(), Key=self.oss_key)["ContentLength"]
+
     def get_bytes_stream(self, start=0, end=None, chunk_size=64 * 1024):
         if self.storage_type == "seaweedfs":
             key = self.oss_key

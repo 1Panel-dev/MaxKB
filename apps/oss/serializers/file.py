@@ -25,7 +25,7 @@ from common.constants.authentication_type import AuthenticationType
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.exception.app_exception import AppApiException, AppAuthenticationFailed, AppUnauthorizedFailed, NotFound404
 from django.db.models import QuerySet, CharField
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from homepage.serializers.homepage import (
@@ -181,8 +181,38 @@ mime_types = {
     "ics": "text/calendar",
 }
 
-# 如果是音频文件并且有range请求，处理部分内容
 audio_types = ["mp3", "wav", "ogg", "flac", "aac", "opus", "m4a"]
+video_types = ["mp4", "m4v", "mov", "webm", "ogv", "3gp", "3gpp", "mpeg", "mpg", "ts", "flv", "avi", "wmv"]
+# 音视频需要支持 Range，浏览器才能只取文件头读元数据、拖动进度条
+range_types = {*audio_types, *video_types}
+RANGE_NOT_SATISFIABLE = "not_satisfiable"
+
+
+def parse_byte_range(http_range, file_size):
+    """
+    解析单段 Range 请求头，返回闭区间 (start, end)。
+    无 Range、多段或格式不合法时返回 None，按完整内容响应；起始位置越界时返回 RANGE_NOT_SATISFIABLE。
+    """
+    match = re.fullmatch(r"\s*bytes=(\d*)-(\d*)\s*", http_range or "")
+    if not match or not any(match.groups()):
+        return None
+    first, last = match.groups()
+    if file_size == 0:
+        return RANGE_NOT_SATISFIABLE
+    if not first:
+        # 后缀范围 bytes=-N：取最后 N 个字节
+        suffix_length = int(last)
+        if suffix_length == 0:
+            return RANGE_NOT_SATISFIABLE
+        return max(file_size - suffix_length, 0), file_size - 1
+    start = int(first)
+    end = min(int(last), file_size - 1) if last else file_size - 1
+    if last and int(last) < start:
+        return None
+    if start >= file_size:
+        return RANGE_NOT_SATISFIABLE
+    return start, end
+
 
 _PUBLIC_SOURCE_TYPES = (
     FileSourceType.TEMPORARY_120_MINUTE,
@@ -715,41 +745,45 @@ class FileSerializer(serializers.Serializer):
             file_type = file.file_name.split(".")[-1].lower()
             content_type = mime_types.get(file_type, "application/octet-stream")
             encoded_filename = urllib.parse.quote(file.file_name)
-            # 获取文件内容
-            file_bytes = file.get_bytes()
-            file_size = len(file_bytes)
+            if file_type in range_types:
+                return self.handle_media(file, content_type, encoded_filename)
 
-            response = None
-            if file_type in audio_types and self.data.get("http_range"):
-                response = self.handle_audio(file_size, file_bytes, content_type, encoded_filename)
-            if response:
-                return response
-
-            # 对于非范围请求或其他类型文件，返回完整内容
+            # 对于其他类型文件，返回完整内容
             headers = {"Content-Type": content_type, "Content-Disposition": f"attachment; filename={encoded_filename}"}
-            return HttpResponse(file_bytes, status=200, headers=headers)
+            return HttpResponse(file.get_bytes(), status=200, headers=headers)
 
-        def handle_audio(self, file_size, file_bytes, content_type, encoded_filename):
+        def handle_media(self, file, content_type, encoded_filename):
+            """音视频支持 Range：SeaweedFS 文件直接按范围读取存储，旧的 pg 文件读出完整内容后切片。"""
+            stored_size = file.get_stored_size()
+            file_bytes = file.get_bytes() if stored_size is None else None
+            file_size = len(file_bytes) if file_bytes is not None else stored_size
 
-            # 解析range请求 (格式如 "bytes=0-1023")
-            range_match = re.match(r"bytes=(\d+)-(\d*)", self.data.get("http_range", ""))
-            if range_match:
-                start = int(range_match.group(1))
-                end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
+            def read(start, end):
+                if file_bytes is not None:
+                    return [file_bytes[start : end + 1]]
+                return file.get_bytes_stream(start, end + 1)
 
-                # 确保范围合法
-                end = min(end, file_size - 1)
-                length = end - start + 1
+            byte_range = parse_byte_range(self.data.get("http_range"), file_size)
+            if byte_range is None:
+                start, end, status = 0, file_size - 1, 200
+                disposition = f"attachment; filename={encoded_filename}"
+            elif byte_range == RANGE_NOT_SATISFIABLE:
+                return HttpResponse(
+                    status=416, headers={"Content-Range": f"bytes */{file_size}", "Accept-Ranges": "bytes"}
+                )
+            else:
+                (start, end), status = byte_range, 206
+                disposition = f"inline; filename={encoded_filename}"
 
-                # 创建部分响应
-                response = HttpResponse(file_bytes[start : start + length], status=206, content_type=content_type)
-
-                # 设置部分内容响应头
+            response = StreamingHttpResponse(
+                read(start, end) if file_size else [], status=status, content_type=content_type
+            )
+            response["Accept-Ranges"] = "bytes"
+            response["Content-Length"] = str(max(end - start + 1, 0))
+            response["Content-Disposition"] = disposition
+            if status == 206:
                 response["Content-Range"] = f"bytes {start}-{end}/{file_size}"
-                response["Accept-Ranges"] = "bytes"
-                response["Content-Length"] = str(length)
-                response["Content-Disposition"] = f"inline; filename={encoded_filename}"
-                return response
+            return response
 
         def delete(self, request):
             self.is_valid(raise_exception=True)
