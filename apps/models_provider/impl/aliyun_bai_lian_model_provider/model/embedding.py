@@ -24,7 +24,15 @@ class AliyunBaiLianEmbedding(MaxKBBaseEmbeddingModel):
     api_key: str
 
     def __init__(self, api_key, model_name: str, api_base: str, optional_params: dict):
-        self.client = OpenAI(api_key=api_key, base_url=api_base).embeddings
+        api_base = api_base or "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        if self._is_multimodal(model_name):
+            # DashScope 在未提供凭据时会读取进程级默认值，不能沿用其他模型的配置。
+            if not isinstance(api_key, str) or not api_key.strip():
+                raise ValueError("dashscope_api_key is required")
+            if not isinstance(api_base, str) or not api_base.strip():
+                raise ValueError("api_base is required")
+        else:
+            self.client = OpenAI(api_key=api_key, base_url=api_base).embeddings
         self.model_name = model_name
         self.optional_params = optional_params
         self.api_key = api_key
@@ -44,11 +52,13 @@ class AliyunBaiLianEmbedding(MaxKBBaseEmbeddingModel):
 
     @staticmethod
     def new_instance(model_type, model_name, model_credential: Dict[str, object], **model_kwargs):
+        if model_credential is None:
+            raise ValueError("Model credentials are required")
         optional_params = MaxKBBaseEmbeddingModel.filter_optional_params(model_kwargs)
         return AliyunBaiLianEmbedding(
             api_key=model_credential.get("dashscope_api_key"),
             model_name=model_name,
-            api_base=model_credential.get("api_base") or "https://dashscope.aliyuncs.com/compatible-mode/v1",
+            api_base=model_credential.get("api_base"),
             optional_params=optional_params,
         )
 
@@ -89,18 +99,18 @@ class AliyunBaiLianEmbedding(MaxKBBaseEmbeddingModel):
 
     def _multimodal_base_url(self) -> str:
         """DashScope 原生多模态接口走 /api/v1，与 OpenAI 兼容地址区分开。"""
-        base = self.api_base or "https://dashscope.aliyuncs.com/api/v1"
+        base = self.api_base
         if "/compatible-mode/" in base:
             return base.split("/compatible-mode/")[0] + "/api/v1"
         return base
 
     def _call_multimodal(self, items: List[dict]) -> List[List[float]]:
-        dashscope.api_key = self.api_key
-        dashscope.base_http_api_url = self._multimodal_base_url()
+        # 并发调用不同模型时，避免覆盖 DashScope 进程级配置。
+        params = dict(self.optional_params, api_key=self.api_key, base_address=self._multimodal_base_url())
         resp = dashscope.MultiModalEmbedding.call(
             model=self.model_name,
             input=items,  # type: ignore
-            **self.optional_params,
+            **params,
         )
 
         if resp.status_code == HTTPStatus.OK:
