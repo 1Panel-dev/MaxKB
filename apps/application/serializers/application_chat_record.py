@@ -230,14 +230,13 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
 
     @staticmethod
     def reset_chat_record(chat_record, show_source, show_exec):
-        """单条记录详情：在分页记录基础上返回执行详情，show_exec 为否时只返回开始节点。"""
         details = chat_record.details
         node_list = details.values() if isinstance(details, dict) else details
         padding_problem = details.get("problem_padding") if isinstance(details, dict) else None
         return {
             **ApplicationChatRecordQuerySerializers.to_page_record(chat_record, show_source),
             "padding_problem_text": (padding_problem or {}).get("padding_problem_text"),
-            "execution_details": [node for node in node_list if show_exec or node.get("type") == "start-node"],
+            "execution_details": list(node_list) if show_exec else [],
         }
 
     def page(self, current_page: int, page_size: int, with_valid=True, show_source=None):
