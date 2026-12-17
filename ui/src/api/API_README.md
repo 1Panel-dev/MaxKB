@@ -153,6 +153,10 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 中选择。认证配置仅提交 `login_value`、`type`、`max_attempts`、`failed_attempts`、`lock_time`，
 不透传查询响应中的选项；跨域地址提交 `cross_domain_list` 数组，不另建 `cors_config`。
 
+同文件的 `getPortalCategoryOptions` 通过 Admin `/portal/category/options` 查询 `{ id, name }[]`，
+类型为 `PortalCategoryOption`，供 Workspace 和 System 资源管理共用，不使用 Chat 门户分类接口。
+后台已提供该路由，前端尚未联调。
+
 ### 当前账号语言
 
 `admin/auth/current-user.ts` 的 postCurrentUserLanguage 向 `/user/language` POST `{ language }`。
@@ -421,10 +425,18 @@ API 对象和工作空间上下文，作为该抽屉的范围选择例外。Syst
 - 知识库 Workflow API 记录为 `/<id>/action/<page>/<size>`，筛选 user_name、state；
   详情和取消为 GET action/<actionId>、POST action/<actionId>/cancel。
 - 智能体复制查询完整 ApplicationDetail，model 映射 model_id 后创建，不使用卡片摘要。
-- Workspace 与 System 资源管理的 Application API 通过 `putApplicationPortalUp(applicationId)` 与
+- Workspace 与 System 资源管理的 Application API 通过 `putApplicationPortalUp(applicationId, payload)` 与
   `putApplicationPortalDown(applicationId)` 分别向各自范围的 `application/<applicationId>/portal_up`、
   `application/<applicationId>/portal_down` 发送 PUT 请求（上下架接口与通用编辑接口分离），返回 `ApplicationDetail`。
   上架仅允许已发布（`is_publish`）的智能体；上下架分别受门户上架/下架权限控制。
+  上架方法必传载荷 `{ category_ids }`，未选择分类时传空数组；分类参数尚未联调。
+  两范围列表约定返回 `category_ids: string[]` 供编辑回显，不单独请求已关联分类；该字段尚未联调。
+  暂定通过 PUT `/<applicationId>/portal_category` 全量覆盖分类，返回 `PortalCategoryOption[]`。批量 PUT `batch_portal_up`、`batch_portal_down`、`batch_portal_category`
+  提交 `{ id_list }`，上架及编辑分类另带 `category_ids`；沿用现有批量选择，不新增数量上限。
+  批量上架追加且保留原关联，编辑分类全量覆盖；空分类表示不指定具体分类，不展开成全部分类 ID。
+  批量操作暂定返回 `{ success_count, failed_count }`，跳过项不计入成功或失败；批量下架由后台跳过未上架／未发布项。
+  上述分类读写及批量路径、载荷和响应为前端暂定协议，尚未联调；后台需按智能体独立事务处理，
+  校验发布状态，并确认批量编辑未上架项的处理方式。Workspace 与 System 单个上架已传分类载荷，单个编辑从列表读取分类 ID 并通过各自范围 API 保存；Workspace 批量上下架与编辑分类已接入，System 批量方法尚未接入页面。
   `exportApplicationSkills(applicationId, applicationName)` 仍为本地 mock，返回 `{ application_id, name }`，
   不发送请求或生成 Skills 文件，真实下载接口待接入。
 

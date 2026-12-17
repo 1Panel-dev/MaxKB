@@ -1,5 +1,11 @@
 import type { Dict, OptionItem } from './common'
 
+/** 门户分类选项及智能体已关联分类。 TODO xinxinwu  */
+export interface PortalCategoryOption {
+  id: string
+  name: string
+}
+
 export interface PortalAuthConfig extends Dict<unknown> {
   type?: string
   login_value?: string[]

@@ -49,10 +49,23 @@
     "chat": "去對話"
   },
   "portal": {
-    "add": "上架到門戶",
-    "remove": "從門戶下架",
-    "addSuccess": "上架成功",
-    "removeSuccess": "下架成功"
+    "up": "上架到門戶",
+    "upButton": "上架",
+    "category": "分類",
+    "editCategory": "編輯上架分類",
+    "batchEditSuccess": "已儲存 {count} 個智能體的上架分類",
+    "batchEditResult": "上架分類儲存成功 {successCount} 個智能體，失敗 {failedCount} 個",
+    "batchUpSuccess": "已上架 {count} 個智能體",
+    "batchUpResult": "已上架 {successCount} 個智能體，失敗 {failedCount} 個智能體",
+    "down": "從門戶下架",
+    "downConfirmTitle": "是否下架智能體：{name}？",
+    "downConfirmContent": "該智能體將從門戶移除，並清空已關聯的分類。",
+    "downButton": "下架",
+    "batchDownConfirmTitle": "是否從門戶下架選中的 {count} 個智能體？",
+    "batchDownSuccess": "已下架 {count} 個智能體",
+    "batchDownResult": "已下架 {successCount} 個智能體，失敗 {failedCount} 個智能體",
+    "upSuccess": "上架成功",
+    "downSuccess": "下架成功"
   },
   "export": {
     "skills": "導出為 Skills",

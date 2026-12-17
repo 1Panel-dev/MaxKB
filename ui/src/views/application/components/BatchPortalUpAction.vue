@@ -1,0 +1,62 @@
+<script setup lang="ts">
+import { nextTick, ref, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+import type ApplicationApi from '@/api/admin/workspace/application/application'
+import type { ApplicationPortalCategoryPayload } from '@/api/types'
+import PortalCategoryDialog from './PortalCategoryDialog.vue'
+import { MsgSuccess, MsgWarning } from '@/utils/message'
+
+defineOptions({ name: 'BatchPortalUpAction' })
+
+const { t } = useI18n({ useScope: 'global' })
+const props = defineProps<{ api: typeof ApplicationApi; applicationIds: string[] }>()
+const emit = defineEmits<{ refresh: [] }>()
+
+const loading = ref(false)
+const dialogMounted = ref(false)
+const selectedApplicationIds = ref<string[]>([])
+const portalCategoryDialogRef = useTemplateRef<InstanceType<typeof PortalCategoryDialog>>('portalCategoryDialogRef')
+
+function handleOpenBatchPortalUp() {
+  if (loading.value || dialogMounted.value || !props.applicationIds.length) return
+  selectedApplicationIds.value = [...props.applicationIds]
+  dialogMounted.value = true
+  return nextTick(() => portalCategoryDialogRef.value?.open())
+}
+
+function handleBatchPortalUp(payload: ApplicationPortalCategoryPayload) {
+  if (loading.value || !selectedApplicationIds.value.length) return
+  loading.value = true
+  return props.api
+    .putBatchApplicationPortalUp({ id_list: [...selectedApplicationIds.value], category_ids: payload.category_ids })
+    .then(({ success_count, failed_count }) => {
+      if (failed_count > 0) {
+        MsgWarning(t('application.portal.batchUpResult', { successCount: success_count, failedCount: failed_count }, success_count))
+      } else {
+        MsgSuccess(t('application.portal.batchUpSuccess', { count: success_count }, success_count))
+      }
+      portalCategoryDialogRef.value?.close()
+      emit('refresh')
+    })
+    .catch(() => {})
+    .finally(() => {
+      loading.value = false
+    })
+}
+</script>
+
+<template>
+  <!-- 批量上架到门户 -->
+  <el-button type="primary" plain :disabled="!applicationIds.length" :loading="loading" @click="handleOpenBatchPortalUp">
+    {{ t('application.portal.up') }}
+  </el-button>
+  <PortalCategoryDialog
+    v-if="dialogMounted"
+    ref="portalCategoryDialogRef"
+    :title="t('application.portal.up')"
+    :confirm-text="t('application.portal.upButton')"
+    :loading="loading"
+    @submit="handleBatchPortalUp"
+    @closed="dialogMounted = false"
+  />
+</template>

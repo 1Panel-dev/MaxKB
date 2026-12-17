@@ -14,6 +14,7 @@ import { CHAT_API_BASE_PATH } from '@/api/constants'
 import {
   AuthorizeApplicationAction,
   DeleteApplicationAction,
+  EditPortalCategoryAction,
   ExportApplicationAction,
   McpConfigApplicationAction,
   PortalApplicationAction,
@@ -257,12 +258,21 @@ onMounted(() => {
                   :api="SystemRelatedResourcesApi"
                   :application="row"
                 />
+                <!-- 编辑上架分类 -->
+                <EditPortalCategoryAction
+                  v-if="row.is_portal"
+                  v-model:loading="operationLoading"
+                  :label="t('application.portal.editCategory')"
+                  :api="SystemResourceApplicationApi"
+                  :application="row"
+                  @refresh="loadApplicationPage"
+                />
                 <!-- 门户上下架 -->
                 <PortalApplicationAction
                   v-model:loading="operationLoading"
                   :api="SystemResourceApplicationApi"
                   :application="row"
-                  @change="row.is_portal = $event"
+                  @refresh="loadApplicationPage"
                   v-if="perm.application.system.portalUp() && row.is_publish"
                 />
                 <!-- 导出 -->

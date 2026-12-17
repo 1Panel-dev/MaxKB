@@ -4,10 +4,15 @@ import type {
   ApplicationAccessTokenPayload,
   ApplicationApiKeyEnable,
   ApplicationApiKeyEnablePayload,
+  ApplicationBatchPortalCategoryPayload,
+  ApplicationBatchPortalPayload,
+  ApplicationBatchPortalResult,
   ApplicationDetail,
   ApplicationDisplaySetting,
   ApplicationFormPayload,
+  ApplicationPortalCategoryPayload,
   Dict,
+  PortalCategoryOption,
 } from '@/api/types'
 import { del, get, getExportFile, put } from '@/api/admin/core/request'
 
@@ -35,12 +40,30 @@ const exportApplication = (applicationId: string, applicationName: string) => {
 const exportApplicationSkills = (applicationId: string, applicationName: string, baseUrl?: string) => {
   return getExportFile(`${applicationName}.zip`, `${prefix}/${applicationId}/export_skills`, baseUrl ? { base_url: baseUrl } : undefined)
 }
-
+// TODO：接口待联调 xinxinwu
 /** System 资源管理智能体上架到门户（仅已发布可上架）。 */
-const putApplicationPortalUp = (applicationId: string) => put<Record<string, never>, ApplicationDetail>(`${prefix}/${applicationId}/portal_up`)
+const putApplicationPortalUp = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
+  put<ApplicationPortalCategoryPayload, ApplicationDetail>(`${prefix}/${applicationId}/portal_up`, payload)
 
 /** System 资源管理智能体从门户下架。 */
 const putApplicationPortalDown = (applicationId: string) => put<Record<string, never>, ApplicationDetail>(`${prefix}/${applicationId}/portal_down`)
+
+// TODO：接口待联调  xinxinwu
+/** 单个编辑 System 资源管理智能体上架分类。 */
+const putApplicationPortalCategories = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
+  put<ApplicationPortalCategoryPayload, PortalCategoryOption[]>(`${prefix}/${applicationId}/portal_category`, payload)
+
+/** 批量编辑 System 资源管理智能体上架分类。 */
+const putBatchApplicationPortalCategories = (payload: ApplicationBatchPortalCategoryPayload) =>
+  put<ApplicationBatchPortalCategoryPayload, ApplicationBatchPortalResult>(`${prefix}/batch_portal_category`, payload)
+
+/** 批量上架 System 资源管理智能体。 */
+const putBatchApplicationPortalUp = (payload: ApplicationBatchPortalCategoryPayload) =>
+  put<ApplicationBatchPortalCategoryPayload, ApplicationBatchPortalResult>(`${prefix}/batch_portal_up`, payload)
+
+/** 批量下架 System 资源管理智能体。 */
+const putBatchApplicationPortalDown = (payload: ApplicationBatchPortalPayload) =>
+  put<ApplicationBatchPortalPayload, ApplicationBatchPortalResult>(`${prefix}/batch_portal_down`, payload)
 
 /** 获取 System 资源管理智能体详情。 */
 const getApplicationDetail = (applicationId: string) => get<ApplicationDetail>(`${prefix}/${applicationId}`)
@@ -90,4 +113,8 @@ export default {
   exportApplicationSkills,
   putApplicationPortalUp,
   putApplicationPortalDown,
+  putApplicationPortalCategories,
+  putBatchApplicationPortalUp,
+  putBatchApplicationPortalDown,
+  putBatchApplicationPortalCategories,
 }
