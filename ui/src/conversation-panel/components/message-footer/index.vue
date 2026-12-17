@@ -42,7 +42,6 @@ const EMPTY: ChatRecordMeta = {
   answerTokens: 0,
   runTime: 0,
   paragraphList: [],
-  executionDetails: [],
 }
 const meta = computed<ChatRecordMeta>(() => props.message.record || EMPTY)
 const tokens = computed(() => meta.value.messageTokens + meta.value.answerTokens)
@@ -85,8 +84,10 @@ function toggleReading() {
   if (speechSupported.value && answerText.value) messageList?.playSpeech(props.message, answerText.value)
 }
 
+// 执行详情分页不返回，点击时按记录拉取并缓存
 const openExecutionDetail = () => {
-  rightSidebar.showExecutionDetail(meta.value.executionDetails || [])
+  const message = props.message
+  rightSidebar.showExecutionDetail(() => messageList?.loadExecutionDetails(message) ?? message.record?.executionDetails ?? [])
 }
 // 消息反馈：Footer 协调按钮、草稿面板与提交状态。
 const canFeedback = computed(() => Boolean(messageList?.feedback && props.message.recordId && props.message.record))
@@ -139,7 +140,7 @@ function openFeedback(status: '0' | '1') {
         </span>
       </el-button>
 
-      <!-- 执行详情:对话结束时已拉取并缓存,点击直接在右侧展示 -->
+      <!-- 执行详情:点击时按记录拉取并在右侧展示 -->
       <el-button v-if="show_exec" text @click="openExecutionDetail" class="-ml-1">
         <MkIcon name="icon_logs_outlined" />
         <span v-if="deviceType !== DEVICE_TYPE.MOBILE">{{ t('execution.details.title') }}</span>

@@ -240,7 +240,8 @@ class HistoricalConversationRecordSerializer(serializers.Serializer):
             data={"application_id": self.data.get("application_id"), "chat_id": self.data.get("chat_id")}
         ).page(current_page, page_size, show_source=True, show_exec=True)
 
-    def page(self, current_page, page_size):
+    def page(self, current_page, page_size, with_exec=True):
+        """with_exec=False 时分页不返回执行详情，v3 对话端点击时通过单条记录详情接口获取；v2 接口保持返回。"""
         self.is_valid(raise_exception=True)
         application_access_token = (
             QuerySet(ApplicationAccessToken).filter(application_id=self.data.get("application_id")).first()
@@ -252,4 +253,4 @@ class HistoricalConversationRecordSerializer(serializers.Serializer):
             show_source = application_access_token.show_source
         return ApplicationChatRecordQuerySerializers(
             data={"application_id": self.data.get("application_id"), "chat_id": self.data.get("chat_id")}
-        ).page(current_page, page_size, show_source=show_source, show_exec=show_exec)
+        ).page(current_page, page_size, show_source=show_source, show_exec=show_exec, with_exec=with_exec)

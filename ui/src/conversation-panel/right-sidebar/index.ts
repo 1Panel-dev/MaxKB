@@ -1,5 +1,5 @@
 import { computed, inject, ref } from 'vue'
-import type { ChatRecordMeta } from '../core/types'
+import type { ExecutionDetails } from './execution-detail/index'
 import type { PreviewFile } from './file-preview/index'
 import type { ChatParagraphSource } from '@/api/types'
 import type { InjectionKey } from 'vue'
@@ -84,10 +84,10 @@ export function createRightSidebarStore() {
     rightSideOpen.value = true
   }
 
-  // 展示执行详情
-  const showExecutionDetail = (details: ChatRecordMeta['executionDetails']) => {
-    executionDetail.setExecutionDetails(details)
+  // 展示执行详情：先打开面板，再按需加载（已缓存时直接返回）
+  const showExecutionDetail = (load: () => ExecutionDetails | Promise<ExecutionDetails>) => {
     openPanel(RIGHT_SIDEBAR_PANEL.EXECUTION_DETAIL)
+    void executionDetail.loadExecutionDetails(load)
   }
 
   // 展示回答引用的知识来源分段

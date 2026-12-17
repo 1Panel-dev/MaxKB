@@ -12,7 +12,7 @@ import { toLogAppInfo } from './app-info'
 
 defineOptions({ name: 'LogConversation' })
 
-/** 对话日志分页接口入参，与各资源范围 chat-log API 的 getChatRecordLog 保持结构一致。 */
+/** 对话日志分页与单条详情接口，与各资源范围 chat-log API 的 getChatRecordLog、getChatRecordLogDetail 保持结构一致。 */
 type ChatRecordApi = Pick<typeof ChatLogApi, 'putChatRecordLog' | 'getMarkChatRecord' | 'deleteMarkChatRecord'> & {
   getChatRecordLog: (
     applicationId: string,
@@ -20,6 +20,7 @@ type ChatRecordApi = Pick<typeof ChatLogApi, 'putChatRecordLog' | 'getMarkChatRe
     page: { currentPage: number; pageSize: number },
     orderAsc?: boolean,
   ) => Promise<{ records: ChatLogRecord[] }>
+  getChatRecordLogDetail: (applicationId: string, chatId: string, chatRecordId: string) => Promise<ChatLogRecord>
 }
 
 const props = withDefaults(
@@ -43,6 +44,7 @@ const msgs = createLogMessageListStore({
   // 降序取(最新在前),store 页内 reverse 成正序、上滑加载更旧。
   // 后端分页接口的 order_asc 语义与名称相反：true 或不传为降序，false 为升序
   pageRecords: (cid, p, s) => props.chatLogApi.getChatRecordLog(props.applicationId || '', cid, { currentPage: p, pageSize: s }, true),
+  recordDetail: (cid, rid) => props.chatLogApi.getChatRecordLogDetail(props.applicationId || '', cid, rid),
   getChatId: () => props.chatId,
   appInfo,
 })

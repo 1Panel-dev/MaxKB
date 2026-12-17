@@ -11,11 +11,11 @@ withDefaults(defineProps<{ workflowMode?: WorkflowMode }>(), {
 const viewType = useViewType()
 const { t } = useI18n({ useScope: 'global' })
 const { executionDetail, closeRightSide } = useRightSidebarStore()
-const { executionDetails: detail } = executionDetail
+const { executionDetails: detail, loading } = executionDetail
 </script>
 
 <template>
-  <!-- 右侧内容区:执行详情。数据来自 view 层(消息区点击「执行详情」写入) -->
+  <!-- 右侧内容区:执行详情。消息区点击「执行详情」时按记录拉取后写入 -->
   <div class="execution-detail-panel flex-column h-full">
     <div class="flex-between shrink-0 px-6 py-4 border-b">
 
@@ -30,9 +30,9 @@ const { executionDetails: detail } = executionDetail
         <MkIcon name="icon_close_outlined" size="18" />
       </el-button>
     </div>
-    <el-scrollbar class="min-h-0 flex-1" view-class="p-6">
+    <el-scrollbar v-loading="loading" class="min-h-0 flex-1" view-class="p-6">
       <ExecutionDetailContent v-if="detail && detail.length" :detail="detail" :workflow-mode="workflowMode" />
-      <el-empty v-else :description="t('execution.details.empty')" :image-size="80" />
+      <el-empty v-else-if="!loading" :description="t('execution.details.empty')" :image-size="80" />
     </el-scrollbar>
   </div>
 </template>
