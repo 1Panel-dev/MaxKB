@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type SystemResourceApplicationApi from '@/api/admin/system/resource-management/application/application'
 import type ApplicationApi from '@/api/admin/workspace/application/application'
 import type { ApplicationDetail, ApplicationPortalCategoryPayload } from '@/api/types'
-import PortalCategoryDialog from '../../components/PortalCategoryDialog.vue'
+import PortalCategoryDialog from '../../../components/PortalCategoryDialog.vue'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
 import perm from '@/permission'
 

@@ -37,10 +37,6 @@ function close() {
   visible.value = false
 }
 
-function handleBeforeClose(done: () => void) {
-  if (!props.loading) done()
-}
-
 function handleSubmit() {
   if (props.loading) return
   emit('submit', { category_ids: [...form.category_ids] })
@@ -50,8 +46,8 @@ defineExpose({ open, close })
 </script>
 
 <template>
-  <MkDialog v-model="visible" :title="title" :before-close="handleBeforeClose" @closed="emit('closed')">
-    <el-form :model="form" label-position="top" @submit.prevent>
+  <MkDialog v-model="visible" :title="title" @closed="emit('closed')">
+    <el-form :model="form" label-position="top" require-asterisk-position="right" @submit.prevent>
       <el-form-item :label="t('application.portal.category')">
         <el-select
           v-model="form.category_ids"
