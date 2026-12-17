@@ -56,7 +56,8 @@ function handleQuickCreate(name: string) {
       return loadCategories()
     })
     .catch(() => {
-      // 请求层提示错误，创建失败时保留输入。
+      // 请求层已提示后端返回的错误；同步列表状态，避免分类数量与服务端不一致。
+      return loadCategories()
     })
     .finally(() => {
       operationLoading.value = false
