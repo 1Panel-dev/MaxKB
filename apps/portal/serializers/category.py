@@ -13,7 +13,6 @@ from portal.serializers.portal import (
     page_portal_application_queryset,
 )
 
-CATEGORY_APPLICATION_PAGE_SIZE = 20
 CATEGORY_APPLICATION_LINK_MAX_SIZE = 100
 MAX_PORTAL_CATEGORIES = 20
 _PORTAL_CATEGORY_ORDER_LOCK = (0x50434154, 1)
@@ -281,18 +280,6 @@ class PortalCategoryApplicationsSerializer(serializers.Serializer):
 
 class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
     category_id = serializers.CharField(required=True, label=_("Portal category ID"))
-    tab = serializers.ChoiceField(
-        choices=("linked", "unlinked"),
-        required=False,
-        default="linked",
-        label=_("Association status"),
-    )
-    current_page = serializers.IntegerField(
-        required=False,
-        default=1,
-        min_value=1,
-        label=_("Current page"),
-    )
     search_field = serializers.ChoiceField(
         choices=("name", "creator"),
         required=False,
@@ -310,7 +297,7 @@ class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
         label=_("Workspace ID"),
     )
 
-    def page(self, with_valid=True):
+    def page(self, current_page, page_size, is_linked=True, with_valid=True):
         if with_valid:
             self.is_valid(raise_exception=True)
         category_id = self.validated_data["category_id"]
@@ -318,7 +305,7 @@ class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
             raise AppApiException(500, _("Portal category does not exist"))
 
         linked_queryset = linked_on_portal_applications(category_id)
-        if self.validated_data["tab"] == "linked":
+        if is_linked:
             queryset = linked_queryset
         else:
             queryset = on_portal_applications().exclude(id__in=linked_queryset.values("id"))
@@ -333,11 +320,7 @@ class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
         if workspace_id:
             queryset = queryset.filter(workspace_id=workspace_id)
 
-        return page_portal_application_queryset(
-            queryset,
-            self.validated_data["current_page"],
-            CATEGORY_APPLICATION_PAGE_SIZE,
-        )
+        return page_portal_application_queryset(queryset, current_page, page_size)
 
 
 class PortalCategoryOptionSerializer(serializers.Serializer):

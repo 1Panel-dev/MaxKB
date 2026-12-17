@@ -57,9 +57,7 @@ class PortalCategoryAssociationTests(PortalCategoryTestMixin, TestCase):
         )
 
         list_row = PortalCategoryListSerializer(data={}).list()[0]
-        drawer_page = PortalCategoryApplicationQuerySerializer(
-            data={"category_id": str(category.id), "tab": "linked", "current_page": 1}
-        ).page()
+        drawer_page = PortalCategoryApplicationQuerySerializer(data={"category_id": str(category.id)}).page(1, 20)
 
         self.assertEqual(list_row["associated_count"], 2)
         self.assertEqual(drawer_page["total"], list_row["associated_count"])
@@ -72,12 +70,18 @@ class PortalCategoryAssociationTests(PortalCategoryTestMixin, TestCase):
             data={"category_id": str(category.id), "application_ids": [str(published_a.id)]}
         ).unlink()
         list_row = PortalCategoryListSerializer(data={}).list()[0]
-        drawer_page = PortalCategoryApplicationQuerySerializer(
-            data={"category_id": str(category.id), "tab": "linked", "current_page": 1}
-        ).page()
+        drawer_page = PortalCategoryApplicationQuerySerializer(data={"category_id": str(category.id)}).page(1, 20)
 
         self.assertEqual(list_row["associated_count"], 1)
         self.assertEqual(drawer_page["total"], list_row["associated_count"])
+
+        unlinked_page = PortalCategoryApplicationQuerySerializer(data={"category_id": str(category.id)}).page(
+            1, 20, is_linked=False
+        )
+        self.assertEqual(
+            {record["id"] for record in unlinked_page["records"]},
+            {str(published_a.id)},
+        )
 
 
 class PortalCategoryCreateTests(PortalCategoryTestMixin, TestCase):
