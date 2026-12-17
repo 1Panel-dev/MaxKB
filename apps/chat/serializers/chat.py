@@ -263,6 +263,7 @@ class ChatSerializers(serializers.Serializer):
             "problem_text": "",
             "answer_text": "",
             "details": {},
+            "paragraph_list": [],
             "message_tokens": 0,
             "answer_tokens": 0,
             "answer_text_list": [[]],
@@ -313,6 +314,7 @@ class ChatSerializers(serializers.Serializer):
             message_tokens=message_tokens,
             answer_tokens=answer_tokens,
             details=details,
+            paragraph_list=ChatRecord.extract_paragraph_list(details),
             run_time=run_time,
         )
 

@@ -94,6 +94,15 @@ class ChatSourceChoices(models.TextChoices):
     SLACK = "SLACK", "Slack"
 
 
+def _iter_workflow_nodes(nodes: list):
+    """遍历 v3 节点详情列表；循环节点的每次迭代在 children 中为一个节点列表，递归展开，支持循环嵌套。"""
+    for node in nodes or []:
+        yield node
+        if node.get("type") == "loop-node":
+            for iteration in node.get("children") or []:
+                yield from _iter_workflow_nodes(iteration)
+
+
 class ChatRecord(AppModelMixin):
     """
     对话日志 详情
@@ -115,6 +124,7 @@ class ChatRecord(AppModelMixin):
     answer_tokens = models.IntegerField(verbose_name="响应token数量", default=0)
     const = models.IntegerField(verbose_name="总费用", default=0)
     details = models.JSONField(verbose_name="对话详情", default=dict, encoder=SystemEncoder)
+    paragraph_list = models.JSONField(verbose_name="知识来源分段", null=True, default=None, encoder=SystemEncoder)
     improve_paragraph_id_list = ArrayField(
         verbose_name="改进标注列表", base_field=models.UUIDField(max_length=128, blank=True), default=list
     )
@@ -133,6 +143,29 @@ class ChatRecord(AppModelMixin):
 
     def get_ai_message(self):
         return to_ai_message_list(self.messages)
+
+    @staticmethod
+    def collect_paragraph_list(nodes, paragraph_list=None) -> list:
+        """收集开启了「显示知识来源」的检索、重排节点分段，按分段 id 去重。"""
+        paragraph_list = list(paragraph_list or [])
+        for node in nodes:
+            if not node.get("show_knowledge", False):
+                continue
+            if node.get("type") == "search-knowledge-node":
+                paragraph_list.extend(node.get("paragraph_list") or [])
+            elif node.get("type") == "reranker-node":
+                paragraph_list.extend(
+                    result.get("metadata")
+                    for result in node.get("result_list") or []
+                    if "document_id" in (result.get("metadata") or {})
+                    and "knowledge_id" in (result.get("metadata") or {})
+                )
+        return list({paragraph.get("id"): paragraph for paragraph in paragraph_list}.values())
+
+    @staticmethod
+    def extract_paragraph_list(details: list) -> list:
+        """写入 details 时提取 paragraph_list 列，details 为 v3 节点详情列表。"""
+        return ChatRecord.collect_paragraph_list(_iter_workflow_nodes(details))
 
     def get_node_details_runtime_node_id(self, runtime_node_id):
         for node_details in self.details:

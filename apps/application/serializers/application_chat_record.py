@@ -7,7 +7,6 @@
 @desc:
 """
 
-from functools import reduce
 from typing import Dict
 
 import uuid_utils.compat as uuid
@@ -34,6 +33,34 @@ from knowledge.serializers.common import get_embedding_model_id_by_knowledge_id,
 from knowledge.serializers.paragraph import ParagraphSerializers
 from knowledge.services.multimodal_retrieval import enrich_paragraph_sources
 from knowledge.task.embedding import embedding_by_paragraph, embedding_by_paragraph_list
+
+
+def _iter_legacy_nodes(nodes):
+    """历史格式节点遍历：旧工作流为以节点 id 为 key 的 dict；旧循环节点迭代数据在 loop_node_data，新的在 children。"""
+    for node in nodes.values() if isinstance(nodes, dict) else nodes or []:
+        if not isinstance(node, dict):
+            continue
+        yield node
+        if node.get("type") != "loop-node":
+            continue
+        for loop_item in node.get("loop_node_data") or []:
+            if isinstance(loop_item, dict):
+                yield from _iter_legacy_nodes(loop_item)
+        for iteration in node.get("children") or []:
+            if isinstance(iteration, list):
+                yield from _iter_legacy_nodes(iteration)
+
+
+def _extract_legacy_paragraph_list(details):
+    """
+    paragraph_list 为 NULL 的升级前历史记录回退提取，兼容 v1/v2 格式（含简单应用的 search_step）与 v3 格式。
+    v3 写入用 ChatRecord.extract_paragraph_list；历史数据补齐后可删除本函数及回退逻辑。
+    """
+    if not details:
+        return []
+    search_step = details.get("search_step") if isinstance(details, dict) else None
+    paragraph_list = (search_step.get("paragraph_list") if isinstance(search_step, dict) else None) or []
+    return ChatRecord.collect_paragraph_list(_iter_legacy_nodes(details), paragraph_list)
 
 
 class ChatRecordSerializerModel(serializers.ModelSerializer):
@@ -107,6 +134,9 @@ class ChatRecordOperateSerializer(serializers.Serializer):
         chat_record = self.get_chat_record()
         if chat_record is None:
             raise AppApiException(500, gettext("Conversation does not exist"))
+        if chat_record.paragraph_list is None:
+            # 升级前的历史记录：详情已加载 details，直接提取，历史数据补齐后可删除
+            chat_record.paragraph_list = _extract_legacy_paragraph_list(chat_record.details)
         return ApplicationChatRecordQuerySerializers.reset_chat_record(
             chat_record,
             True if debug else application_access_token.show_source,
@@ -148,123 +178,95 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
         ]
 
     @staticmethod
-    def get_loop_workflow_node(details):
-        result = []
-
-        for item in details.values() if isinstance(details, dict) else details:
-            if item.get("type") == "loop-node":
-                for loop_item in item.get("loop_node_data") or []:
-                    for inner_item in loop_item.values():
-                        result.append(inner_item)
-        return result
+    def get_paragraph_list(chat_record):
+        """知识来源分段，读 paragraph_list 列；升级前历史记录的 NULL 由调用方先补齐。"""
+        return list(chat_record.paragraph_list or [])
 
     @staticmethod
-    def reset_chat_record(chat_record, show_source, show_exec, with_exec=True):
-        """with_exec=False 时不返回 execution_details：分页列表不带执行详情，由前端点击时调用单条详情接口获取。"""
-        knowledge_list = []
-        paragraph_list = []
-        if (
-            "search_step" in chat_record.details
-            and chat_record.details.get("search_step").get("paragraph_list") is not None
-        ):
-            paragraph_list = chat_record.details.get("search_step").get("paragraph_list")
-
-        for item in [
-            *(chat_record.details.values() if isinstance(chat_record.details, dict) else chat_record.details),
-            *ApplicationChatRecordQuerySerializers.get_loop_workflow_node(chat_record.details),
-        ]:
-            if item.get("type") == "search-knowledge-node" and item.get("show_knowledge", False):
-                paragraph_list = paragraph_list + (item.get("paragraph_list") or [])
-
-            if item.get("type") == "reranker-node" and item.get("show_knowledge", False):
-                paragraph_list = paragraph_list + [
-                    rl.get("metadata")
-                    for rl in (item.get("result_list") or [])
-                    if "document_id" in (rl.get("metadata") or {}) and "knowledge_id" in (rl.get("metadata") or {})
-                ]
-        paragraph_list = list({p.get("id"): p for p in paragraph_list}.values())
-        if show_source:
-            paragraph_list = enrich_paragraph_sources(paragraph_list)
-        knowledge_list = knowledge_list + [
-            {"id": knowledge_id, **knowledge}
-            for knowledge_id, knowledge in reduce(
-                lambda x, y: {**x, **y},
-                [
-                    {
-                        row.get("knowledge_id"): {
-                            "knowledge_name": row.get("knowledge_name"),
-                            "knowledge_type": row.get("knowledge_type"),
-                        }
-                    }
-                    for row in paragraph_list
-                ],
-                {},
-            ).items()
-        ]
-
-        if len(chat_record.improve_paragraph_id_list) > 0:
-            paragraph_model_list = QuerySet(Paragraph).filter(id__in=chat_record.improve_paragraph_id_list)
-            if len(paragraph_model_list) < len(chat_record.improve_paragraph_id_list):
-                paragraph_model_id_list = [str(p.id) for p in paragraph_model_list]
-                chat_record.improve_paragraph_id_list = list(
-                    filter(
-                        lambda p_id: paragraph_model_id_list.__contains__(p_id), chat_record.improve_paragraph_id_list
-                    )
-                )
-                chat_record.save()
-        show_source_dict = {
-            "knowledge_list": knowledge_list,
+    def get_source_dict(chat_record):
+        """知识来源：引用分段（补充文档元数据）及其所属知识库。"""
+        paragraph_list = enrich_paragraph_sources(ApplicationChatRecordQuerySerializers.get_paragraph_list(chat_record))
+        knowledge_dict = {
+            paragraph.get("knowledge_id"): {
+                "knowledge_name": paragraph.get("knowledge_name"),
+                "knowledge_type": paragraph.get("knowledge_type"),
+            }
+            for paragraph in paragraph_list
+        }
+        return {
+            "knowledge_list": [{"id": knowledge_id, **knowledge} for knowledge_id, knowledge in knowledge_dict.items()],
             "paragraph_list": paragraph_list,
         }
-        if not with_exec:
-            show_exec_dict = {}
-        elif isinstance(chat_record.details, dict):
-            show_exec_dict = {
-                "execution_details": [
-                    chat_record.details[key]
-                    for key in chat_record.details
-                    if (True if show_exec else chat_record.details[key].get("type") == "start-node")
-                ]
-            }
-        else:
-            show_exec_dict = {
-                "execution_details": [
-                    item for item in chat_record.details if (True if show_exec else item.get("type") == "start-node")
-                ]
-            }
 
+    @staticmethod
+    def clean_improve_paragraph_id_list(chat_record):
+        """移除已被删除的标注分段 id。"""
+        if not chat_record.improve_paragraph_id_list:
+            return
+        paragraph_id_list = [
+            str(paragraph_id)
+            for paragraph_id in QuerySet(Paragraph)
+            .filter(id__in=chat_record.improve_paragraph_id_list)
+            .values_list("id", flat=True)
+        ]
+        if len(paragraph_id_list) < len(chat_record.improve_paragraph_id_list):
+            chat_record.improve_paragraph_id_list = [
+                paragraph_id
+                for paragraph_id in chat_record.improve_paragraph_id_list
+                if paragraph_id in paragraph_id_list
+            ]
+            chat_record.save()
+
+    @staticmethod
+    def to_page_record(chat_record, show_source):
+        """分页记录：show_source 为是时返回知识来源；不含执行详情，不读取 details。"""
+        ApplicationChatRecordQuerySerializers.clean_improve_paragraph_id_list(chat_record)
         return {
             **ChatRecordSerializerModel(chat_record).data,
-            "padding_problem_text": chat_record.details.get("problem_padding").get("padding_problem_text")
-            if "problem_padding" in chat_record.details
-            else None,
-            **(show_source_dict if show_source else {}),
-            **show_exec_dict,
+            **(ApplicationChatRecordQuerySerializers.get_source_dict(chat_record) if show_source else {}),
         }
 
-    def page(
-        self, current_page: int, page_size: int, with_valid=True, show_source=None, show_exec=None, with_exec=False
-    ):
+    @staticmethod
+    def reset_chat_record(chat_record, show_source, show_exec):
+        """单条记录详情：在分页记录基础上返回执行详情，show_exec 为否时只返回开始节点。"""
+        details = chat_record.details
+        node_list = details.values() if isinstance(details, dict) else details
+        padding_problem = details.get("problem_padding") if isinstance(details, dict) else None
+        return {
+            **ApplicationChatRecordQuerySerializers.to_page_record(chat_record, show_source),
+            "padding_problem_text": (padding_problem or {}).get("padding_problem_text"),
+            "execution_details": [node for node in node_list if show_exec or node.get("type") == "start-node"],
+        }
+
+    def page(self, current_page: int, page_size: int, with_valid=True, show_source=None):
         if with_valid:
             self.is_valid(raise_exception=True)
         order_by = self.data.get("order_by") or (
             "-create_time" if self.data.get("order_asc") is None or self.data.get("order_asc") else "create_time"
         )
-        if show_source is None:
-            show_source = True
-        if show_exec is None:
-            show_exec = True
-        page = page_search(
-            current_page,
-            page_size,
+        show_source = True if show_source is None else show_source
+        query_set = (
             QuerySet(ChatRecord)
             .filter(chat_id=self.data.get("chat_id"), chat__application_id=self.data.get("application_id"))
-            .order_by(order_by),
-            post_records_handler=lambda chat_record: self.reset_chat_record(
-                chat_record, show_source, show_exec, with_exec
-            ),
+            .order_by(order_by)
+            .defer("details", "workflow_context")
         )
+        page = page_search(current_page, page_size, query_set, post_records_handler=lambda chat_record: chat_record)
+        self.fill_paragraph_list(page["records"])
+        page["records"] = [self.to_page_record(chat_record, show_source) for chat_record in page["records"]]
         return page
+
+    @staticmethod
+    def fill_paragraph_list(chat_record_list):
+        pending_dict = {
+            chat_record.id: chat_record for chat_record in chat_record_list if chat_record.paragraph_list is None
+        }
+        if not pending_dict:
+            return
+        details_query = QuerySet(ChatRecord).filter(id__in=pending_dict.keys()).values_list("id", "details")
+        for chat_record_id, details in details_query.iterator(chunk_size=1):
+            pending_dict[chat_record_id].paragraph_list = _extract_legacy_paragraph_list(details)
+        ChatRecord.objects.bulk_update(pending_dict.values(), ["paragraph_list"])
 
 
 class ParagraphModel(serializers.ModelSerializer):

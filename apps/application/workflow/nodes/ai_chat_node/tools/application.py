@@ -105,6 +105,7 @@ def get_application_func(source_type, source_id, application, workflow_params, w
             problem_text=question[0:1024],
             answer_text="",
             details={},
+            paragraph_list=[],
             message_tokens=0,
             answer_tokens=0,
             answer_text_list=[[]],
