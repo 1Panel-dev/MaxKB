@@ -25,7 +25,8 @@ const props = defineProps<{ content: ChatContent }>()
 
 // 相邻工具由 content-list 聚合，分组内按工具名选择专用展示。
 const toolItems = computed(() => props.content.children ?? [])
-const failedToolCount = computed(() => toolItems.value.filter((toolItem) => toolItem.status === 'FAIL' || toolItem.status === 'FAILURE').length)
+const isFailedTool = (toolItem: ChatContent) => toolItem.status === 'FAIL' || toolItem.status === 'FAILURE'
+const failedToolCount = computed(() => toolItems.value.filter(isFailedTool).length)
 
 // 工具名（小写）→ 专用渲染器；新增工具时与 tool/index.vue 同步
 const toolRenderers: Dict<Component> = {
@@ -70,7 +71,36 @@ const groupStatus = computed(() => {
   return childStatuses.length ? 'success' : ''
 })
 
-const isExpanded = ref(false)
+// 工具较多时只展示首尾各 3 个，中间折叠为一行；隐藏不足 2 个时全部展示
+const PREVIEW_TOOL_COUNT = 3
+const MIN_HIDDEN_TOOL_COUNT = 2
+const showMiddleTools = ref(false)
+
+// 分组收起时同步恢复中间折叠，再次展开时仍是首尾预览
+const groupExpanded = ref(false)
+const isExpanded = computed({
+  get: () => groupExpanded.value,
+  set: (expanded: boolean) => {
+    groupExpanded.value = expanded
+    if (!expanded) showMiddleTools.value = false
+  },
+})
+
+type ToolRow = { kind: 'tool'; toolItem: ChatContent; index: number } | { kind: 'middleToggle'; count: number; failedCount: number }
+
+// 切换行固定在前 3 个之后，展开的中间工具排在它下方，展开与收起在同一位置
+const toolRows = computed<ToolRow[]>(() => {
+  const allToolRows: ToolRow[] = toolItems.value.map((toolItem, index) => ({ kind: 'tool', toolItem, index }))
+  const middleCount = toolItems.value.length - PREVIEW_TOOL_COUNT * 2
+  if (middleCount < MIN_HIDDEN_TOOL_COUNT) return allToolRows
+  const middleToolItems = toolItems.value.slice(PREVIEW_TOOL_COUNT, -PREVIEW_TOOL_COUNT)
+  return [
+    ...allToolRows.slice(0, PREVIEW_TOOL_COUNT),
+    { kind: 'middleToggle', count: middleCount, failedCount: middleToolItems.filter(isFailedTool).length },
+    ...(showMiddleTools.value ? allToolRows.slice(PREVIEW_TOOL_COUNT, -PREVIEW_TOOL_COUNT) : []),
+    ...allToolRows.slice(-PREVIEW_TOOL_COUNT),
+  ]
+})
 </script>
 
 <template>
@@ -100,19 +130,41 @@ const isExpanded = ref(false)
     </template>
 
     <div v-show="toolItems.length" class="bg-white border rounded-xl">
-      <template v-for="(toolItem, index) in toolItems" :key="toolItem.id ?? index">
-        <div class="px-4 pt-3 pb-1" :class="index !== 0 ? 'border-t' : ''">
-          <div v-if="resolveToolRenderer(toolItem.name)" :class="{ 'pb-2': isToolExpanded(toolItem, index) }">
+      <template v-for="(toolRow, rowIndex) in toolRows" :key="toolRow.kind === 'tool' ? toolKey(toolRow.toolItem, toolRow.index) : 'middleToggle'">
+        <div v-if="toolRow.kind === 'tool'" class="px-4 pt-3 pb-1" :class="rowIndex !== 0 ? 'border-t' : ''">
+          <div v-if="resolveToolRenderer(toolRow.toolItem.name)" :class="{ 'pb-2': isToolExpanded(toolRow.toolItem, toolRow.index) }">
             <component
-              :is="resolveToolRenderer(toolItem.name)"
-              :content="toolItem"
-              :loading="streaming && toolItem.status === 'RUNNING'"
-              :expanded="isToolExpanded(toolItem, index)"
-              @update:expanded="manualToolExpanded[toolKey(toolItem, index)] = $event"
-              @toggle="toggleTool(toolItem, index)"
+              :is="resolveToolRenderer(toolRow.toolItem.name)"
+              :content="toolRow.toolItem"
+              :loading="streaming && toolRow.toolItem.status === 'RUNNING'"
+              :expanded="isToolExpanded(toolRow.toolItem, toolRow.index)"
+              @update:expanded="manualToolExpanded[toolKey(toolRow.toolItem, toolRow.index)] = $event"
+              @toggle="toggleTool(toolRow.toolItem, toolRow.index)"
             />
           </div>
-          <ToolItem v-else :tool-item="toolItem" />
+          <ToolItem v-else :tool-item="toolRow.toolItem" />
+        </div>
+        <!-- 展开或收起中间的工具 -->
+        <div
+          v-else
+          class="flex-align-center gap-2 border-t px-4 py-2 cursor-pointer text-N500 hover:text-N900"
+          @click="showMiddleTools = !showMiddleTools"
+        >
+          <MkIcon :name="showMiddleTools ? 'icon_up_outlined' : 'icon_more_outlined'" :size="16" />
+          <span>
+            {{
+              showMiddleTools
+                ? t('chat.message.hideMiddleTools', { count: toolRow.count }, toolRow.count)
+                : t('chat.message.showMiddleTools', { count: toolRow.count }, toolRow.count)
+            }}
+          </span>
+          <span v-if="!showMiddleTools && toolRow.failedCount">
+            （
+            <span class="text-danger">
+              {{ t('chat.message.failedToolCount', { count: toolRow.failedCount }, toolRow.failedCount) }}
+            </span>
+            ）
+          </span>
         </div>
       </template>
     </div>

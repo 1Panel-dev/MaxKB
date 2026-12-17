@@ -38,6 +38,8 @@
     "thinkingCompleted": "Thinking complete",
     "toolsCalled": "Called {count} tool | Called {count} tools",
     "failedToolCount": "{count} failed",
+    "showMiddleTools": "Show {count} more tool | Show {count} more tools",
+    "hideMiddleTools": "Hide {count} tool | Hide {count} tools",
     "fileStatusOnly": "Only the file status changed; no code content changed.",
     "lineCount": "{count} line | {count} lines",
     "formSubmitted": "Submitted",
