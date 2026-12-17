@@ -111,18 +111,18 @@ class PortalCategoryAPI(APIMixin):
                     required=True,
                 ),
                 OpenApiParameter(
-                    name="tab",
-                    description="关联状态：linked 或 unlinked",
-                    type=OpenApiTypes.STR,
-                    location="query",
-                    required=False,
-                ),
-                OpenApiParameter(
                     name="current_page",
                     description="当前页码",
                     type=OpenApiTypes.INT,
-                    location="query",
-                    required=False,
+                    location="path",
+                    required=True,
+                ),
+                OpenApiParameter(
+                    name="page_size",
+                    description="每页数量",
+                    type=OpenApiTypes.INT,
+                    location="path",
+                    required=True,
                 ),
                 OpenApiParameter(
                     name="search_field",

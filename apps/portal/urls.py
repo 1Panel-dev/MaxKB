@@ -11,8 +11,16 @@ urlpatterns = [
     path("portal/category/sort", views.PortalCategorySortView.as_view()),
     path("portal/category/<str:category_id>", views.PortalCategoryOperateView.as_view()),
     path(
+        "portal/category/<str:category_id>/applications/link/<int:current_page>/<int:page_size>",
+        views.PortalCategoryApplicationView.as_view(),
+    ),
+    path(
         "portal/category/<str:category_id>/applications/link",
         views.PortalCategoryApplicationView.as_view(),
+    ),
+    path(
+        "portal/category/<str:category_id>/applications/unlink/<int:current_page>/<int:page_size>",
+        views.PortalCategoryApplicationUnlinkView.as_view(),
     ),
     path(
         "portal/category/<str:category_id>/applications/unlink",

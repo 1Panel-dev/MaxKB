@@ -135,9 +135,9 @@ class PortalCategoryApplicationView(APIView):
         tags=[_("Portal")],  # type: ignore
     )
     @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
-    def get(self, request: Request, category_id: str):
+    def get(self, request: Request, category_id: str, current_page: int, page_size: int):
         data = {**query_params_to_single_dict(request.query_params), "category_id": category_id}
-        return result.success(PortalCategoryApplicationQuerySerializer(data=data).page())
+        return result.success(PortalCategoryApplicationQuerySerializer(data=data).page(current_page, page_size))
 
     @extend_schema(
         methods=["POST"],
@@ -160,7 +160,23 @@ class PortalCategoryApplicationUnlinkView(APIView):
     authentication_classes = [TokenAuth]
 
     @extend_schema(
-        methods=["PUT"],
+        methods=["GET"],
+        description=_("Get applications not in a portal category"),
+        summary=_("Get applications not in a portal category"),
+        operation_id=_("Get applications not in a portal category"),  # type: ignore
+        parameters=PortalCategoryAPI.Applications.get_parameters(),
+        responses=PortalCategoryAPI.Applications.get_response(),
+        tags=[_("Portal")],  # type: ignore
+    )
+    @has_permissions(PermissionConstants.PORTAL_READ, RoleConstants.ADMIN)
+    def get(self, request: Request, category_id: str, current_page: int, page_size: int):
+        data = {**query_params_to_single_dict(request.query_params), "category_id": category_id}
+        return result.success(
+            PortalCategoryApplicationQuerySerializer(data=data).page(current_page, page_size, is_linked=False)
+        )
+
+    @extend_schema(
+        methods=["POST"],
         description=_("Unlink applications from a portal category"),
         summary=_("Unlink applications from a portal category"),
         operation_id=_("Unlink applications from a portal category"),  # type: ignore
@@ -170,7 +186,7 @@ class PortalCategoryApplicationUnlinkView(APIView):
     )
     @log(menu="Portal", operate="Unlink applications from a portal category")
     @has_permissions(PermissionConstants.PORTAL_EDIT, RoleConstants.ADMIN)
-    def put(self, request: Request, category_id: str):
+    def post(self, request: Request, category_id: str):
         return result.success(
             PortalCategoryApplicationsSerializer(data={**request.data, "category_id": category_id}).unlink()
         )
