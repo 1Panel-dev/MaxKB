@@ -212,7 +212,8 @@ class HistoricalConversationRecordSerializer(serializers.Serializer):
 
     def list(self):
         self.is_valid(raise_exception=True)
-        queryset = self.get_queryset()
+        # 只查序列化用到的字段，不读取 details、workflow_context（单条可达上百 MB）
+        queryset = self.get_queryset().only(*ChatRecordSerializerModel.Meta.fields)
         return [ChatRecordSerializerModel(r).data for r in queryset]
 
     def truncate(self, chat_record_id):

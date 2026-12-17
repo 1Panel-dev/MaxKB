@@ -189,9 +189,12 @@ class ChatShareLinkDetailSerializer(serializers.Serializer):
     def get_record_list(self):
         share_link_model = self.is_valid(raise_exception=True)
 
-        chat_record_model_list = ChatRecord.objects.filter(
-            id__in=share_link_model.chat_record_ids, chat_id=share_link_model.chat_id
-        ).order_by("create_time")
+        # 只查序列化用到的字段，不读取 details、workflow_context（单条可达上百 MB）
+        chat_record_model_list = (
+            ChatRecord.objects.filter(id__in=share_link_model.chat_record_ids, chat_id=share_link_model.chat_id)
+            .only(*ShareChatRecordModelSerializer.Meta.fields)
+            .order_by("create_time")
+        )
 
         abstract = Chat.objects.filter(id=share_link_model.chat_id).values_list("abstract", flat=True).first()
         chat_record_list = ShareChatRecordModelSerializer(chat_record_model_list, many=True).data
