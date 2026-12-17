@@ -6,6 +6,12 @@
     "categoryName": "分類",
     "relatedApplications": "已關聯智能體",
     "createCategory": "創建分類",
+    "quickCreateCategory": "快速創建分類",
+    "categoryPlaceholder": "請輸入分類",
+    "batchPlaceholder": "請輸入分類，一行一個，限制最多20個分類",
+    "createSuccess": "創建成功 {count} 條",
+    "deleteTitle": "是否刪除分類：{name}？",
+    "deleteDescription": "此分類關聯 {count} 個智能體，刪除後將取消關聯，請謹慎操作！",
     "empty": "暫無數據，分類將作為門戶智能體列表的篩選維度，最多 {max} 個。"
   },
   "loginTitle": "門戶登錄",

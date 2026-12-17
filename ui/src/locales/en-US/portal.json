@@ -6,6 +6,12 @@
     "categoryName": "Category",
     "relatedApplications": "Related agents",
     "createCategory": "Create category",
+    "quickCreateCategory": "Quick create category",
+    "categoryPlaceholder": "Enter a category",
+    "batchPlaceholder": "Enter categories, one per line, up to 20 categories in total",
+    "createSuccess": "Created {count} categories successfully | Created {count} category successfully | Created {count} categories successfully",
+    "deleteTitle": "Delete category: {name}?",
+    "deleteDescription": "This category is associated with {count} agents. Deleting it will remove these associations. Proceed with caution! | This category is associated with {count} agent. Deleting it will remove this association. Proceed with caution! | This category is associated with {count} agents. Deleting it will remove these associations. Proceed with caution!",
     "empty": "No categories yet. You can create up to {max} categories to filter the agent list in the portal."
   },
   "loginTitle": "Portal login",
