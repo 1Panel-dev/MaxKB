@@ -57,6 +57,35 @@ class ChatRecordSourceTests(SimpleTestCase):
         self.assertIsNone(result["paragraph_list"][0]["document_image_id"])
 
 
+class ChatRecordExecutionDetailTests(SimpleTestCase):
+    def setUp(self):
+        self.record = SimpleNamespace(
+            details={
+                "start": {"type": "start-node", "question": "q"},
+                "ai": {"type": "ai-chat-node", "answer": "a"},
+            },
+            improve_paragraph_id_list=[],
+        )
+        serializer = patch("application.serializers.application_chat_record.ChatRecordSerializerModel")
+        serializer.start().return_value.data = {}
+        self.addCleanup(serializer.stop)
+
+    def test_detail_returns_all_nodes_when_exec_visible(self):
+        result = ApplicationChatRecordQuerySerializers.reset_chat_record(self.record, False, True)
+
+        self.assertEqual([node["type"] for node in result["execution_details"]], ["start-node", "ai-chat-node"])
+
+    def test_detail_returns_only_start_node_when_exec_hidden(self):
+        result = ApplicationChatRecordQuerySerializers.reset_chat_record(self.record, False, False)
+
+        self.assertEqual([node["type"] for node in result["execution_details"]], ["start-node"])
+
+    def test_page_records_omit_execution_details(self):
+        result = ApplicationChatRecordQuerySerializers.reset_chat_record(self.record, False, True, with_exec=False)
+
+        self.assertNotIn("execution_details", result)
+
+
 class AnnotationScopeTests(SimpleTestCase):
     @patch("application.serializers.application_chat_record.QuerySet")
     def test_annotation_is_scoped_to_application_and_workspace(self, query):

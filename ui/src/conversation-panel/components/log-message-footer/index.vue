@@ -5,6 +5,7 @@ import type { ChatMessage, ChatRecordMeta } from '../../core/types'
 import type ChatLogApi from '@/api/admin/workspace/application/chat-log'
 import type { ChatContent } from '@/api/types'
 import { useRightSidebarStore } from '../../right-sidebar/index'
+import { useLogMessageListStore } from '../log-message-list/index'
 import FeedbackCard from './feedback/FeedbackCard.vue'
 import LogMessageFeedback from './feedback/index.vue'
 import ButtonImprove from './improve/ButtonImprove.vue'
@@ -20,13 +21,13 @@ const props = defineProps<{
 
 const { t } = useI18n({ useScope: 'global' })
 const rightSidebar = useRightSidebarStore()
+const logMessageList = useLogMessageListStore()
 
 const EMPTY: ChatRecordMeta = {
   messageTokens: 0,
   answerTokens: 0,
   runTime: 0,
   paragraphList: [],
-  executionDetails: [],
 }
 const meta = computed<ChatRecordMeta>(() => props.message.record || EMPTY)
 const tokens = computed(() => meta.value.messageTokens + meta.value.answerTokens)
@@ -45,7 +46,8 @@ function collectAnswerText(contents: ChatContent[]): string {
 const answerText = computed(() => collectAnswerText(props.message.content))
 
 const openExecutionDetail = () => {
-  rightSidebar.showExecutionDetail(meta.value.executionDetails || [])
+  const message = props.message
+  rightSidebar.showExecutionDetail(() => logMessageList.loadExecutionDetails(message))
 }
 </script>
 
@@ -61,7 +63,7 @@ const openExecutionDetail = () => {
         <span>{{ t('chat.knowledgeSource.label') }} ({{ meta.paragraphList.length }})</span>
       </el-button>
 
-      <!-- 执行详情:对话结束时已拉取并缓存,点击直接在右侧展示 -->
+      <!-- 执行详情:点击时按记录拉取并在右侧展示 -->
       <el-button text @click="openExecutionDetail" class="-ml-1">
         <MkIcon name="icon_logs_outlined" />
         <span>{{ t('execution.details.title') }}</span>

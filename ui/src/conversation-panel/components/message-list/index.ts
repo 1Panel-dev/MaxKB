@@ -31,7 +31,7 @@ const buildRecordMeta = (raw?: ChatLogRecord | null): ChatRecordMeta => ({
   answerTokens: raw?.answer_tokens || 0,
   runTime: raw?.run_time || 0,
   paragraphList: raw?.paragraph_list || [],
-  executionDetails: raw?.execution_details || [],
+  executionDetails: raw?.execution_details,
 })
 
 /** 每条消息所属问答轮次的记录 ID：提问取紧随其后那条回答的记录 ID；回答尚未返回记录 ID 时为 undefined。 */
@@ -122,6 +122,17 @@ export function createMessageListStore(deps: MessageListDeps) {
     } catch {
       /* 底部信息栏拉取失败不影响对话 */
     }
+  }
+
+  // 执行详情数据量大，分页不返回：点击时按记录拉取详情并缓存到底部信息栏，对话结束后拉取的详情已含执行详情
+  const loadExecutionDetails = async (message: ChatMessage) => {
+    const cached = message.record?.executionDetails
+    if (cached) return cached
+    const cid = getChatId()
+    if (!cid || !message.recordId) return []
+    const details = (await recordDetail(cid, message.recordId))?.execution_details || []
+    if (message.record) message.record.executionDetails = details
+    return details
   }
 
   // ── 流式聚合 ─────────────────────────────────────────
@@ -384,6 +395,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     load,
     loadMore,
     truncateFrom,
+    loadExecutionDetails,
     sendMessage,
     regenerate,
     uploadFile,

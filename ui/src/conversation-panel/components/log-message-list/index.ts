@@ -7,6 +7,8 @@ import type { InjectionKey, Ref } from 'vue'
 // 与 message-list 刻意不共用 store 约定,也不注入 MESSAGE_LIST_KEY,表单等内容项因此自动只读。
 export interface LogMessageListDeps {
   pageRecords: (chatId: string, page: number, size: number) => Promise<{ records: ChatLogRecord[] }>
+  /** 单条记录详情，点击执行详情时按需拉取。 */
+  recordDetail: (chatId: string, chatRecordId: string) => Promise<ChatLogRecord>
   getChatId: () => string
   /** 当前智能体信息：只读，由 view 加载维护。 */
   appInfo: Readonly<Ref<ConversationAppInfo | null>>
@@ -19,12 +21,12 @@ const buildRecordMeta = (raw: ChatLogRecord): ChatRecordMeta => ({
   answerTokens: raw.answer_tokens || 0,
   runTime: raw.run_time || 0,
   paragraphList: raw.paragraph_list || [],
-  executionDetails: raw.execution_details || [],
+  executionDetails: raw.execution_details,
   feedback: { vote_status: raw.vote_status ?? '-1', vote_reason: raw.vote_reason, vote_other_content: raw.vote_other_content },
 })
 
 export function createLogMessageListStore(deps: LogMessageListDeps) {
-  const { pageRecords, getChatId, appInfo } = deps
+  const { pageRecords, recordDetail, getChatId, appInfo } = deps
 
   const messages = ref<ChatMessage[]>([])
   // 保留原始记录，供日志修正功能按 ID 读取问题与标注状态。
@@ -81,7 +83,18 @@ export function createLogMessageListStore(deps: LogMessageListDeps) {
     return loadMessages(cid, currentPage.value + 1)
   }
 
-  return { appInfo, messages, recordsById, loading, hasMore, load, loadMore }
+  // 执行详情数据量大，分页不返回：点击时按记录拉取详情并缓存到底部信息栏
+  const loadExecutionDetails = async (message: ChatMessage) => {
+    const cached = message.record?.executionDetails
+    if (cached) return cached
+    const cid = getChatId()
+    if (!cid || !message.recordId) return []
+    const details = (await recordDetail(cid, message.recordId)).execution_details || []
+    if (message.record) message.record.executionDetails = details
+    return details
+  }
+
+  return { appInfo, messages, recordsById, loading, hasMore, load, loadMore, loadExecutionDetails }
 }
 
 export type LogMessageListStore = ReturnType<typeof createLogMessageListStore>

@@ -30,7 +30,8 @@ export interface ChatRecordMeta {
   answerTokens: number
   runTime: number
   paragraphList: ChatParagraphSource[]
-  executionDetails: NonNullable<ChatLogRecord['execution_details']>
+  /** 执行详情数据量大，分页接口不返回；undefined 表示尚未加载，点击「执行详情」时按记录拉取并缓存。 */
+  executionDetails?: NonNullable<ChatLogRecord['execution_details']>
 }
 
 export interface ChatMessage {

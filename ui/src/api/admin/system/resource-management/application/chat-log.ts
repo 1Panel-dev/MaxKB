@@ -29,6 +29,10 @@ const getChatRecordLog = (applicationId: string, chatId: string, page: ParamsPag
     order_asc: orderAsc,
   })
 
+/** 获取单条聊天记录详情，含执行详情；分页接口不返回执行详情。 */
+const getChatRecordLogDetail = (applicationId: string, chatId: string, chatRecordId: string) =>
+  get<ChatLogRecord>(`${getPrefix()}/${applicationId}/chat/${chatId}/chat_record/${chatRecordId}`)
+
 /** 获取聊天记录的标注段落。 */
 const getMarkChatRecord = (applicationId: string, chatId: string, chatRecordId: string) =>
   get<Dict<unknown>[]>(`${getPrefix()}/${applicationId}/chat/${chatId}/chat_record/${chatRecordId}/improve`)
@@ -62,6 +66,7 @@ export default {
   putChatLogCleanTime,
   postChatLogAddKnowledge,
   getChatRecordLog,
+  getChatRecordLogDetail,
   getMarkChatRecord,
   putChatRecordLog,
   deleteMarkChatRecord,

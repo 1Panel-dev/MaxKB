@@ -159,7 +159,8 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
         return result
 
     @staticmethod
-    def reset_chat_record(chat_record, show_source, show_exec):
+    def reset_chat_record(chat_record, show_source, show_exec, with_exec=True):
+        """with_exec=False 时不返回 execution_details：分页列表不带执行详情，由前端点击时调用单条详情接口获取。"""
         knowledge_list = []
         paragraph_list = []
         if (
@@ -215,7 +216,9 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
             "knowledge_list": knowledge_list,
             "paragraph_list": paragraph_list,
         }
-        if isinstance(chat_record.details, dict):
+        if not with_exec:
+            show_exec_dict = {}
+        elif isinstance(chat_record.details, dict):
             show_exec_dict = {
                 "execution_details": [
                     chat_record.details[key]
@@ -236,10 +239,12 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
             if "problem_padding" in chat_record.details
             else None,
             **(show_source_dict if show_source else {}),
-            **(show_exec_dict if show_exec else show_exec_dict),
+            **show_exec_dict,
         }
 
-    def page(self, current_page: int, page_size: int, with_valid=True, show_source=None, show_exec=None):
+    def page(
+        self, current_page: int, page_size: int, with_valid=True, show_source=None, show_exec=None, with_exec=False
+    ):
         if with_valid:
             self.is_valid(raise_exception=True)
         order_by = self.data.get("order_by") or (
@@ -255,7 +260,9 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
             QuerySet(ChatRecord)
             .filter(chat_id=self.data.get("chat_id"), chat__application_id=self.data.get("application_id"))
             .order_by(order_by),
-            post_records_handler=lambda chat_record: self.reset_chat_record(chat_record, show_source, show_exec),
+            post_records_handler=lambda chat_record: self.reset_chat_record(
+                chat_record, show_source, show_exec, with_exec
+            ),
         )
         return page
 
