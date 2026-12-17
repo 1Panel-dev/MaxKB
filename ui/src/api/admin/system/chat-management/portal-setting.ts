@@ -1,5 +1,15 @@
-import type { PortalCategoryOption, PortalSetting, PortalSettingPayload } from '@/api/types'
-import { get, put } from '../../core/request'
+import type {
+  Dict,
+  PortalCategory,
+  PortalCategoryCreatePayload,
+  PortalCategoryCreateResult,
+  PortalCategoryOption,
+  PortalCategoryRenamePayload,
+  PortalCategorySortPayload,
+  PortalSetting,
+  PortalSettingPayload,
+} from '@/api/types'
+import { del, get, post, put } from '../../core/request'
 
 /** 获取门户基本信息与访问配置。 */
 const getPortalSetting = () => get<PortalSetting>('/portal')
@@ -8,6 +18,33 @@ const getPortalSetting = () => get<PortalSetting>('/portal')
 const putPortalSetting = (payload: PortalSettingPayload | FormData) => put<PortalSettingPayload | FormData, PortalSetting>('/portal', payload)
 
 /** 获取管理端门户分类选项。 */
-// TODO：接口待联调 xinxinwu 
+// TODO：接口待联调 xinxinwu
 const getPortalCategoryOptions = () => get<PortalCategoryOption[]>('/portal/category/options')
-export default { getPortalSetting, putPortalSetting, getPortalCategoryOptions }
+
+/** 获取门户分类列表。 */
+const getPortalCategories = (query?: Dict<unknown>) => get<PortalCategory[]>('/portal/category', query)
+
+/** 创建门户分类。 */
+const postPortalCategories = (payload: PortalCategoryCreatePayload) =>
+  post<PortalCategoryCreatePayload, PortalCategoryCreateResult>('/portal/category', payload)
+
+/** 修改门户分类名称。 */
+const putPortalCategory = (categoryId: string, payload: PortalCategoryRenamePayload) =>
+  put<PortalCategoryRenamePayload, boolean>(`/portal/category/${categoryId}`, payload)
+
+/** 删除门户分类。 */
+const deletePortalCategory = (categoryId: string) => del<undefined, boolean>(`/portal/category/${categoryId}`)
+
+/** 保存门户分类排序。 */
+const putPortalCategorySort = (payload: PortalCategorySortPayload) => put<PortalCategorySortPayload, boolean>('/portal/category/sort', payload)
+
+export default {
+  getPortalSetting,
+  putPortalSetting,
+  getPortalCategoryOptions,
+  getPortalCategories,
+  postPortalCategories,
+  putPortalCategory,
+  deletePortalCategory,
+  putPortalCategorySort,
+}

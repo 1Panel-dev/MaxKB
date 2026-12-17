@@ -157,6 +157,14 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 类型为 `PortalCategoryOption`，供 Workspace 和 System 资源管理共用，不使用 Chat 门户分类接口。
 后台已提供该路由，前端尚未联调。
 
+分类管理使用同文件的 Admin `/portal/category` 接口：GET 支持 `name` 模糊搜索，返回完整数组，
+每项包含 `id`、`name`、`sort_order`、`associated_count` 和 `create_time`，类型为 `PortalCategory`。
+POST 提交 `{ names: string[] }`，返回 `created_count`、`skipped_count`；名称去首尾空格且长度为 1–64。
+PUT `/portal/category/{id}` 提交 `{ name }`，DELETE 同路径删除分类；两者返回 boolean。
+PUT `/portal/category/sort` 提交 `category_id`、`target_category_id`、`position: 'before' | 'after'`，返回 boolean。
+分类总数上限要求为 20；当前后台仅限制单次创建数量，总量校验仍待后台补齐。
+后台暂无批量删除分类接口，不声明虚构端点。
+
 ### 当前账号语言
 
 `admin/auth/current-user.ts` 的 postCurrentUserLanguage 向 `/user/language` POST `{ language }`。
