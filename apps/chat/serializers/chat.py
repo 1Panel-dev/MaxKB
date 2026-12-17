@@ -795,6 +795,10 @@ _BRIDGE_MAXSIZE = 1000
 _CONSUME_TIMEOUT = 300
 
 
+class _ResumeStopped(Exception):
+    """续传已停止（客户端断开），用于让 pump 线程从 consume 回调中跳出"""
+
+
 class ResumeSerializers(serializers.Serializer):
     chat_id = serializers.UUIDField(required=True)
     chat_record_id = serializers.UUIDField(required=True)
@@ -863,17 +867,29 @@ class ResumeSerializers(serializers.Serializer):
             owner_watch.check()
             return False
 
+        def put(item):
+            if stop_event.is_set():
+                raise _ResumeStopped()
+            bridge.put(item)
+
+        def on_done():
+            try:
+                put(done_sentinel)
+            except _ResumeStopped:
+                pass
+
         def pump():
             try:
                 mq.consume(
                     queue_id=chat_record_id,
                     start_id=start_id,
-                    # bridge.put 无 timeout：队列满时在此反压，等 generator 消费腾位
-                    on_message=lambda mid, data: bridge.put((mid, data)),
-                    on_done=lambda: bridge.put(done_sentinel),  # 契约保证有且仅一次
+                    on_message=lambda mid, data: put((mid, data)),
+                    on_done=on_done,
                     timeout=_CONSUME_TIMEOUT,
                     should_stop=should_stop,
                 )
+            except _ResumeStopped:
+                pass
             except Exception as e:
                 maxkb_logger.error(f"ResumeStream pump error [{chat_record_id}]: {e}")
                 # 兜底：即使 consume 内部异常也要放哨兵，避免 generator 永久阻塞
@@ -903,9 +919,12 @@ class ResumeSerializers(serializers.Serializer):
                 yield self._sse(msg_id, msg_data)
             yield "data: [DONE]\n\n"
         finally:
-            # 客户端提前关闭连接会在 yield 处抛 GeneratorExit，落到这里；
-            # 通知 consume 线程停止，不必再等到 300s 超时
             stop_event.set()
+            try:
+                while True:
+                    bridge.get_nowait()
+            except thread_queue.Empty:
+                pass
 
     def _stream_from_db(self, chat_record, start_id: str):
         """
