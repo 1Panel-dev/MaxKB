@@ -1,12 +1,17 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import uuid_utils.compat as uuid
 from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
+from rest_framework.test import APIRequestFactory, force_authenticate
 
+from common.auth.file_auth_cookie import FILE_AUTH_COOKIE
 from common.auth.struct.auth import Auth
+from maxkb.const import CONFIG
 from users.models import User
 from users.serializers.user import UserProfileSerializer
+from users.views.user import UserProfileView
 
 
 @override_settings(
@@ -71,3 +76,20 @@ class UserProfilePasswordCacheTests(SimpleTestCase):
 
         self.assertEqual(profile["source"], "lark")
         self.assertFalse(profile["is_edit_password"])
+
+
+class UserProfileFileAuthCookieTests(SimpleTestCase):
+    def test_profile_reissues_admin_file_auth_cookie(self):
+        request = APIRequestFactory().get("/admin/api/user/profile", HTTP_AUTHORIZATION="Bearer admin-token")
+        force_authenticate(request, user=SimpleNamespace(profile=SimpleNamespace(), kwargs={"source": "LOCAL"}))
+
+        with patch("users.views.user.UserProfileSerializer") as serializer:
+            serializer.return_value.profile.return_value = {"id": "user-id"}
+            response = UserProfileView.as_view()(request)
+
+        cookie = response.cookies[FILE_AUTH_COOKIE]
+        self.assertEqual(cookie.value, "admin-token")
+        self.assertEqual(cookie["path"], CONFIG.get_admin_path())
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(cookie["max-age"], 7 * 24 * 3600)

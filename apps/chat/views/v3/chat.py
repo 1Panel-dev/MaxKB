@@ -42,6 +42,13 @@ from common.auth.authentication import get_is_permissions, has_permissions
 from common.auth.common import ChatToken
 from common.auth.constants.chat_permission_constants import ChatPermissionConstants
 from common.auth.constants.operate_constants import Operate
+from common.auth.file_auth_cookie import (  # noqa: F401  FILE_AUTH_COOKIE 供原有引用方继续从本模块导入
+    FILE_AUTH_COOKIE,
+    delete_file_auth_cookie,
+    get_chat_file_auth_cookie_path,
+    get_request_token,
+    set_file_auth_cookie,
+)
 from common.constants.authentication_type import AuthenticationType
 from common.constants.cache_version import Cache_Version
 from common.exception.app_exception import AppApiException, AppUnauthorizedFailed
@@ -132,22 +139,9 @@ class AnonymousAuthentication(APIView):
                 "Access-Control-Allow-Headers": "Origin,Content-Type,Cookie,Accept,Token",
             },
         )
-        is_https = request.scheme == "https"
-
-        access_token = request.data.get("access_token")
-        cookie_path = (
-            f"{CONFIG.get_chat_path()}/{access_token}/" if access_token else f"{CONFIG.get_chat_path()}/portal"
+        return set_file_auth_cookie(
+            request, response, token, get_chat_user_cookie_path(request.data.get("access_token"))
         )
-        response.set_cookie(
-            key="mk_file_auth",
-            value=token,
-            max_age=7 * 24 * 3600,
-            path=cookie_path,
-            secure=is_https,
-            httponly=True,
-            samesite="None" if is_https else "Lax",
-        )
-        return response
 
 
 class ApplicationProfile(APIView):
@@ -478,12 +472,18 @@ class ChatUserProfileView(APIView):
         },
     )
     def get(self, request: Request):
-        return result.success(
+        response = result.success(
             ChatUserProfileSerializer().profile(
                 request.user.profile,
                 source=request.user.kwargs.get("source"),
             )
         )
+        # 每次加载对话页都会调用本接口，按当前令牌重新写入文件凭证 cookie，避免令牌仍有效而 cookie 已过期
+        path = get_file_auth_cookie_path_by_principal(request.user)
+        token = get_request_token(request)
+        if path and token:
+            set_file_auth_cookie(request, response, token, path)
+        return response
 
 
 class ChatUserLanguageView(APIView):
@@ -507,23 +507,30 @@ class ChatUserLanguageView(APIView):
         return result.success(ChatUserLanguageSerializer(data=request.data).switch(request.user.id))
 
 
-FILE_AUTH_COOKIE = "mk_file_auth"
-
-
 def get_chat_user_cookie_path(access_token):
-    """对话用户登录时写入文件凭证 cookie 的路径；退出登录时按同一路径删除。"""
-    return f"/chat/{access_token or 'portal'}"
+    """对话用户写入文件凭证 cookie 的路径；登录、匿名认证写入与退出登录删除使用同一路径。"""
+    return get_chat_file_auth_cookie_path(access_token)
+
+
+def get_file_auth_cookie_path_by_principal(principal):
+    """
+    按令牌所属场景推算文件凭证 cookie 的路径：令牌带 application_id 时为该应用的 accessToken 路径，否则为门户路径。
+    应用没有 accessToken 时返回 None，不写入。
+    """
+    application_id = (getattr(principal, "kwargs", None) or {}).get("application_id")
+    if not application_id:
+        return get_chat_user_cookie_path(None)
+    access_token = (
+        ApplicationAccessToken.objects.filter(application_id=application_id)
+        .values_list("access_token", flat=True)
+        .first()
+    )
+    return get_chat_user_cookie_path(access_token) if access_token else None
 
 
 def clear_file_auth_cookie(request: Request, response: HttpResponse, access_token):
-    """删除对话用户登录写入的文件凭证 cookie；该 cookie 为 HttpOnly，前端无法自行清除。"""
-    secure = request.is_secure()
-    response.delete_cookie(
-        FILE_AUTH_COOKIE,
-        path=get_chat_user_cookie_path(access_token),
-        samesite="None" if secure else "Lax",
-    )
-    return response
+    """删除对话用户写入的文件凭证 cookie；该 cookie 为 HttpOnly，前端无法自行清除。"""
+    return delete_file_auth_cookie(request, response, get_chat_user_cookie_path(access_token))
 
 
 class BaseAuthView(APIView):
@@ -564,19 +571,8 @@ class BaseAuthView(APIView):
             )
 
     @classmethod
-    def generate(self, request, token: str, response: HttpResponse, path: str = "/chat"):
-        secure = request.is_secure()
-        response.set_cookie(
-            FILE_AUTH_COOKIE,
-            value=token,
-            max_age=7 * 24 * 3600,
-            path=path,
-            domain=None,
-            secure=secure,
-            httponly=True,
-            samesite="None" if secure else "Lax",
-        )
-        return response
+    def generate(self, request, token: str, response: HttpResponse, path: str | None = None):
+        return set_file_auth_cookie(request, response, token, path or CONFIG.get_chat_path())
 
 
 class LocalLoginView(BaseAuthView):

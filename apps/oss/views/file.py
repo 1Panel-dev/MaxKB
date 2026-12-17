@@ -11,6 +11,7 @@ from common.auth.authentication import get_is_permissions
 from common.auth.constants.chat_permission_constants import ChatPermissionConstants
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
+from common.auth.file_auth_cookie import FILE_AUTH_COOKIE
 from common.constants.authentication_type import UserType
 from common.exception.app_exception import AppUnauthorizedFailed
 from common.log.log import log
@@ -19,9 +20,6 @@ from knowledge.api.file import FileGetAPI, FileUploadAPI, GetUrlContentAPI
 from knowledge.models import FileSourceType
 from maxkb.const import CONFIG
 from oss.serializers.file import FileSerializer, get_url_content
-
-
-FILE_AUTH_COOKIE = "mk_file_auth"
 
 
 def get_file_auth(request: Request):
