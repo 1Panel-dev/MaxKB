@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from django.db import connection
 from django.test import TestCase, TransactionTestCase
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from application.models import Application, ApplicationAccessToken, ApplicationFolder
@@ -112,6 +113,37 @@ class PortalCategoryCreateTests(PortalCategoryTestMixin, TestCase):
         name_64 = "a" * 64
         PortalCategoryCreateSerializer(data={"names": [f" {name_64} "]}).insert()
         self.assertEqual(PortalCategory.objects.get().name, name_64)
+
+    def test_create_stops_at_limit_and_warns_without_rolling_back(self):
+        PortalCategory.objects.bulk_create(
+            [PortalCategory(name=f"existing-{index}", sort_order=index) for index in range(19)]
+        )
+
+        with self.assertRaises(AppApiException) as context:
+            PortalCategoryCreateSerializer(data={"names": ["last category", "over limit"]}).insert()
+
+        self.assertEqual(context.exception.code, 500)
+        self.assertEqual(
+            str(context.exception.message),
+            _("A maximum of {} portal categories is allowed").format(20),
+        )
+        self.assertEqual(PortalCategory.objects.count(), 20)
+        self.assertTrue(PortalCategory.objects.filter(name="last category").exists())
+        self.assertFalse(PortalCategory.objects.filter(name="over limit").exists())
+
+        with self.assertRaises(AppApiException):
+            PortalCategoryCreateSerializer(data={"names": ["another over limit"]}).insert()
+        self.assertEqual(PortalCategory.objects.count(), 20)
+
+    def test_create_existing_category_is_skipped_when_at_limit(self):
+        PortalCategory.objects.bulk_create(
+            [PortalCategory(name=f"existing-{index}", sort_order=index) for index in range(20)]
+        )
+
+        result = PortalCategoryCreateSerializer(data={"names": ["existing-0"]}).insert()
+
+        self.assertEqual(result, {"created_count": 0, "skipped_count": 1})
+        self.assertEqual(PortalCategory.objects.count(), 20)
 
 
 class PortalCategoryDeleteTests(PortalCategoryTestMixin, TestCase):
@@ -275,7 +307,7 @@ class PortalCategoryPortalTests(PortalCategoryTestMixin, TestCase):
 class PortalCategoryConcurrencyTests(TransactionTestCase):
     def test_concurrent_creation_assigns_unique_sort_orders(self):
         PortalCategory.objects.create(name="existing", sort_order=0)
-        original_create = PortalCategory.objects.create
+        original_bulk_create = PortalCategory.objects.bulk_create
         first_inserted = threading.Event()
         release_first = threading.Event()
         second_started = threading.Event()
@@ -283,13 +315,13 @@ class PortalCategoryConcurrencyTests(TransactionTestCase):
         results = {}
         errors = []
 
-        def create_with_pause(*args, **kwargs):
-            category = original_create(*args, **kwargs)
+        def bulk_create_with_pause(*args, **kwargs):
+            categories = original_bulk_create(*args, **kwargs)
             if threading.current_thread().name == "first-creator":
                 first_inserted.set()
                 if not release_first.wait(timeout=10):
                     raise TimeoutError("Timed out waiting to release the first creator")
-            return category
+            return categories
 
         def create_category(name, is_second=False):
             try:
@@ -304,7 +336,7 @@ class PortalCategoryConcurrencyTests(TransactionTestCase):
             finally:
                 connection.close()
 
-        with patch.object(PortalCategory.objects, "create", new=create_with_pause):
+        with patch.object(PortalCategory.objects, "bulk_create", new=bulk_create_with_pause):
             first = threading.Thread(target=create_category, args=("first",), name="first-creator")
             second = None
             try:

@@ -15,6 +15,7 @@ from portal.serializers.application import (
 
 CATEGORY_APPLICATION_PAGE_SIZE = 20
 CATEGORY_APPLICATION_LINK_MAX_SIZE = 100
+MAX_PORTAL_CATEGORIES = 20
 _PORTAL_CATEGORY_ORDER_LOCK = (0x50434154, 1)
 
 
@@ -110,7 +111,7 @@ class PortalCategoryCreateSerializer(serializers.Serializer):
         ),
         required=True,
         allow_empty=False,
-        max_length=20,
+        max_length=MAX_PORTAL_CATEGORIES,
         label=_("Portal category names"),
     )
 
@@ -123,28 +124,28 @@ class PortalCategoryCreateSerializer(serializers.Serializer):
         names = self.validated_data["names"]
         unique_names = list(dict.fromkeys(names))
         skipped_count = len(names) - len(unique_names)
-        created_count = 0
 
         with transaction.atomic():
             categories = _lock_portal_categories()
-            unique_name_set = set(unique_names)
-            existing_names = {category.name for category in categories if category.name in unique_name_set}
+            existing_names = {category.name for category in categories}
+            new_names = [name for name in unique_names if name not in existing_names]
+            skipped_count += len(unique_names) - len(new_names)
+
+            available_count = max(MAX_PORTAL_CATEGORIES - len(categories), 0)
+            create_names = new_names[:available_count]
+            skipped_count += len(new_names) - len(create_names)
+            limit_exceeded = len(create_names) < len(new_names)
             next_sort_order = max((category.sort_order for category in categories), default=-1) + 1
 
-            for name in unique_names:
-                if name in existing_names:
-                    skipped_count += 1
-                    continue
-                try:
-                    with transaction.atomic():
-                        PortalCategory.objects.create(name=name, sort_order=next_sort_order)
-                except IntegrityError:
-                    skipped_count += 1
-                    continue
-                created_count += 1
-                next_sort_order += 1
+            new_categories = [
+                PortalCategory(name=name, sort_order=next_sort_order + index) for index, name in enumerate(create_names)
+            ]
+            if new_categories:
+                PortalCategory.objects.bulk_create(new_categories)
 
-        return {"created_count": created_count, "skipped_count": skipped_count}
+        if limit_exceeded:
+            raise AppApiException(500, _("A maximum of {} portal categories is allowed").format(MAX_PORTAL_CATEGORIES))
+        return {"created_count": len(new_categories), "skipped_count": skipped_count}
 
 
 class PortalCategoryRenameSerializer(serializers.Serializer):
