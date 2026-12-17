@@ -16541,6 +16541,11 @@ msgid "Portal category names"
 msgstr "門戶分類名稱列表"
 
 #: apps/portal/serializers/category.py
+#, python-brace-format
+msgid "A maximum of {} portal categories is allowed"
+msgstr "最多支援 {} 個分類"
+
+#: apps/portal/serializers/category.py
 msgid "Portal category target ID"
 msgstr "門戶分類目標 ID"
 

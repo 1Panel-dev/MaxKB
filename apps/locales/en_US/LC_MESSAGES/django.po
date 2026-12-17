@@ -16799,6 +16799,11 @@ msgid "Portal category names"
 msgstr "Portal category names"
 
 #: apps/portal/serializers/category.py
+#, python-brace-format
+msgid "A maximum of {} portal categories is allowed"
+msgstr "A maximum of {} portal categories is allowed"
+
+#: apps/portal/serializers/category.py
 msgid "Portal category target ID"
 msgstr "Portal category target ID"
 
