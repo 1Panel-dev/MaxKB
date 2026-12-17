@@ -42,10 +42,12 @@ def ensure_application_chat_user_authorized(
     chat_user_type=ChatUserType.CHAT_USER.value,
     debug=False,
 ):
-    if debug or chat_user_type != ChatUserType.CHAT_USER.value:
+    if debug:
         return
     if not ApplicationAccessToken.objects.filter(application_id=application_id, authentication=True).exists():
         return
+    if chat_user_type != ChatUserType.CHAT_USER.value:
+        raise AppApiException(1005, _("The user does not have permission to access the application"))
 
     chat_user = ChatUser.objects.filter(id=chat_user_id).only("source").first()
     if chat_user is None:
