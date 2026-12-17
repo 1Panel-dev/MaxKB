@@ -852,6 +852,10 @@ Workspace 和 System 资源管理的 `getKnowledgeDetail(knowledgeId, section?)`
 
 ### 公开对话分享
 
+`chat/conversation.ts` 的 `getShareLinkPage(applicationId, page, size, abstract?)` 按智能体分页查询当前用户的分享链接，
+支持按对话摘要搜索，返回 `ChatShareLink` 分页。同一对话可分享多次，使用 `link` 区分记录；
+`deleteShareLink(applicationId, link)` 仅删除指定链接，保留原对话。
+
 `chat/conversation.ts` 的 `getShareConversation(shareId)` 请求 Chat API 下的 `GET /share/<shareId>`，
 不需要 accessToken 或 applicationId。响应类型 `ChatShareDetail` 经 `@/api/types` 导出，包含
 `abstract`、按时间正序排列的 `chat_record_list` 和 `app_info`。`app_info` 包含分享页所需的

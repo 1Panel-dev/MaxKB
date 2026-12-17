@@ -1,5 +1,5 @@
 import type { ResponsePage } from './core/types'
-import type { ChatFeedback, ChatLogRecord, ChatShareDetail, PortalConversationSummary } from '@/api/types'
+import type { ChatFeedback, ChatLogRecord, ChatShareDetail, ChatShareLink, PortalConversationSummary } from '@/api/types'
 import { del, get, post, postStream, put } from './core/request'
 import { CHAT_API_BASE_PATH as chatApiBase } from '@/api/constants'
 import { t } from '@/locales'
@@ -51,6 +51,13 @@ const putConversation = (applicationId: string, chatId: string, data: unknown) =
 const postShareConversation = (applicationId: string, chatId: string, data: { chat_record_ids: string[] }) =>
   post<{ chat_record_ids: string[] }, { link: string }>(`${getApplicationPath(applicationId)}/chat/${chatId}/share_chat`, data)
 
+/** 按对话摘要分页查询当前用户的分享记录。 */
+const getShareLinkPage = (applicationId: string, page: number, size: number, abstract?: string) =>
+  get<ResponsePage<ChatShareLink>>(`${getApplicationPath(applicationId)}/share_link/${page}/${size}`, abstract ? { abstract } : undefined)
+
+/** 删除分享链接，保留原对话。 */
+const deleteShareLink = (applicationId: string, link: string) => del(`${getApplicationPath(applicationId)}/share_link/${encodeURIComponent(link)}`)
+
 /** 保存或撤销当前回答的反馈。 */
 const putConversationFeedback = (applicationId: string, chatId: string, recordId: string, data: ChatFeedback) =>
   put(`${getApplicationPath(applicationId)}/chat/${chatId}/chat_record/${recordId}/vote`, data)
@@ -88,6 +95,8 @@ export default {
   deleteConversation,
   putConversation,
   postShareConversation,
+  getShareLinkPage,
+  deleteShareLink,
   getShareConversation,
   postSpeechToText,
   postTextToSpeech,

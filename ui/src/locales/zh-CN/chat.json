@@ -106,6 +106,9 @@
   },
   "share": {
     "label": "分享",
+    "history": "分享记录",
+    "historyEmpty": "暂无分享记录",
+    "noMatches": "没有匹配的分享记录",
     "title": "分享对话",
     "copy": "复制链接",
     "copiedMessage": "分享链接已复制",

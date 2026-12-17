@@ -8,6 +8,7 @@ import ChatUserApi from '@/api/chat/chat-user'
 import { resolveChatLogoutLoginRoute } from '@/views/login/constants'
 import { useConversationListStore } from '../conversation-list/index'
 import ApiKeyDialog from './ApiKeyDialog.vue'
+import ShareHistoryDrawer from './ShareHistoryDrawer.vue'
 import UserPwdDialog from './UserPwdDialog.vue'
 import { LOCALE_OPTIONS, resolveSupportedLocale } from '@/locales/config'
 import { useStore } from '@/stores/chat'
@@ -46,6 +47,7 @@ const tokenPercentage = computed(() => {
   return Math.min(100, Math.max(0, (quota.used_tokens / quota.token_limit) * 100))
 })
 
+const shareHistoryRendered = ref(false)
 const userPwdDialogRef = useTemplateRef<InstanceType<typeof UserPwdDialog>>('userPwdDialogRef')
 const apiKeyDialogRef = useTemplateRef<InstanceType<typeof ApiKeyDialog>>('apiKeyDialogRef')
 
@@ -134,6 +136,11 @@ const goLogin = () => {
             <template #icon><MkIcon name="icon_passkeys_outlined" /></template>
             <span>API Key</span>
           </MkDropdownItem>
+          <!-- 查看分享记录 -->
+          <MkDropdownItem @click="shareHistoryRendered = true">
+            <template #icon><MkIcon name="icon_history_outlined" /></template>
+            <span>{{ t('chat.share.history') }}</span>
+          </MkDropdownItem>
           <!-- 切换账号界面语言 -->
           <MkDropdownItem @click.stop class="p-0!">
             <MkDropdown class="w-full" trigger="hover" placement="right-start">
@@ -172,6 +179,7 @@ const goLogin = () => {
   </MkDropdown>
   <!-- 匿名登陆 -->
   <el-button v-else type="primary" class="w-full" @click="goLogin">{{ t('auth.login.now') }}</el-button>
+  <ShareHistoryDrawer v-if="shareHistoryRendered" @closed="shareHistoryRendered = false" />
   <UserPwdDialog ref="userPwdDialogRef" />
   <ApiKeyDialog ref="apiKeyDialogRef" />
 </template>

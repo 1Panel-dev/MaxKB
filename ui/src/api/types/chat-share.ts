@@ -1,6 +1,15 @@
 import type { ApplicationDisplaySetting } from './application'
 import type { ChatContent } from './chat-log'
 
+/** 当前对话用户创建的分享链接，同一会话可有多条分享记录。 */
+export interface ChatShareLink {
+  link: string
+  chat_id: string
+  abstract: string
+  record_count: number
+  create_time: string
+}
+
 /** 公开分享接口返回的问答记录。 */
 export interface ChatShareRecord {
   id: string

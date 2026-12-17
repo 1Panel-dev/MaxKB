@@ -106,6 +106,9 @@
   },
   "share": {
     "label": "Share",
+    "history": "Share history",
+    "historyEmpty": "No shared chats yet",
+    "noMatches": "No matching shared chats",
     "title": "Shared chat",
     "copy": "Copy link",
     "copiedMessage": "Share link copied",
