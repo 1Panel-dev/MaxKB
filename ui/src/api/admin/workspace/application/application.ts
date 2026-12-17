@@ -4,11 +4,16 @@ import type {
   ApplicationAccessTokenPayload,
   ApplicationApiKeyEnable,
   ApplicationApiKeyEnablePayload,
+  ApplicationBatchPortalCategoryPayload,
+  ApplicationBatchPortalPayload,
+  ApplicationBatchPortalResult,
   ApplicationCleanTimePayload,
   ApplicationDetail,
   ApplicationDisplaySetting,
   ApplicationFormPayload,
+  ApplicationPortalCategoryPayload,
   Dict,
+  PortalCategoryOption,
 } from '@/api/types'
 import { del, get, getExportFile, post, put } from '../../core/request'
 import { getWorkspaceId } from '@/utils/resource-context'
@@ -67,12 +72,31 @@ const exportApplicationSkills = (applicationId: string, applicationName: string,
   return getExportFile(`${applicationName}.zip`, `${getPrefix()}/${applicationId}/export_skills`, baseUrl ? { base_url: baseUrl } : undefined)
 }
 
+// TODO：接口待联调 xinxinwu
 /** 工作空间智能体上架到门户（仅已发布可上架）。 */
-const putApplicationPortalUp = (applicationId: string) => put<Record<string, never>, ApplicationDetail>(`${getPrefix()}/${applicationId}/portal_up`)
+const putApplicationPortalUp = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
+  put<ApplicationPortalCategoryPayload, ApplicationDetail>(`${getPrefix()}/${applicationId}/portal_up`, payload)
 
 /** 工作空间智能体从门户下架。 */
 const putApplicationPortalDown = (applicationId: string) =>
   put<Record<string, never>, ApplicationDetail>(`${getPrefix()}/${applicationId}/portal_down`)
+
+// TODO：接口待联调 xinxinwu
+/** 单个编辑工作空间智能体上架分类。 */
+const putApplicationPortalCategories = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
+  put<ApplicationPortalCategoryPayload, PortalCategoryOption[]>(`${getPrefix()}/${applicationId}/portal_category`, payload)
+
+/** 批量编辑工作空间智能体上架分类。 */
+const putBatchApplicationPortalCategories = (payload: ApplicationBatchPortalCategoryPayload) =>
+  put<ApplicationBatchPortalCategoryPayload, ApplicationBatchPortalResult>(`${getPrefix()}/batch_portal_category`, payload)
+
+/** 批量上架工作空间智能体。 */
+const putBatchApplicationPortalUp = (payload: ApplicationBatchPortalCategoryPayload) =>
+  put<ApplicationBatchPortalCategoryPayload, ApplicationBatchPortalResult>(`${getPrefix()}/batch_portal_up`, payload)
+
+/** 批量下架工作空间智能体。 */
+const putBatchApplicationPortalDown = (payload: ApplicationBatchPortalPayload) =>
+  put<ApplicationBatchPortalPayload, ApplicationBatchPortalResult>(`${getPrefix()}/batch_portal_down`, payload)
 
 /** 导入智能体文件并创建工作空间智能体。 */
 const postApplicationImport = (file: File, folderId: string) => {
@@ -136,6 +160,10 @@ export default {
   exportApplicationSkills,
   putApplicationPortalUp,
   putApplicationPortalDown,
+  putApplicationPortalCategories,
+  putBatchApplicationPortalUp,
+  putBatchApplicationPortalDown,
+  putBatchApplicationPortalCategories,
   postApplication,
   postApplicationImport,
   putApplication,

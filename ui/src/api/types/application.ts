@@ -95,6 +95,8 @@ export interface ApplicationApiKeyEnable extends ApplicationApiKeyEnablePayload 
 }
 
 export interface ApplicationDetail extends Omit<ApplicationFormPayload, 'desc'> {
+  // TODO：接口待联调 已关联的门户分类ID
+  category_ids?: string[]
   /** 详情接口返回的主模型 ID。 */
   model?: string | null
   stt_model?: string | null
@@ -127,6 +129,26 @@ export interface ApplicationCleanTimePayload {
   id_list: string[]
   clean_time: number
   file_clean_time: number
+}
+
+// TODO：接口待联调 xinxinwu
+/** 智能体上架分类参数。 */
+export interface ApplicationPortalCategoryPayload {
+  category_ids: string[]
+}
+
+/** 智能体批量门户操作参数。 */
+export interface ApplicationBatchPortalPayload {
+  id_list: string[]
+}
+
+/** 智能体批量上架分类参数。 */
+export interface ApplicationBatchPortalCategoryPayload extends ApplicationBatchPortalPayload, ApplicationPortalCategoryPayload {}
+
+/** 智能体批量门户操作结果。 */
+export interface ApplicationBatchPortalResult {
+  success_count: number
+  failed_count: number
 }
 
 export interface ApplicationFormPayload {

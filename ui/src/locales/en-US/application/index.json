@@ -49,10 +49,23 @@
     "chat": "Chat"
   },
   "portal": {
-    "add": "Add to portal",
-    "remove": "Remove from portal",
-    "addSuccess": "Added to portal successfully",
-    "removeSuccess": "Removed from portal successfully"
+    "up": "Add to portal",
+    "upButton": "Add",
+    "category": "Category",
+    "editCategory": "Edit portal categories",
+    "batchEditSuccess": "Saved portal categories for {count} agents | Saved portal categories for {count} agent | Saved portal categories for {count} agents",
+    "batchEditResult": "Saved portal categories for {successCount} agents; failed: {failedCount} | Saved portal categories for {successCount} agent; failed: {failedCount} | Saved portal categories for {successCount} agents; failed: {failedCount}",
+    "batchUpSuccess": "Added {count} agents to the portal | Added {count} agent to the portal | Added {count} agents to the portal",
+    "batchUpResult": "Added {successCount} agents to the portal; failed agents: {failedCount} | Added {successCount} agent to the portal; failed agents: {failedCount} | Added {successCount} agents to the portal; failed agents: {failedCount}",
+    "down": "Remove from portal",
+    "downConfirmTitle": "Unlist agent: {name}?",
+    "downConfirmContent": "This agent will be removed from the portal and all associated categories will be cleared.",
+    "downButton": "Remove",
+    "batchDownConfirmTitle": "Remove the {count} selected agents from the portal? | Remove the {count} selected agent from the portal? | Remove the {count} selected agents from the portal?",
+    "batchDownSuccess": "Removed {count} agents from the portal | Removed {count} agent from the portal | Removed {count} agents from the portal",
+    "batchDownResult": "Removed {successCount} agents from the portal; failed agents: {failedCount} | Removed {successCount} agent from the portal; failed agents: {failedCount} | Removed {successCount} agents from the portal; failed agents: {failedCount}",
+    "upSuccess": "Added to portal successfully",
+    "downSuccess": "Removed from portal successfully"
   },
   "export": {
     "skills": "Export as Skills",
