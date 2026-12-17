@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type ApplicationApi from '@/api/admin/workspace/application/application'
 import type { ApplicationPortalCategoryPayload } from '@/api/types'
 import PortalCategoryDialog from '../../../components/PortalCategoryDialog.vue'
-import { MsgSuccess, MsgWarning } from '@/utils/message'
+import { MsgSuccess } from '@/utils/message'
 
 defineOptions({ name: 'BatchEditPortalCategoryAction' })
 
@@ -30,8 +30,9 @@ function handleBatchEditPortalCategory(payload: ApplicationPortalCategoryPayload
   return props.api
     .putBatchApplicationPortalCategories({ id_list: [...selectedApplicationIds.value], category_ids: payload.category_ids })
     .then(({ success_count, failed_count }) => {
+      // TODO
       if (failed_count > 0) {
-        MsgWarning(t('application.portal.batchEditResult', { successCount: success_count, failedCount: failed_count }, success_count))
+        MsgSuccess(t('application.portal.batchEditResult', { successCount: success_count, failedCount: failed_count }, success_count))
       } else {
         MsgSuccess(t('application.portal.batchEditSuccess', { count: success_count }, success_count))
       }

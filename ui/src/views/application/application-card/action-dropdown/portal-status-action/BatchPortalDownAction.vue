@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type ApplicationApi from '@/api/admin/workspace/application/application'
-import { MsgConfirm, MsgSuccess, MsgWarning } from '@/utils/message'
+import { MsgConfirm, MsgSuccess } from '@/utils/message'
 
 defineOptions({ name: 'BatchPortalDownAction' })
 
@@ -21,8 +21,9 @@ function handleBatchPortalDown() {
       if (loading.value) return
       loading.value = true
       return props.api.putBatchApplicationPortalDown({ id_list: applicationIds }).then(({ success_count, failed_count }) => {
+        // TODO
         if (failed_count > 0) {
-          MsgWarning(t('application.portal.batchDownResult', { successCount: success_count, failedCount: failed_count }, success_count))
+          MsgSuccess(t('application.portal.batchDownResult', { successCount: success_count, failedCount: failed_count }, success_count))
         } else {
           MsgSuccess(t('application.portal.batchDownSuccess', { count: success_count }, success_count))
         }
