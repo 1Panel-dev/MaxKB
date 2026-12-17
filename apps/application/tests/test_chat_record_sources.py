@@ -78,10 +78,10 @@ class ChatRecordExecutionDetailTests(SimpleTestCase):
 
         self.assertEqual([node["type"] for node in result["execution_details"]], ["start-node", "ai-chat-node"])
 
-    def test_detail_returns_only_start_node_when_exec_hidden(self):
+    def test_detail_returns_no_execution_details_when_exec_hidden(self):
         result = ApplicationChatRecordQuerySerializers.reset_chat_record(self.record, False, False)
 
-        self.assertEqual([node["type"] for node in result["execution_details"]], ["start-node"])
+        self.assertEqual(result["execution_details"], [])
 
     def test_page_records_omit_execution_details(self):
         result = ApplicationChatRecordQuerySerializers.to_page_record(self.record, False)
