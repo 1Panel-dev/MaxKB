@@ -38,7 +38,9 @@ function handleCreatePortalCategories() {
       emit('refresh')
     })
     .catch(() => {
-      // 请求层提示错误，保留输入以便重试。
+      // 请求层已提示后端返回的错误；超限时后端仍会写入可创建的分类，刷新列表展示已入库数据。
+      visible.value = false
+      emit('refresh')
     })
     .finally(() => {
       loading.value = false
