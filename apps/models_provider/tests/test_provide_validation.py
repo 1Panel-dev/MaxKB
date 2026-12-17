@@ -38,6 +38,14 @@ def system_auth(*permissions, roles=None):
     )
 
 
+def workspace_create_auth(workspace_id="default"):
+    permission = PermissionConstants.MODEL_CREATE.get_workspace_permission()(None, {"workspace_id": workspace_id})
+    return Auth(
+        roles=set(),
+        permissions={permission.get_resource_permission_key(None): permission.bit()},
+    )
+
+
 class ProvideParameterValidationTests(SimpleTestCase):
     def test_model_type_list_requires_provider(self):
         with self.assertRaises(BadRequest400):
@@ -137,7 +145,10 @@ class ProvideParameterValidationTests(SimpleTestCase):
             }
         )
 
-        with patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}):
+        with (
+            patch("models_provider.views.provide._require_model_edit_permission"),
+            patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+        ):
             with self.assertRaises(BadRequest400) as context:
                 Provide.ModelList().post(request)
 
@@ -162,6 +173,7 @@ class ProvideParameterValidationTests(SimpleTestCase):
         )
 
         with (
+            patch("models_provider.views.provide._require_model_edit_permission"),
             patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
             patch("models_provider.views.provide.cache_base_model_list") as cache_model_list,
         ):
@@ -176,6 +188,74 @@ class ProvideParameterValidationTests(SimpleTestCase):
             allow_builtin_fallback=False,
         )
         cache_model_list.assert_called_once()
+
+    def test_model_list_post_rejects_missing_model_id(self):
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        request = SimpleNamespace(
+            auth=Auth(roles={"USER", "USER:w:default"}, permissions={}),
+            data={
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {"api_base": "http://127.0.0.1:8000", "api_key": "secret"},
+            },
+        )
+
+        with patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}):
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelList().post(request)
+
+        provider.get_model_list.assert_not_called()
+
+    def test_model_list_cache_post_rejects_missing_model_id_without_create_permission(self):
+        request = SimpleNamespace(
+            auth=Auth(roles={"USER", "USER:w:default"}, permissions={}),
+            data={
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {"api_key": "secret"},
+            },
+        )
+
+        with patch("models_provider.views.provide.get_cached_base_model_list") as get_cached_list:
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelListCache().post(request)
+
+        get_cached_list.assert_not_called()
+
+    def test_model_list_and_cache_allow_missing_model_id_with_create_permission(self):
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        auth_options = (
+            workspace_create_auth(),
+            system_auth(PermissionConstants.SHARED_MODEL_CREATE),
+            Auth(roles={"ADMIN"}, permissions={}),
+        )
+        for auth in auth_options:
+            with self.subTest(auth=auth.roles or auth.permissions):
+                provider.get_model_list.return_value = [{"name": "test-model"}]
+                request = SimpleNamespace(
+                    auth=auth,
+                    data={
+                        "provider": "test_provider",
+                        "model_type": "LLM",
+                        "credential": {"api_base": "https://api.example.com/v1", "api_key": "secret"},
+                    },
+                )
+                with (
+                    patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}),
+                    patch("models_provider.views.provide.cache_base_model_list"),
+                ):
+                    response = Provide.ModelList().post(request)
+                    self.assertEqual(200, response.status_code)
+                with patch(
+                    "models_provider.views.provide.get_cached_base_model_list",
+                    return_value=[{"name": "test-model"}],
+                ) as get_cached_list:
+                    response = Provide.ModelListCache().post(request)
+                    self.assertEqual(200, response.status_code)
+                    get_cached_list.assert_called_once()
+                provider.reset_mock()
 
 
 class ProvideModelListCredentialTests(TestCase):
@@ -346,9 +426,9 @@ class ProvideModelListCredentialTests(TestCase):
 
         get_cached_list.assert_not_called()
 
-    def test_model_list_cache_post_ignores_invalid_model_id(self):
+    def test_model_list_cache_post_rejects_invalid_model_id(self):
         request = SimpleNamespace(
-            auth=None,
+            auth=Auth(roles={"ADMIN"}, permissions=set()),
             data={
                 "model_id": "not-a-uuid",
                 "provider": "test_provider",
@@ -357,10 +437,30 @@ class ProvideModelListCredentialTests(TestCase):
             },
         )
 
-        with patch("models_provider.views.provide.get_cached_base_model_list", return_value=[]):
-            response = Provide.ModelListCache().post(request)
+        with patch("models_provider.views.provide.get_cached_base_model_list") as get_cached_list:
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelListCache().post(request)
 
-        self.assertEqual(200, response.status_code)
+        get_cached_list.assert_not_called()
+
+    def test_model_list_post_rejects_nonexistent_model_id(self):
+        provider = MagicMock()
+        provider.get_model_type_list.return_value = [{"value": "LLM"}]
+        request = SimpleNamespace(
+            auth=Auth(roles={"USER", "USER:w:default"}, permissions={}),
+            data={
+                "model_id": "00000000-0000-0000-0000-000000000000",
+                "provider": "test_provider",
+                "model_type": "LLM",
+                "credential": {"api_base": "http://127.0.0.1:8000", "api_key": "secret"},
+            },
+        )
+
+        with patch("models_provider.views.provide.ModelProvideConstants", {"test_provider": provider}):
+            with self.assertRaises(AppUnauthorizedFailed):
+                Provide.ModelList().post(request)
+
+        provider.get_model_list.assert_not_called()
 
     def test_model_list_post_uses_saved_credential_for_masked_edit_values(self):
         saved_credential = {
