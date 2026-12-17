@@ -217,7 +217,7 @@ class HistoricalConversationRecordView(APIView):
                         "application_id": application_id,
                         "chat_user_id": request.user.id,
                     }
-                ).page(current_page, page_size, with_exec=False)
+                ).page(current_page, page_size)
             )
 
 

@@ -233,24 +233,17 @@ class HistoricalConversationRecordSerializer(serializers.Serializer):
 
     def debug_page(self, current_page, page_size):
         self.is_valid(raise_exception=True)
-        application_access_token = (
-            QuerySet(ApplicationAccessToken).filter(application_id=self.data.get("application_id")).first()
-        )
         return ApplicationChatRecordQuerySerializers(
             data={"application_id": self.data.get("application_id"), "chat_id": self.data.get("chat_id")}
-        ).page(current_page, page_size, show_source=True, show_exec=True)
+        ).page(current_page, page_size, show_source=True)
 
-    def page(self, current_page, page_size, with_exec=True):
-        """with_exec=False 时分页不返回执行详情，v3 对话端点击时通过单条记录详情接口获取；v2 接口保持返回。"""
+    def page(self, current_page, page_size):
         self.is_valid(raise_exception=True)
         application_access_token = (
             QuerySet(ApplicationAccessToken).filter(application_id=self.data.get("application_id")).first()
         )
-        show_source = False
-        show_exec = False
-        if application_access_token is not None:
-            show_exec = application_access_token.show_exec
-            show_source = application_access_token.show_source
         return ApplicationChatRecordQuerySerializers(
             data={"application_id": self.data.get("application_id"), "chat_id": self.data.get("chat_id")}
-        ).page(current_page, page_size, show_source=show_source, show_exec=show_exec, with_exec=with_exec)
+        ).page(
+            current_page, page_size, show_source=bool(application_access_token and application_access_token.show_source)
+        )
