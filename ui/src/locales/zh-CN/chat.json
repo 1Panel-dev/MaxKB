@@ -38,6 +38,8 @@
     "thinkingCompleted": "思考完成",
     "toolsCalled": "调用了 {count} 个工具",
     "failedToolCount": "{count} 个失败",
+    "showMiddleTools": "展开其余 {count} 个工具",
+    "hideMiddleTools": "收起中间 {count} 个工具",
     "fileStatusOnly": "仅文件状态变化，无代码内容变更。",
     "lineCount": "{count} 行",
     "formSubmitted": "已提交",
