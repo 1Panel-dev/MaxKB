@@ -3,7 +3,7 @@ import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type ApplicationApi from '@/api/admin/workspace/application/application'
 import type { ApplicationPortalCategoryPayload } from '@/api/types'
-import PortalCategoryDialog from './PortalCategoryDialog.vue'
+import PortalCategoryDialog from '../../../components/PortalCategoryDialog.vue'
 import { MsgSuccess, MsgWarning } from '@/utils/message'
 
 defineOptions({ name: 'BatchPortalUpAction' })
