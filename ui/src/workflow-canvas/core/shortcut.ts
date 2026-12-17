@@ -335,8 +335,6 @@ export function initDefaultShortcut(lf: LogicFlow, graph: GraphModel) {
   keyboard.on(['cmd + c', 'ctrl + c'], copy_node)
   // 粘贴
   keyboard.on(['cmd + v', 'ctrl + v'], () => {})
-  // undo
-  keyboard.on(['cmd + z', 'ctrl + z'], () => {})
   // redo
   keyboard.on(['cmd + y', 'ctrl + y'], () => {
     if (!keyboardOptions?.enabled) return true
