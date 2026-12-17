@@ -9,13 +9,13 @@
 
 from common import result
 from common.auth import TokenAuth
+from common.auth.file_auth_cookie import get_admin_file_auth_cookie_path, set_file_auth_cookie
 from common.constants.cache_version import Cache_Version
 from common.log.log import log
 from common.utils.common import encryption
 from django.core.cache import cache
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
-from maxkb.const import CONFIG
 from models_provider.api.model import DefaultModelResponse
 from rest_framework.request import Request
 from rest_framework.views import APIView
@@ -50,18 +50,7 @@ class LoginView(APIView):
     def post(self, request: Request):
         token = LoginSerializer().login(request.data)
         response = result.success(token)
-
-        is_https = request.scheme == "https"
-        response.set_cookie(
-            key="mk_file_auth",
-            value=token.get("token"),
-            max_age=7 * 24 * 3600,
-            path=CONFIG.get_admin_path(),
-            secure=is_https,
-            httponly=True,
-            samesite="None" if is_https else "Lax",
-        )
-        return response
+        return set_file_auth_cookie(request, response, token.get("token"), get_admin_file_auth_cookie_path())
 
 
 class Logout(APIView):

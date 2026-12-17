@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from common.auth.authenticate import TokenAuth
 from common.auth.authentication import has_permissions
+from common.auth.file_auth_cookie import get_admin_file_auth_cookie_path, get_request_token, set_file_auth_cookie
 from common.constants.cache_version import Cache_Version
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
@@ -86,11 +87,16 @@ class UserProfileView(APIView):
         responses=UserProfileAPI.get_response(),
     )
     def get(self, request: Request):
-        return result.success(
+        response = result.success(
             UserProfileSerializer().profile(
                 request.user.profile, request.auth, source=request.user.kwargs.get("source")
             )
         )
+        # 每次加载 Admin 页面都会调用本接口，按当前令牌重新写入文件凭证 cookie，避免令牌仍有效而 cookie 已过期
+        token = get_request_token(request)
+        if token:
+            set_file_auth_cookie(request, response, token, get_admin_file_auth_cookie_path())
+        return response
 
 
 class TestPermissionsUserView(APIView):

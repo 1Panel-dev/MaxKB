@@ -8,7 +8,14 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from application.models import Application, ApplicationAccessToken, ApplicationFolder
 from chat.serializers.chat_authentication import ChatAuthProfileSerializer
-from chat.views.v3.chat import BaseAuthView, FILE_AUTH_COOKIE, Logout
+from chat.views.v3.chat import (
+    AnonymousAuthentication,
+    BaseAuthView,
+    ChatUserProfileView,
+    FILE_AUTH_COOKIE,
+    Logout,
+    get_chat_user_cookie_path,
+)
 from common.auth.constants.operate_constants import Operate
 from common.exception.app_exception import AppApiException
 from system_manage.models import (
@@ -259,3 +266,74 @@ class ChatLogoutTest(SimpleTestCase):
         self.assertEqual(cookie["max-age"], 0)
         self.assertTrue(cookie["secure"])
         self.assertEqual(cookie["samesite"], "None")
+
+
+def _chat_principal(**kwargs):
+    return SimpleNamespace(
+        id="chat-user-id",
+        type="CHAT_USER",
+        username="chat-user",
+        profile=SimpleNamespace(),
+        kwargs={"source": "LOCAL", **kwargs},
+    )
+
+
+class ChatFileAuthCookieTest(SimpleTestCase):
+    def test_anonymous_auth_uses_same_cookie_path_as_logout(self):
+        request = APIRequestFactory().post(
+            "/chat/api/v3/auth/anonymous", {"access_token": "access-token"}, format="json"
+        )
+
+        with patch("chat.views.v3.chat.AnonymousAuthenticationSerializer") as serializer:
+            serializer.return_value.auth.return_value = "anonymous-token"
+            response = AnonymousAuthentication.as_view()(request)
+
+        cookie = response.cookies[FILE_AUTH_COOKIE]
+        self.assertEqual(cookie.value, "anonymous-token")
+        self.assertEqual(cookie["path"], get_chat_user_cookie_path("access-token"))
+        self.assertEqual(cookie["path"], "/chat/access-token")
+        self.assertTrue(cookie["httponly"])
+
+    def test_cookie_path_follows_configured_chat_path(self):
+        with patch("common.auth.file_auth_cookie.CONFIG.get_chat_path", return_value="/custom-chat/"):
+            self.assertEqual(get_chat_user_cookie_path("access-token"), "/custom-chat/access-token")
+            self.assertEqual(get_chat_user_cookie_path(None), "/custom-chat/portal")
+
+    def _get_profile(self, principal):
+        request = APIRequestFactory().get(
+            "/chat/api/v3/chat_user/profile",
+            HTTP_AUTHORIZATION="Bearer chat-token",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+        force_authenticate(request, user=principal)
+        with patch("chat.views.v3.chat.ChatUserProfileSerializer") as serializer:
+            serializer.return_value.profile.return_value = {"id": "chat-user-id"}
+            return ChatUserProfileView.as_view()(request)
+
+    def test_profile_reissues_cookie_for_application_scope(self):
+        with patch("chat.views.v3.chat.ApplicationAccessToken.objects.filter") as filter_access_token:
+            filter_access_token.return_value.values_list.return_value.first.return_value = "access-token"
+            response = self._get_profile(_chat_principal(application_id="application-id"))
+
+        filter_access_token.assert_called_once_with(application_id="application-id")
+        cookie = response.cookies[FILE_AUTH_COOKIE]
+        self.assertEqual(cookie.value, "chat-token")
+        self.assertEqual(cookie["path"], "/chat/access-token")
+        self.assertTrue(cookie["httponly"])
+        self.assertTrue(cookie["secure"])
+        self.assertEqual(cookie["samesite"], "None")
+        self.assertEqual(cookie["max-age"], 7 * 24 * 3600)
+
+    def test_profile_reissues_cookie_for_portal_scope(self):
+        with patch("chat.views.v3.chat.ApplicationAccessToken.objects.filter") as filter_access_token:
+            response = self._get_profile(_chat_principal())
+
+        filter_access_token.assert_not_called()
+        self.assertEqual(response.cookies[FILE_AUTH_COOKIE]["path"], "/chat/portal")
+
+    def test_profile_skips_cookie_when_application_has_no_access_token(self):
+        with patch("chat.views.v3.chat.ApplicationAccessToken.objects.filter") as filter_access_token:
+            filter_access_token.return_value.values_list.return_value.first.return_value = None
+            response = self._get_profile(_chat_principal(application_id="application-id"))
+
+        self.assertNotIn(FILE_AUTH_COOKIE, response.cookies)
