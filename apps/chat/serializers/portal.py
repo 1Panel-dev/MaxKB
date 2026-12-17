@@ -18,8 +18,8 @@ from common.auth.handle.impl.chat_user_token import login_type_list
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.db.search import page_search
-from portal.serializers.application import on_portal_applications
 from portal.serializers.category import get_portal_category_tabs
+from portal.serializers.portal import on_portal_applications
 from system_manage.models.chat_user import (
     ChatUser,
     ResourceChatUserAuthorize,
