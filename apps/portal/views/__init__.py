@@ -1,5 +1,4 @@
 # coding=utf-8
-from .application import PortalApplicationView
 from .category import (
     PortalCategoryApplicationUnlinkView,
     PortalCategoryApplicationView,
@@ -11,7 +10,6 @@ from .category import (
 from .portal import PortalView
 
 __all__ = [
-    "PortalApplicationView",
     "PortalCategoryApplicationUnlinkView",
     "PortalCategoryApplicationView",
     "PortalCategoryOperateView",

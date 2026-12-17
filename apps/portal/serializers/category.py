@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from common.exception.app_exception import AppApiException
 from portal.models import PortalCategory, PortalCategoryApplication
-from portal.serializers.application import (
+from portal.serializers.portal import (
     linked_on_portal_applications,
     on_portal_applications,
     page_portal_application_queryset,
