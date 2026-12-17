@@ -174,6 +174,8 @@ class ApplicationChatRecordQuerySerializers(serializers.Serializer):
             ChatRecordSerializerModel(chat_record).data
             for chat_record in QuerySet(ChatRecord)
             .filter(chat_id=self.data.get("chat_id"), chat__application_id=self.data.get("application_id"))
+            # 只查序列化用到的字段，不读取 details、workflow_context（单条可达上百 MB）
+            .only(*ChatRecordSerializerModel.Meta.fields)
             .order_by(order_by)
         ]
 
