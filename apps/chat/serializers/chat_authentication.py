@@ -44,7 +44,13 @@ class AnonymousAuthenticationSerializer(serializers.Serializer):
                 token_details = parse_token(token[7:])
         except Exception:
             pass
-        chat_user_id = token_details.id if token_details else str(uuid.uuid7())
+        # 只沿用匿名 token 的对话用户，保留访客历史；登录态 token 会话失效后才会进入此处，不得沿用已认证的用户
+        is_anonymous_token = (
+            isinstance(token_details, ChatToken)
+            and token_details.type == AuthenticationType.CHAT_USER.value
+            and token_details.login_type == Operate.ANNOTATION_AUTH.value
+        )
+        chat_user_id = token_details.id if is_anonymous_token else str(uuid.uuid7())
         _type = AuthenticationType.CHAT_USER
 
         access_token = self.data.get("access_token")
