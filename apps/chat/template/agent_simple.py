@@ -702,6 +702,12 @@ def build_workflow(application):
     data["nodes"][0]["properties"]["user_input_field_list"][1]["default_value"] = (
         no_references_setting.get("status") == "ai_questioning"
     )
+    memory_reference = ""
+    if application.long_term_enable:
+        data["nodes"][1]["properties"]["config"]["fields"].append({"label": "长期记忆", "value": "memory"})
+        memory_reference = "{{开始.memory}}"
+    system_prompt = (model_setting.get("system") or "").replace("{memory}", memory_reference)
+
     # Application 的外键与 ApplicationVersion 的字段都提供 model_id
     model_id = str(application.model_id) if application.model_id else ""
     model_params_setting = application.model_params_setting or {}
@@ -726,7 +732,7 @@ def build_workflow(application):
         .replace("{question}", "{{开始.question}}")
         .replace("{data}", "{{知识库检索.data}}")
     )
-    data["nodes"][5]["properties"]["node_data"]["system"] = model_setting.get("system")
+    data["nodes"][5]["properties"]["node_data"]["system"] = system_prompt
     data["nodes"][5]["properties"]["node_data"]["mcp_tool_ids"] = application.mcp_tool_ids
     data["nodes"][5]["properties"]["node_data"]["mcp_servers"] = application.mcp_servers
     data["nodes"][5]["properties"]["node_data"]["application_ids"] = application.application_ids
@@ -739,7 +745,7 @@ def build_workflow(application):
     data["nodes"][10]["properties"]["node_data"]["prompt"] = model_setting.get("no_references_prompt").replace(
         "{question}", "{{开始.question}}"
     )
-    data["nodes"][10]["properties"]["node_data"]["system"] = model_setting.get("system")
+    data["nodes"][10]["properties"]["node_data"]["system"] = system_prompt
     data["nodes"][10]["properties"]["node_data"]["mcp_tool_ids"] = application.mcp_tool_ids
     data["nodes"][10]["properties"]["node_data"]["mcp_servers"] = application.mcp_servers
     data["nodes"][10]["properties"]["node_data"]["application_ids"] = application.application_ids
@@ -752,6 +758,8 @@ def build_workflow(application):
     }
     ## 未查询到知识库指定回复
     if no_references_setting.get("status") == "designated_answer":
-        data["nodes"][6]["properties"]["node_data"]["content"] = no_references_setting.get("value")
+        data["nodes"][6]["properties"]["node_data"]["content"] = (no_references_setting.get("value") or "").replace(
+            "{memory}", memory_reference
+        )
 
     return data
