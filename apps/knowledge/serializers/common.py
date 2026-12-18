@@ -18,7 +18,7 @@ import uuid_utils.compat as uuid
 from common.config.embedding_config import ModelManage, VectorStore
 from common.db.search import native_search
 from common.db.sql_execute import update_execute
-from common.exception.app_exception import AppApiException
+from common.exception.app_exception import AppApiException, AppUnauthorizedFailed
 from common.utils.common import get_file_content
 from common.utils.fork import Fork
 from common.utils.thread_pool import release_connection_before_wait
@@ -77,6 +77,17 @@ class BatchSerializer(serializers.Serializer):
         choices=DocumentResourceType.choices,
         label=_("resource type"),
     )
+
+    @classmethod
+    def scoped_ids(cls, ids, queryset):
+        """Lock and verify the complete selection before any dependent cleanup."""
+        batch = cls(data={"id_list": ids})
+        batch.is_valid(raise_exception=True)
+        selected = list(dict.fromkeys(str(value) for value in batch.validated_data["id_list"]))
+        matches = queryset.filter(id__in=selected).select_for_update().order_by("id").values_list("id", flat=True)
+        if len(matches) != len(selected):
+            raise AppUnauthorizedFailed(403, _("No permission to access"))
+        return selected
 
     def is_valid(self, *, model=None, raise_exception=False):
         super().is_valid(raise_exception=True)

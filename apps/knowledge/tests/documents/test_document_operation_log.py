@@ -11,6 +11,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from common.auth.struct.auth import Auth
 from knowledge.models import Document, DocumentResourceType, Knowledge
+from knowledge.views.common import get_document_operation_object_batch
 from system_manage.models import Log
 
 
@@ -44,6 +45,15 @@ class DocumentOperationLogTests(TestCase):
     def assert_log(self, *, menu, operate):
         log = Log.objects.get(workspace_id=self.workspace_id)
         self.assertEqual((log.menu, log.operate), (menu, operate))
+
+    def test_batch_log_only_includes_documents_from_the_authorized_knowledge(self):
+        document = self.create_document(DocumentResourceType.DOCUMENT)
+        other = Knowledge.objects.create(name="Other", workspace_id=self.workspace_id)
+        foreign = Document.objects.create(knowledge=other, name="Foreign", char_length=0)
+        ids = [document.id, foreign.id]
+        log = get_document_operation_object_batch(ids, self.knowledge.id, self.workspace_id)
+        self.assertEqual(log["name"], f"[{document.name}]")
+        self.assertEqual(get_document_operation_object_batch(ids, self.knowledge.id, "other")["document_list"], [])
 
     @patch("knowledge.views.document.DocumentSerializers.Operate")
     def test_edit_logs_labels_for_persisted_resource_type(self, operate):

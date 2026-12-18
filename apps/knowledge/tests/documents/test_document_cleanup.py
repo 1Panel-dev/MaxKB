@@ -22,7 +22,8 @@ class BatchDocumentCleanupTests(SimpleTestCase):
     def test_batch_deletion_validates_the_requested_document_or_image_type(self, query_set, batch_serializer, cleanup):
         document_ids = [str(uuid4()), str(uuid4())]
         knowledge_id = str(uuid4())
-        query_set.return_value.filter.return_value.values_list.return_value = document_ids
+        locked = query_set.return_value.filter.return_value.select_for_update.return_value.order_by.return_value
+        locked.values_list.return_value = document_ids
         for resource_type in DocumentResourceType.values:
             with self.subTest(resource_type=resource_type):
                 serializer = DocumentSerializers.Batch(data={"workspace_id": "default", "knowledge_id": knowledge_id})
@@ -34,14 +35,15 @@ class BatchDocumentCleanupTests(SimpleTestCase):
                 query_set.return_value.filter.assert_called_with(
                     id__in=document_ids, knowledge_id=knowledge_id, resource_type=resource_type
                 )
-                cleanup.assert_called_with(document_ids)
+                cleanup.assert_called_with(document_ids, knowledge_id=knowledge_id)
 
     @patch("knowledge.serializers.document.delete_document_data")
     @patch("knowledge.serializers.document.BatchSerializer")
     @patch("knowledge.serializers.document.QuerySet")
     def test_resource_type_mismatch_rejects_the_entire_batch(self, query_set, batch_serializer, cleanup):
         document_ids = [str(uuid4()), str(uuid4())]
-        query_set.return_value.filter.return_value.values_list.return_value = document_ids[:1]
+        locked = query_set.return_value.filter.return_value.select_for_update.return_value.order_by.return_value
+        locked.values_list.return_value = document_ids[:1]
         serializer = DocumentSerializers.Batch(data={"workspace_id": "default", "knowledge_id": str(uuid4())})
         with patch.object(serializer, "is_valid"), self.assertRaises(AppApiException):
             DocumentSerializers.Batch.batch_delete.__wrapped__(
@@ -61,8 +63,8 @@ class BatchDocumentCleanupTests(SimpleTestCase):
 
         self.assertTrue(result)
         serializer.is_valid.assert_called_once_with(raise_exception=True)
-        serializer.validate_document_ids.assert_called_once_with(request)
-        cleanup.assert_called_once_with([document_id])
+        serializer.validate_document_ids.assert_called_once_with(request, lock=True)
+        cleanup.assert_called_once_with([document_id], knowledge_id=serializer.initial_data["knowledge_id"])
 
     @patch("knowledge.serializers.document.delete_document_data")
     @patch("knowledge.serializers.document.BatchSerializer")
@@ -77,6 +79,28 @@ class BatchDocumentCleanupTests(SimpleTestCase):
 
 
 class BatchDocumentCleanupDatabaseTests(TestCase):
+    def test_batch_changes_reject_mixed_knowledge_before_modifying_any_document(self):
+        knowledge = Knowledge.objects.create(name="Selected")
+        other = Knowledge.objects.create(name="Other")
+        documents = [Document.objects.create(knowledge=k, name="Guide", char_length=0) for k in (knowledge, other)]
+        scope = {"workspace_id": knowledge.workspace_id, "knowledge_id": str(knowledge.id)}
+        ids = [str(document.id) for document in documents]
+        batch = DocumentSerializers.Batch(data=scope)
+        migration = DocumentSerializers.Migrate(
+            data={**scope, "target_knowledge_id": str(other.id), "document_id_list": ids}
+        )
+        for action in (
+            lambda: batch.batch_delete({"id_list": ids}),
+            lambda: batch.batch_edit_hit_handling({"id_list": ids, "hit_handling_method": "directly_return"}),
+            migration.migrate,
+        ):
+            with self.subTest(action=action), self.assertRaises(AppApiException):
+                action()
+        for document in documents:
+            saved = Document.objects.get(id=document.id)
+            self.assertEqual(saved.knowledge_id, document.knowledge_id)
+            self.assertEqual(saved.hit_handling_method, document.hit_handling_method)
+
     @patch("knowledge.services.document_cleanup.delete_embedding_by_document_list")
     def test_deletion_preserves_a_foreign_file_referenced_in_metadata(self, delete_vectors):
         knowledge = Knowledge.objects.create(name="Selected")

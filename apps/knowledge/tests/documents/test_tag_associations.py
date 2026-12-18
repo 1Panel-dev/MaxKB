@@ -69,6 +69,31 @@ class TagAssociationTests(TestCase):
         )
         self.assertFalse(DocumentTag.objects.filter(document=self.image).exists())
 
+    def test_single_document_tag_batches_reject_foreign_tags_before_any_change(self):
+        other = Knowledge.objects.create(name="Other")
+        foreign = Tag.objects.create(knowledge=other, key="Product", value="Other")
+        ids = [str(self.tag.id), str(foreign.id)]
+        path = f"document/{self.document.id}/tags"
+        self.request("post", path, ids, expected_code=500)
+        self.assertFalse(DocumentTag.objects.filter(document=self.document).exists())
+        relation = DocumentTag.objects.create(document=self.document, tag=self.tag)
+        self.request("put", f"{path}/batch_delete", ids, expected_code=500)
+        self.assertTrue(DocumentTag.objects.filter(pk=relation.pk).exists())
+
+    def test_tag_deletion_only_unlinks_values_from_the_selected_knowledge(self):
+        other = Knowledge.objects.create(name="Other")
+        foreign = Tag.objects.create(knowledge=other, key=self.tag.key, value=self.tag.value)
+        foreign_doc = Document.objects.create(knowledge=other, name="Other", char_length=0)
+        sibling = Tag.objects.create(knowledge=self.knowledge, key=self.tag.key, value="Sibling")
+        for document, tag in ((self.document, self.tag), (self.image, sibling), (foreign_doc, foreign)):
+            DocumentTag.objects.create(document=document, tag=tag)
+        self.request("put", "tags/batch_delete", [str(self.tag.id), str(foreign.id)], expected_code=500)
+        self.request("delete", f"tags/{foreign.id}/value", expected_code=500)
+        self.assertEqual(DocumentTag.objects.count(), 3)
+        self.request("put", "tags/batch_delete", [str(self.tag.id)])
+        self.assertEqual(list(Tag.objects.values_list("id", flat=True)), [foreign.id])
+        self.assertEqual(DocumentTag.objects.get().tag_id, foreign.id)
+
     def test_workflow_image_links_change_only_the_image_count_and_image_list(self):
         self.knowledge.type = KnowledgeType.WORKFLOW
         self.knowledge.save(update_fields=["type"])

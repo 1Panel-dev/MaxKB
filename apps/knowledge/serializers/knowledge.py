@@ -1643,11 +1643,11 @@ class KnowledgeBatchOperateSerializer(serializers.Serializer):
     @transaction.atomic
     def batch_delete(self, instance: Dict, with_valid=True):
         if with_valid:
-            BatchSerializer(data=instance).is_valid(model=Knowledge, raise_exception=True)
             self.is_valid(raise_exception=True)
-        id_list = instance.get("id_list")
-        workspace_id = self.data.get("workspace_id")
-        knowledge_query_set = QuerySet(Knowledge).filter(id__in=id_list, workspace_id=workspace_id)
+        workspace_id = self.data["workspace_id"]
+        knowledge_query_set = QuerySet(Knowledge).filter(workspace_id=workspace_id, scope=KnowledgeScope.WORKSPACE)
+        id_list = BatchSerializer.scoped_ids(instance.get("id_list"), knowledge_query_set)
+        knowledge_query_set = knowledge_query_set.filter(id__in=id_list)
 
         # 删除所有关联
         document_query_set = QuerySet(Document).filter(knowledge__in=knowledge_query_set)
@@ -1660,8 +1660,11 @@ class KnowledgeBatchOperateSerializer(serializers.Serializer):
             drop_knowledge_index(knowledge_id=k_id)
             delete_embedding_by_knowledge(k_id)
 
-        QuerySet(File).filter(source_id__in=id_list).delete()
-        QuerySet(File).filter(source_id__in=[str(i) for i in document_query_set.values_list("id", flat=True)]).delete()
+        QuerySet(File).filter(source_id__in=id_list, source_type=FileSourceType.KNOWLEDGE).delete()
+        QuerySet(File).filter(
+            source_type=FileSourceType.DOCUMENT,
+            source_id__in=[str(i) for i in document_query_set.values_list("id", flat=True)],
+        ).delete()
         document_query_set.delete()
         QuerySet(ResourceMapping).filter(Q(target_id__in=id_list) | Q(source_id__in=id_list)).delete()
 

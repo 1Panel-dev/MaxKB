@@ -384,6 +384,12 @@ def normalize_document_resource_type(knowledge_id, instance, field_name="id_list
     return {**instance, "resource_type": next(iter(resource_types), DocumentResourceType.DOCUMENT)}
 
 
+def _lock_document_tags(knowledge_id, tag_ids):
+    tags = Tag.objects.select_for_update().filter(knowledge_id=knowledge_id, id__in=tag_ids).order_by("id")
+    if {str(tag_id) for tag_id in tags.values_list("id", flat=True)} != set(map(str, tag_ids)):
+        raise AppApiException(500, _("Tag id does not exist"))
+
+
 class DocumentSerializers(serializers.Serializer):
     class Export(serializers.Serializer):
         type = serializers.CharField(
@@ -502,6 +508,9 @@ class DocumentSerializers(serializers.Serializer):
             target_knowledge = QuerySet(Knowledge).filter(id=target_knowledge_id).first()
             document_id_list = self.data.get("document_id_list")
             document_list = QuerySet(Document).filter(knowledge_id=knowledge_id, id__in=document_id_list)
+            selected_ids = document_list.select_for_update().order_by("id").values_list("id", flat=True)
+            if {str(doc_id) for doc_id in selected_ids} != set(document_id_list):
+                raise AppApiException(500, _("Document id does not belong to current knowledge"))
             if document_list.filter(
                 resource_type=DocumentResourceType.IMAGE
             ).exists() and target_knowledge.type not in (KnowledgeType.BASE, KnowledgeType.WORKFLOW):
@@ -554,7 +563,9 @@ class DocumentSerializers(serializers.Serializer):
             pid_list = [paragraph.id for paragraph in paragraph_list]
             # 修改段落信息
             paragraph_list.update(knowledge_id=target_knowledge_id)
-            QuerySet(ParagraphAsset).filter(document_id__in=document_id_list).update(knowledge_id=target_knowledge_id)
+            QuerySet(ParagraphAsset).filter(knowledge_id=knowledge_id, document_id__in=document_id_list).update(
+                knowledge_id=target_knowledge_id
+            )
             # 修改向量信息
             if model_id:
                 delete_embedding_by_paragraph_ids(pid_list)
@@ -759,6 +770,8 @@ class DocumentSerializers(serializers.Serializer):
             document = (
                 QuerySet(Document).filter(id=document_id, knowledge_id=self.initial_data.get("knowledge_id")).first()
             )
+            if document is None:
+                raise AppApiException(500, _("document id not exist"))
             if is_workflow_web_document(document):
                 return sync_workflow_web_document(document, user)
             state = State.SUCCESS
@@ -1640,23 +1653,21 @@ class DocumentSerializers(serializers.Serializer):
         knowledge_id = serializers.UUIDField(required=True, label=_("knowledge id"))
         user_id = serializers.UUIDField(required=False, label=_("user id"), allow_null=True)
 
-        def validate_document_ids(self, instance: Dict, field_name="id_list") -> List[str]:
+        def validate_document_ids(self, instance: Dict, field_name="id_list", *, lock=False) -> List[str]:
             document_ids = [str(document_id) for document_id in instance.get(field_name) or []]
             if not document_ids:
                 raise AppApiException(500, _("Document id list cannot be empty"))
             resource_type = instance.get("resource_type") or DocumentResourceType.DOCUMENT
             if resource_type not in DocumentResourceType.values:
                 raise AppApiException(500, _("Unsupported document resource type"))
-            matched_ids = {
-                str(document_id)
-                for document_id in QuerySet(Document)
-                .filter(
-                    id__in=document_ids,
-                    knowledge_id=self.initial_data.get("knowledge_id"),
-                    resource_type=resource_type,
-                )
-                .values_list("id", flat=True)
-            }
+            documents = QuerySet(Document).filter(
+                id__in=document_ids,
+                knowledge_id=self.initial_data["knowledge_id"],
+                resource_type=resource_type,
+            )
+            if lock:
+                documents = documents.select_for_update().order_by("id")
+            matched_ids = {str(document_id) for document_id in documents.values_list("id", flat=True)}
             if matched_ids != set(document_ids):
                 raise AppApiException(500, _("Document does not belong to the requested resource type"))
             return document_ids
@@ -1807,9 +1818,9 @@ class DocumentSerializers(serializers.Serializer):
 
         def batch_sync(self, instance: Dict, with_valid=True):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
-                self.validate_document_ids(instance)
+            document_ids = self.validate_document_ids(instance)
             # 异步同步
             work_thread_pool.submit(
                 lambda doc_ids: [
@@ -1822,28 +1833,25 @@ class DocumentSerializers(serializers.Serializer):
                     ).sync()
                     for doc_id in doc_ids
                 ],
-                instance.get("id_list"),
+                document_ids,
             )
             return True
 
         @transaction.atomic
         def batch_delete(self, instance: Dict, with_valid=True):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance)
-            else:
-                document_id_list = instance.get("id_list")
-            delete_document_data(document_id_list)
+            document_id_list = self.validate_document_ids(instance, lock=True)
+            delete_document_data(document_id_list, knowledge_id=self.initial_data["knowledge_id"])
             return True
 
+        @transaction.atomic
         def batch_cancel(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
                 BatchCancelInstanceSerializer(data=instance).is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance)
-            else:
-                document_id_list = instance.get("id_list")
+            document_id_list = self.validate_document_ids(instance, lock=True)
             ListenerManagement.update_status(
                 QuerySet(Paragraph)
                 .annotate(
@@ -1851,7 +1859,7 @@ class DocumentSerializers(serializers.Serializer):
                     task_type_status=Substr("reversed_status", TaskType(instance.get("type")).value, 1),
                 )
                 .filter(task_type_status__in=[State.PENDING.value, State.STARTED.value])
-                .filter(document_id__in=document_id_list)
+                .filter(knowledge_id=self.data["knowledge_id"], document_id__in=document_id_list)
                 .values("id"),
                 TaskType(instance.get("type")),
                 State.REVOKE,
@@ -1863,34 +1871,34 @@ class DocumentSerializers(serializers.Serializer):
                     task_type_status=Substr("reversed_status", TaskType(instance.get("type")).value, 1),
                 )
                 .filter(task_type_status__in=[State.PENDING.value, State.STARTED.value])
-                .filter(id__in=document_id_list)
+                .filter(knowledge_id=self.data["knowledge_id"], id__in=document_id_list)
                 .values("id"),
                 TaskType(instance.get("type")),
                 State.REVOKE,
             )
 
+        @transaction.atomic
         def batch_edit_hit_handling(self, instance: Dict, with_valid=True):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 hit_handling_method = instance.get("hit_handling_method")
                 if hit_handling_method is None:
                     raise AppApiException(500, _("Hit handling method is required"))
                 if hit_handling_method != "optimization" and hit_handling_method != "directly_return":
                     raise AppApiException(500, _("The hit processing method must be directly_return|optimization"))
                 self.is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance)
-            else:
-                document_id_list = instance.get("id_list")
+            document_id_list = self.validate_document_ids(instance, lock=True)
             hit_handling_method = instance.get("hit_handling_method")
             directly_return_similarity = instance.get("directly_return_similarity")
             update_dict = {"hit_handling_method": hit_handling_method}
             if directly_return_similarity is not None:
                 update_dict["directly_return_similarity"] = directly_return_similarity
-            QuerySet(Document).filter(id__in=document_id_list).update(**update_dict)
+            documents = QuerySet(Document).filter(knowledge_id=self.data["knowledge_id"], id__in=document_id_list)
+            documents.update(**update_dict)
             allow_download = instance.get("allow_download")
             if allow_download is not None:
                 # 我需要修改meta meta是存在Document的字段 是一个json字段 但是allow_download可能不存在
-                Document.objects.filter(id__in=document_id_list).update(
+                documents.update(
                     meta=Func(
                         F("meta"),
                         Value(["allow_download"]),
@@ -1904,9 +1912,7 @@ class DocumentSerializers(serializers.Serializer):
         def batch_refresh(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance)
-            else:
-                document_id_list = instance.get("id_list")
+            document_id_list = self.validate_document_ids(instance)
             state_list = instance.get("state_list")
             knowledge_id = self.data.get("knowledge_id")
             for document_id in document_id_list:
@@ -1917,9 +1923,7 @@ class DocumentSerializers(serializers.Serializer):
         def batch_tokenize(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance)
-            else:
-                document_id_list = instance.get("id_list")
+            document_id_list = self.validate_document_ids(instance)
             state_list = instance.get("state_list")
             knowledge_id = self.data.get("knowledge_id")
             for document_id in document_id_list:
@@ -1930,19 +1934,16 @@ class DocumentSerializers(serializers.Serializer):
                 except AlreadyQueued:
                     pass
 
+        @transaction.atomic
         def batch_add_tag(self, instance: Dict, with_valid=True):
             if with_valid:
                 request_serializer = DocumentBatchAddTagSerializer(data=instance)
                 request_serializer.is_valid(raise_exception=True)
                 instance = request_serializer.validated_data
                 self.is_valid(raise_exception=True)
-                document_id_list = self.validate_document_ids(instance, "document_ids")
-                tag_ids = set(instance["tag_ids"])
-                if Tag.objects.filter(knowledge_id=self.data["knowledge_id"], id__in=tag_ids).count() != len(tag_ids):
-                    raise AppApiException(500, _("Tag id does not exist"))
-            else:
-                document_id_list = instance.get("document_ids")
-            tag_id_list = instance.get("tag_ids")
+            document_id_list = self.validate_document_ids(instance, "document_ids", lock=True)
+            tag_id_list = instance["tag_ids"]
+            _lock_document_tags(self.data["knowledge_id"], tag_id_list)
             # 批量查询已存在的标签关联关系
             existing_relations = {
                 (str(doc_id), str(tag_id))
@@ -2148,7 +2149,7 @@ class DocumentSerializers(serializers.Serializer):
             super().is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
+            if workspace_id:
                 query_set = query_set.filter(workspace_id=workspace_id)
             if not query_set.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
@@ -2159,10 +2160,12 @@ class DocumentSerializers(serializers.Serializer):
             ):
                 raise AppApiException(500, _("Document id does not exist"))
 
+        @transaction.atomic
         def add_tags(self):
             self.is_valid(raise_exception=True)
             document_id = self.data.get("document_id")
             tag_ids = self.data.get("tag_ids")
+            _lock_document_tags(self.data["knowledge_id"], tag_ids)
             existing_tag_ids = set(
                 str(tag_id)
                 for tag_id in QuerySet(DocumentTag)
@@ -2189,7 +2192,7 @@ class DocumentSerializers(serializers.Serializer):
             super().is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
+            if workspace_id:
                 query_set = query_set.filter(workspace_id=workspace_id)
             if not query_set.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
@@ -2200,10 +2203,12 @@ class DocumentSerializers(serializers.Serializer):
             ):
                 raise AppApiException(500, _("Document id does not exist"))
 
+        @transaction.atomic
         def delete_tags(self):
             self.is_valid(raise_exception=True)
             document_id = self.data.get("document_id")
             tag_ids = self.data.get("tag_ids")
+            _lock_document_tags(self.data["knowledge_id"], tag_ids)
             QuerySet(DocumentTag).filter(document_id=document_id, tag_id__in=tag_ids).delete()
 
     class DeleteDocsTag(serializers.Serializer):
@@ -2215,7 +2220,7 @@ class DocumentSerializers(serializers.Serializer):
             super().is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
+            if workspace_id:
                 query_set = query_set.filter(workspace_id=workspace_id)
             if not query_set.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
@@ -2226,16 +2231,17 @@ class DocumentSerializers(serializers.Serializer):
             ):
                 raise AppApiException(500, _("Tag id does not exist"))
 
+        @transaction.atomic
         def batch_delete_docs_tag(self, instance, with_valid=True):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
             knowledge_id = self.data.get("knowledge_id")
             tag_id = self.data.get("tag_id")
             doc_id_list = instance.get("id_list")
 
-            valid_doc_count = Document.objects.filter(id__in=doc_id_list, knowledge_id=knowledge_id).count()
-            if valid_doc_count != len(doc_id_list):
+            documents = Document.objects.select_for_update().filter(id__in=doc_id_list, knowledge_id=knowledge_id)
+            if len(documents.order_by("id").values_list("id", flat=True)) != len(doc_id_list):
                 raise AppApiException(500, _("Document id does not belong to current knowledge"))
 
             DocumentTag.objects.filter(document_id__in=doc_id_list, tag_id=tag_id).delete()

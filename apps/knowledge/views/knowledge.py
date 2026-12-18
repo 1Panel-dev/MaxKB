@@ -51,8 +51,10 @@ from models_provider.serializers.model_serializer import ModelSerializer
 from tools.api.tool import GetInternalToolAPI
 
 
-def get_knowledge_operation_object_batch(knowledge_id_list):
-    knowledge_model_list = QuerySet(model=Knowledge).filter(id__in=knowledge_id_list)
+def get_knowledge_operation_object_batch(knowledge_id_list, workspace_id):
+    knowledge_model_list = QuerySet(model=Knowledge).filter(
+        id__in=knowledge_id_list, workspace_id=workspace_id, scope=KnowledgeScope.WORKSPACE
+    )
     if knowledge_model_list is not None:
         return {
             "name": f"[{','.join([app.name for app in knowledge_model_list])}]",
@@ -215,7 +217,7 @@ class KnowledgeView(APIView):
             @log(
                 menu="Knowledge Base",
                 operate="Batch delete knowledge",
-                get_operation_object=lambda r, k: get_knowledge_operation_object_batch(permitted_ids),
+                get_operation_object=lambda r, k: get_knowledge_operation_object_batch(permitted_ids, workspace_id),
             )
             def inner(view, r, **kwargs):
                 return KnowledgeBatchOperateSerializer(
@@ -293,7 +295,7 @@ class KnowledgeView(APIView):
             @log(
                 menu="Knowledge Base",
                 operate="Batch move knowledge",
-                get_operation_object=lambda r, k: get_knowledge_operation_object_batch(permitted_ids),
+                get_operation_object=lambda r, k: get_knowledge_operation_object_batch(permitted_ids, workspace_id),
             )
             def inner(view, r, **kwargs):
                 return KnowledgeBatchOperateSerializer(

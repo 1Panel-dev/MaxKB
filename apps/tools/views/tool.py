@@ -42,8 +42,10 @@ def get_tool_operation_object(tool_id):
     return {}
 
 
-def get_tool_operation_object_batch(tool_id_list):
-    tool_model_list = QuerySet(model=Tool).filter(id__in=tool_id_list)
+def get_tool_operation_object_batch(tool_id_list, workspace_id):
+    tool_model_list = QuerySet(model=Tool).filter(
+        id__in=tool_id_list, workspace_id=workspace_id, scope=ToolScope.WORKSPACE
+    )
     if tool_model_list is not None:
         return {
             "name": f"[{','.join([t.name for t in tool_model_list])}]",
@@ -250,7 +252,7 @@ class ToolView(APIView):
             @log(
                 menu="Tool",
                 operate="Batch delete tools",
-                get_operation_object=lambda r, k: get_tool_operation_object_batch(permitted_ids),
+                get_operation_object=lambda r, k: get_tool_operation_object_batch(permitted_ids, workspace_id),
             )
             def inner(view, r, **kwargs):
                 return ToolBatchOperateSerializer(data={"workspace_id": workspace_id}).batch_delete(
@@ -327,7 +329,7 @@ class ToolView(APIView):
             @log(
                 menu="Tool",
                 operate="Batch move tools",
-                get_operation_object=lambda r, k: get_tool_operation_object_batch(permitted_ids),
+                get_operation_object=lambda r, k: get_tool_operation_object_batch(permitted_ids, workspace_id),
             )
             def inner(view, r, **kwargs):
                 return ToolBatchOperateSerializer(data={"workspace_id": workspace_id}).batch_move(

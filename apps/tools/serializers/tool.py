@@ -1716,17 +1716,16 @@ class ToolBatchOperateSerializer(serializers.Serializer):
         from trigger.serializers.trigger import TriggerModelSerializer
 
         if with_valid:
-            BatchSerializer(data=instance).is_valid(model=Tool, raise_exception=True)
             self.is_valid(raise_exception=True)
-        id_list = instance.get("id_list")
-        workspace_id = self.data.get("workspace_id")
-
-        tool_query_set = QuerySet(Tool).filter(id__in=id_list, workspace_id=workspace_id)
+        workspace_id = self.data["workspace_id"]
+        tool_query_set = QuerySet(Tool).filter(workspace_id=workspace_id, scope=ToolScope.WORKSPACE)
+        id_list = BatchSerializer.scoped_ids(instance.get("id_list"), tool_query_set)
+        tool_query_set = tool_query_set.filter(id__in=id_list)
 
         for tool in tool_query_set:
             delete_tool_icon(tool.icon, tool.id)
             if tool.tool_type == ToolType.SKILL:
-                QuerySet(File).filter(id=tool.code).delete()
+                QuerySet(File).filter(id=tool.code, source_type=FileSourceType.TOOL, source_id=str(tool.id)).delete()
 
         QuerySet(WorkspaceUserResourcePermission).filter(target__in=id_list).delete()
         QuerySet(ResourceMapping).filter(Q(target_id__in=id_list) | Q(source_id__in=id_list)).delete()
