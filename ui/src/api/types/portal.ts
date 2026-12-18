@@ -57,6 +57,11 @@ export interface PortalCategoryRenamePayload {
   name: string
 }
 
+/** 批量删除门户分类。 */
+export interface PortalCategoryBatchDeletePayload {
+  id_list: string[]
+}
+
 /** 调整门户分类顺序。 */
 export interface PortalCategorySortPayload {
   category_id: string

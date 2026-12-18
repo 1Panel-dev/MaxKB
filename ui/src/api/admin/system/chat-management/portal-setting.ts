@@ -1,6 +1,7 @@
 import type {
   Dict,
   PortalCategory,
+  PortalCategoryBatchDeletePayload,
   PortalCategoryCreatePayload,
   PortalCategoryCreateResult,
   PortalCategoryOption,
@@ -35,6 +36,10 @@ const putPortalCategory = (categoryId: string, payload: PortalCategoryRenamePayl
 /** 删除门户分类。 */
 const deletePortalCategory = (categoryId: string) => del<undefined, boolean>(`/portal/category/${categoryId}`)
 
+/** 批量删除门户分类。 */
+const putBatchDeletePortalCategories = (categoryIds: string[]) =>
+  put<PortalCategoryBatchDeletePayload, boolean>('/portal/category/batch_delete', { id_list: categoryIds })
+
 /** 保存门户分类排序。 */
 const putPortalCategorySort = (payload: PortalCategorySortPayload) => put<PortalCategorySortPayload, boolean>('/portal/category/sort', payload)
 
@@ -46,5 +51,6 @@ export default {
   postPortalCategories,
   putPortalCategory,
   deletePortalCategory,
+  putBatchDeletePortalCategories,
   putPortalCategorySort,
 }

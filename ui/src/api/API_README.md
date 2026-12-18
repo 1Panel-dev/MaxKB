@@ -163,7 +163,7 @@ POST 提交 `{ names: string[] }`，返回 `created_count`、`skipped_count`；�
 PUT `/portal/category/{id}` 提交 `{ name }`，DELETE 同路径删除分类；两者返回 boolean。
 PUT `/portal/category/sort` 提交 `category_id`、`target_category_id`、`position: 'before' | 'after'`，返回 boolean。
 分类总数上限要求为 20；当前后台仅限制单次创建数量，总量校验仍待后台补齐。
-后台暂无批量删除分类接口，不声明虚构端点。
+批量删除 PUT `/portal/category/batch_delete`，提交 `{ id_list: string[] }`，返回 boolean；ID 数组非空，最多 20 项。
 
 ### 当前账号语言
 
