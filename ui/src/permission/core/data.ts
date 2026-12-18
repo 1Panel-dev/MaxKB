@@ -276,6 +276,10 @@ export const PermissionConstants = {
   // ==================== PORTAL ====================
   PORTAL_READ: p(Group.PORTAL, Group.PORTAL, Operate.READ, 0),
   PORTAL_EDIT: p(Group.PORTAL, Group.PORTAL, Operate.EDIT, 1),
+  APPLICATION_CATEGORY_READ: p(Group.PORTAL, Group.APPLICATION_CATEGORY, Operate.READ, 2),
+  APPLICATION_CATEGORY_EDIT: p(Group.PORTAL, Group.APPLICATION_CATEGORY, Operate.EDIT, 3),
+  APPLICATION_CATEGORY_DELETE: p(Group.PORTAL, Group.APPLICATION_CATEGORY, Operate.DELETE, 4),
+  APPLICATION_CATEGORY_CREATE: p(Group.PORTAL, Group.APPLICATION_CATEGORY, Operate.CREATE, 5),
 
   // ==================== SYSTEM_TOOL ====================
   SHARED_TOOL_READ: p(Group.SYSTEM_SHARED_TOOL, Group.SYSTEM_SHARED_TOOL, Operate.READ, 0),
