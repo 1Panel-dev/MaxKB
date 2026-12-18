@@ -81,6 +81,7 @@ function handleChange() {
       remote-show-suffix
       :remote-method="handleRemoteSearch"
       @change="handleChange"
+      fit-input-width
       :persistent="false"
     >
       <el-option
@@ -89,6 +90,7 @@ function handleChange() {
         :disabled="option.disabled"
         :label="option.label"
         :value="option.value"
+        :title="option.label"
       />
     </el-select>
 
