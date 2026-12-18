@@ -32,7 +32,6 @@ def bind_paragraph_image_files(assets) -> int:
             owners.setdefault(str(asset.file_id), asset)
     if not owners:
         return 0
-    updated = 0
     with transaction.atomic():
         source_file_ids = {
             str(file_id)
@@ -40,7 +39,7 @@ def bind_paragraph_image_files(assets) -> int:
                 "meta__source_file_id", flat=True
             )
         }
-        files = (
+        files = list(
             File.objects.select_for_update()
             .filter(
                 id__in=owners.keys() - source_file_ids,
@@ -53,14 +52,33 @@ def bind_paragraph_image_files(assets) -> int:
             )
             .order_by("id")
         )
+        # Check the persisted relationships and uploader in one query per knowledge base.
+        asset_ids = defaultdict(list)
         for file in files:
             asset = owners[str(file.id)]
+            asset_ids[asset.knowledge_id].append(asset.id)
+        saved_owners = {}
+        for knowledge_id, ids in asset_ids.items():
+            rows = (
+                paragraph_file_owners(knowledge_id)
+                .filter(id__in=ids)
+                .values_list("id", "file_id", "paragraph_id", "document_id", "document__user_id")
+            )
+            for asset_id, file_id, paragraph_id, document_id, user_id in rows:
+                saved_owners[(asset_id, file_id, paragraph_id, document_id)] = user_id
+        updated = []
+        for file in files:
+            asset = owners[str(file.id)]
+            key = (asset.id, file.id, asset.paragraph_id, asset.document_id)
+            if key not in saved_owners:
+                continue
             if file.source_type in temporary_types:
                 meta = file.meta or {}
+                user_id = saved_owners[key]
                 if (
                     meta.get("preview_knowledge_id") != str(asset.knowledge_id)
-                    or not asset.document.user_id
-                    or meta.get("user_id") != str(asset.document.user_id)
+                    or not user_id
+                    or meta.get("user_id") != str(user_id)
                 ):
                     continue
             if file.source_type == FileSourceType.KNOWLEDGE and file.source_id != str(asset.knowledge_id):
@@ -75,17 +93,10 @@ def bind_paragraph_image_files(assets) -> int:
                 or not _paragraph_owner_in_knowledge(file, asset.knowledge_id)
             ):
                 continue
-            # Only a saved, internally consistent asset can transfer file ownership.
-            if (
-                not paragraph_file_owners(asset.knowledge_id)
-                .filter(id=asset.id, file_id=file.id, paragraph_id=asset.paragraph_id, document_id=asset.document_id)
-                .exists()
-            ):
-                continue
-            updated += File.objects.filter(id=file.id).update(
-                source_type=FileSourceType.PARAGRAPH, source_id=str(asset.paragraph_id)
-            )
-    return updated
+            file.source_type = FileSourceType.PARAGRAPH
+            file.source_id = str(asset.paragraph_id)
+            updated.append(file)
+        return File.objects.bulk_update(updated, ["source_type", "source_id"], batch_size=500)
 
 
 def preserve_incoming_image_files(paragraph_ids, knowledge_id, incoming_paragraphs):

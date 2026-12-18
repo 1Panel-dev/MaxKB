@@ -53,19 +53,20 @@ IMAGE_PATTERN = re.compile(
 FILE_REFERENCE_PATTERN = re.compile(r"/oss/(?:file|image)/(?P<file_id>[0-9a-fA-F-]{32,36})(?![0-9a-fA-F-])")
 
 
-def validate_paragraph_file_references(knowledge_id, contents: Iterable[str]) -> None:
+def validate_paragraph_file_references(knowledge_id, contents: Iterable[str]) -> List[File]:
     file_ids = {
         match.group("file_id") for content in contents for match in FILE_REFERENCE_PATTERN.finditer(content or "")
     }
     if not file_ids:
-        return
+        return []
     files = list(File.objects.filter(id__in=file_ids))
     if not files:
-        return
+        return []
     knowledge = Knowledge.objects.filter(id=knowledge_id).first()
     if knowledge is None:
         raise AppApiException(500, _("Knowledge id does not exist"))
     validate_knowledge_file_size(knowledge, files)
+    return files
 
 
 def paragraph_asset_source_key(paragraph: Paragraph, position: int) -> str:
@@ -109,23 +110,36 @@ def content_with_visual_descriptions(content: str, schema: List[Dict]) -> str:
 
 
 @transaction.atomic
-def sync_paragraph_assets(paragraphs: Iterable[Paragraph], visual_strategy_hash: str = "") -> List[ParagraphAsset]:
+def sync_paragraph_assets(
+    paragraphs: Iterable[Paragraph],
+    visual_strategy_hash: str = "",
+    *,
+    create_with_asset_status: AssetProcessStatus | None = None,
+) -> List[ParagraphAsset]:
+    """Reconcile existing assets, or insert unsaved paragraphs and their initial assets together."""
     paragraphs = list(paragraphs)
     if not paragraphs:
         return []
 
+    files_by_id = {}
     for knowledge_id in {paragraph.knowledge_id for paragraph in paragraphs}:
-        validate_paragraph_file_references(
+        files = validate_paragraph_file_references(
             knowledge_id, (paragraph.content for paragraph in paragraphs if paragraph.knowledge_id == knowledge_id)
         )
+        if create_with_asset_status is not None:
+            files_by_id.update((file.id, file) for file in files)
 
     document_ids = {paragraph.document_id for paragraph in paragraphs}
     touched_paragraph_ids = {paragraph.id for paragraph in paragraphs}
-    existing_assets = list(
-        ParagraphAsset.objects.select_for_update()
-        .select_related("paragraph")
-        .filter(document_id__in=document_ids)
-        .order_by("document_id", "paragraph_id", "position", "id")
+    existing_assets = (
+        []
+        if create_with_asset_status is not None
+        else list(
+            ParagraphAsset.objects.select_for_update()
+            .select_related("paragraph")
+            .filter(document_id__in=document_ids)
+            .order_by("document_id", "paragraph_id", "position", "id")
+        )
     )
     existing_keys = {(asset.document_id, asset.source_asset_key) for asset in existing_assets if asset.source_asset_key}
     claimed_ids = set()
@@ -183,7 +197,10 @@ def sync_paragraph_assets(paragraphs: Iterable[Paragraph], visual_strategy_hash:
             if block["type"] != "image":
                 continue
             image_position += 1
-            file = File.objects.filter(id=block["file_id"]).first()
+            if create_with_asset_status is not None:
+                file = files_by_id.get(uuid.UUID(block["file_id"]))
+            else:
+                file = File.objects.filter(id=block["file_id"]).first()
             if file is None:
                 continue
             origin = ContentOrigin.SYNCED if paragraph.origin == ContentOrigin.SYNCED else ContentOrigin.MANUAL
@@ -230,7 +247,10 @@ def sync_paragraph_assets(paragraphs: Iterable[Paragraph], visual_strategy_hash:
         asset.caption = block["caption"]
         asset.sync_state = SyncState.ACTIVE
         asset.visual_strategy_hash = visual_strategy_hash
-        asset.save()
+        if create_with_asset_status is None:
+            asset.save()
+        else:
+            asset.process_status = create_with_asset_status
         claimed_ids.add(asset.id)
         block["asset_id"] = str(asset.id)
         block["source_asset_key"] = asset.source_asset_key
@@ -248,14 +268,20 @@ def sync_paragraph_assets(paragraphs: Iterable[Paragraph], visual_strategy_hash:
         ):
             inline_assets.append(asset)
 
-    ParagraphAsset.objects.filter(
-        paragraph_id__in=touched_paragraph_ids,
-        origin=ContentOrigin.SYNCED,
-    ).exclude(id__in=claimed_ids).update(sync_state=SyncState.REMOTE_DELETED)
-    for paragraph in paragraphs:
-        schema = schemas[paragraph.id]
-        paragraph.content_schema = schema
-        paragraph.save(update_fields=["content_schema", "update_time"])
+    if create_with_asset_status is not None:
+        # New documents have no previous assets or recognition results to reconcile.
+        for paragraph in paragraphs:
+            paragraph.content_schema = schemas[paragraph.id]
+        Paragraph.objects.bulk_create(paragraphs, batch_size=1000)
+        ParagraphAsset.objects.bulk_create(active_assets, batch_size=1000)
+    else:
+        ParagraphAsset.objects.filter(
+            paragraph_id__in=touched_paragraph_ids,
+            origin=ContentOrigin.SYNCED,
+        ).exclude(id__in=claimed_ids).update(sync_state=SyncState.REMOTE_DELETED)
+        for paragraph in paragraphs:
+            paragraph.content_schema = schemas[paragraph.id]
+            paragraph.save(update_fields=["content_schema", "update_time"])
     bind_paragraph_image_files(inline_assets)
     return active_assets
 

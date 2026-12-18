@@ -596,6 +596,79 @@ class File(AppModelMixin):
     def oss_key(self):
         return self.meta.get("seaweedfs_key", f"files/{self.id}")
 
+    @staticmethod
+    def count_zip_markdown(content):
+        """Read only the central directory while the uploaded bytes are already in memory."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                return sum(
+                    name.lower().endswith(".md") and not name.startswith("__MACOSX") for name in archive.namelist()
+                )
+        except (zipfile.BadZipFile, UnicodeError, NotImplementedError):
+            # A file upload need not be a readable knowledge archive. The parser reports invalid ZIPs.
+            return 0
+
+    def _set_oss_content(self, content, sha256_hash, key):
+        self.sha256_hash = sha256_hash
+        self.storage_type = "seaweedfs"
+        self.loid = None
+        self.file_size = len(content)
+        self.meta = {**self.meta, "seaweedfs_key": key}
+        if "original_size" in self.meta:
+            self.meta["original_size"] = self.file_size
+
+    @classmethod
+    def save_new_files(cls, uploads):
+        """Store new parser attachments in one batch, keeping a separate row for each reference."""
+        from knowledge.services.file_cleanup import delete_file_object
+
+        if not uploads:
+            return
+        if len(uploads) == 1:
+            file, content = uploads[0]
+            file.save(content)
+            return
+        if not is_seaweedfs_enabled():
+            raise AppApiException(500, _("OSS storage is not configured"))
+        hashes = [get_sha256_hash(content) for _, content in uploads]
+        created = {}
+        bucket = get_bucket()
+        try:
+            with transaction.atomic():
+                # Lock one canonical reference per hash, even if every page uses the same logo.
+                candidates = (
+                    cls.objects.filter(
+                        storage_type="seaweedfs",
+                        sha256_hash__in=set(hashes),
+                        meta__seaweedfs_key__startswith=models.functions.Concat(
+                            models.Value("files/"), "sha256_hash", models.Value("/")
+                        ),
+                    )
+                    .order_by("sha256_hash", "id")
+                    .distinct("sha256_hash")
+                    .values("id")
+                )
+                existing = cls.objects.select_for_update().filter(id__in=candidates).order_by("id")
+                keys = {
+                    file.sha256_hash: file.oss_key
+                    for file in existing
+                    if file.oss_key.startswith(f"files/{file.sha256_hash}/")
+                }
+                client = None
+                for (file, content), digest in zip(uploads, hashes):
+                    if digest not in keys:
+                        client = client or get_s3_client()
+                        key = f"files/{digest}/{uuid.uuid7()}"
+                        client.put_object(Bucket=bucket, Key=key, Body=content)
+                        keys[digest] = key
+                        created[key] = file.id
+                    file._set_oss_content(content, digest, keys[digest])
+                cls.objects.bulk_create([file for file, _ in uploads], batch_size=1000)
+        except Exception:
+            for key, file_id in created.items():
+                delete_file_object(bucket, key, file_id)
+            raise
+
     def save(self, bytea=None, force_insert=False, force_update=False, using=None, update_fields=None):
         if bytea is None:
             raise ValueError("bytea参数不能为空")
@@ -603,6 +676,13 @@ class File(AppModelMixin):
             raise AppApiException(500, _("OSS storage is not configured"))
 
         using = using or self._state.db or "default"
+        if self.file_name.lower().endswith(".zip") and self.source_type in (
+            FileSourceType.KNOWLEDGE,
+            FileSourceType.TEMPORARY_30_MINUTE,
+            FileSourceType.TEMPORARY_120_MINUTE,
+            FileSourceType.TEMPORARY_1_DAY,
+        ):
+            self.meta["zip_markdown_count"] = self.count_zip_markdown(bytea)
         sha256_hash = get_sha256_hash(bytea)
         # Legacy files/<file id> keys could be overwritten while other rows still referenced them.
         key_prefix = f"files/{sha256_hash}/"
@@ -619,13 +699,7 @@ class File(AppModelMixin):
                 key = f"{key_prefix}{uuid.uuid7()}"
                 get_s3_client().put_object(Bucket=get_bucket(), Key=key, Body=bytea)
 
-            self.sha256_hash = sha256_hash
-            self.storage_type = "seaweedfs"
-            self.loid = None
-            self.file_size = len(bytea)
-            self.meta = {**self.meta, "seaweedfs_key": key}
-            if "original_size" in self.meta:
-                self.meta["original_size"] = self.file_size
+            self._set_oss_content(bytea, sha256_hash, key)
             result = super().save(using=using)
             if previous and (previous.storage_type != "seaweedfs" or previous.oss_key != key):
                 _release_file_storage(previous, using)
