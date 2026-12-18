@@ -68,6 +68,7 @@ class Group(Enum):
     CHAT_USER_GROUP = ("CHAT_USER_GROUP", _("Chat User Group"))
     CHAT_USER_AUTH = ("CHAT_USER_AUTH", _("Chat User Auth"))
     PORTAL = ("PORTAL", _("Portal Setting"))
+    APPLICATION_CATEGORY = ("APPLICATION_CATEGORY", _("Application Category"))
     # 其他
     OTHER = ("OTHER", _("Other"))
     HOMEPAGE = ("HOMEPAGE", _("Home page"))

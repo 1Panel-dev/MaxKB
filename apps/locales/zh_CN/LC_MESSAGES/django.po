@@ -4089,6 +4089,10 @@ msgstr "对话用户认证"
 msgid "Portal Setting"
 msgstr "门户访问设置"
 
+#: apps/common/auth/constants/group_constants.py:71
+msgid "Application Category"
+msgstr "智能体分类"
+
 #: apps/common/auth/constants/group_constants.py:78
 #: apps/common/auth/constants/group_constants.py:91
 msgid "Resource Permission"
@@ -16489,6 +16493,10 @@ msgstr "关联状态"
 #: apps/portal/views/category.py
 msgid "Create portal categories"
 msgstr "创建门户分类"
+
+#: apps/portal/views/category.py
+msgid "Batch delete portal categories"
+msgstr "批量删除门户分类"
 
 #: apps/portal/views/category.py
 msgid "Delete portal category"

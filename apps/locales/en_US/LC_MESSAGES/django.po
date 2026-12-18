@@ -4101,6 +4101,8 @@ msgstr "Chat User Auth"
 msgid "Portal Setting"
 msgstr "Portal Setting"
 
+msgid "Application Category"
+msgstr ""
 #: apps/common/auth/constants/group_constants.py:78
 #: apps/common/auth/constants/group_constants.py:91
 msgid "Resource Permission"
