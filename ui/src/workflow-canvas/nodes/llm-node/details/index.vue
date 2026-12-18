@@ -42,6 +42,9 @@ function formatJson(value: unknown) {
       <h6 class="mb-2">{{ t('workflow.llm.context.label') }}</h6>
       <el-scrollbar max-height="500" class="-mr-3" view-class="pr-3">
         <div class="space-y-2">
+          <p v-if="data.message_list_omitted > 0" class="text-N600">
+            {{ t('execution.details.omittedMessages', { count: data.message_list_omitted }) }}
+          </p>
           <template v-if="data.message_list?.length > 0">
             <p v-for="(message, messageIndex) in data.message_list" :key="messageIndex" class="whitespace-pre-wrap">
               <span class="text-N600">{{ message.role }}：</span>

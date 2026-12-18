@@ -22,6 +22,7 @@ from rest_framework import serializers
 
 from application.workflow.common import CancelledException, WorkflowType
 from application.workflow.content_type import ContentType
+from application.workflow.execution_details import trim_for_details
 from application.workflow.i_node import INode
 from application.workflow.message.struct.content import Content, NodeInfo, Position
 from application.workflow.message.struct.text_content import TextContent
@@ -384,8 +385,8 @@ class ToolLibNode(INode):
         details = super().get_details(index, position, old_details, **kwargs)
         details.update(
             {
-                "result": _filter_file_bytes(self.get_context("result")),
-                "params": self.data.get("params"),
+                "result": trim_for_details(_filter_file_bytes(self.get_context("result"))),
+                "params": trim_for_details(self.data.get("params")),
             }
         )
         return details

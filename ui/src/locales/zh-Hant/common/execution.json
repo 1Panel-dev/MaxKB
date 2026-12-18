@@ -19,7 +19,8 @@
     "history": "歷史記錄",
     "answer": "回答",
     "errorMessage": "錯誤信息",
-    "errorLog": "錯誤日誌"
+    "errorLog": "錯誤日誌",
+    "omittedMessages": "已省略前 {count} 條消息"
   },
   "result": {
     "title": "執行結果",

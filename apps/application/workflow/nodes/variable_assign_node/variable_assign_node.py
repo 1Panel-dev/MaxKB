@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from application.workflow.common import WorkflowType
+from application.workflow.execution_details import trim_for_details
 from application.workflow.i_node import INode
 
 # 可赋值的变量分组:全局变量 / 会话变量 / 循环变量 / 输出变量
@@ -95,10 +96,21 @@ class VariableAssignNode(INode):
 
     def get_details(self, index: int = 0, position: dict = None, old_details: dict = None, **kwargs):
         details = super().get_details(index, position, old_details, **kwargs)
+        result_list = self.data.get("result_list")
+        if result_list is not None:
+            # 详情只输出精简后的输入/输出值,data 中保留完整值;类型字段按原值计算,不受影响
+            result_list = [
+                {
+                    **result,
+                    "input_value": trim_for_details(result.get("input_value")),
+                    "output_value": trim_for_details(result.get("output_value")),
+                }
+                for result in result_list
+            ]
         details.update(
             {
                 "variable_list": self.data.get("variable_list"),
-                "result_list": self.data.get("result_list"),
+                "result_list": result_list,
                 "status": self.status.value if self.status else None,
             }
         )
