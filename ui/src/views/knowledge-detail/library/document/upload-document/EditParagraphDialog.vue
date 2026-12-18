@@ -31,10 +31,6 @@ function close() {
   if (!loading.value) visible.value = false
 }
 
-function handleBeforeClose(done: () => void) {
-  if (!loading.value) done()
-}
-
 function handleSubmit() {
   if (loading.value) return
   loading.value = true
@@ -60,14 +56,7 @@ defineExpose({ open, close })
 </script>
 
 <template>
-  <MkDialog
-    v-model="visible"
-    :title="t('common.actions.edit')"
-    width="1000"
-    content-class="max-h-[calc(100vh-300px)]!"
-    :before-close="handleBeforeClose"
-    @closed="emit('closed')"
-  >
+  <MkDialog v-model="visible" :title="t('common.actions.edit')" width="1000" content-class="max-h-[calc(100vh-300px)]!" @closed="emit('closed')">
     <div v-loading="loading" class="flex w-full gap-4">
       <ParagraphForm ref="paragraphFormRef" v-model="paragraphForm" :knowledge-id="knowledgeId" />
       <!-- 关联问题仅保存到导入草稿，未创建文档不传入分段 ID -->

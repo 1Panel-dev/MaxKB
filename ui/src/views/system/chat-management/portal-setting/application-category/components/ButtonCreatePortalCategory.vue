@@ -46,10 +46,6 @@ function handleCreatePortalCategories() {
       loading.value = false
     })
 }
-
-function handleBeforeClose(done: () => void) {
-  if (!loading.value) done()
-}
 </script>
 
 <template>
@@ -57,7 +53,7 @@ function handleBeforeClose(done: () => void) {
   <el-button type="primary" :disabled="disabled" @click="handleOpenCreatePortalCategory">
     {{ t('common.actions.create') }}
   </el-button>
-  <MkDialog v-model="visible" :title="t('portal.applicationCategory.createCategory')" :before-close="handleBeforeClose" @closed="content = ''">
+  <MkDialog v-model="visible" :title="t('portal.applicationCategory.createCategory')" @closed="content = ''">
     <el-input v-model="content" type="textarea" :rows="7" :placeholder="t('portal.applicationCategory.batchPlaceholder')" />
     <template #footer>
       <!-- 取消创建分类 -->
