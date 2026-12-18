@@ -36,7 +36,12 @@ def validate_trusted_url(url, allowed_hosts):
         return False
     if parsed.username or parsed.password:
         return False
-    if parsed.port is not None:
+    try:
+        # Accessing .port raises ValueError for a non-numeric or
+        # out-of-range port; such a URL is simply not trusted.
+        if parsed.port is not None:
+            return False
+    except ValueError:
         return False
     hostname = (parsed.hostname or "").lower()
     return hostname in allowed_hosts
