@@ -11,7 +11,8 @@ import io
 import os
 import re
 import zipfile
-from typing import List
+from itertools import batched
+from typing import Collection, List
 from urllib.parse import urljoin
 
 import uuid_utils.compat as uuid
@@ -59,15 +60,7 @@ def file_to_paragraph(file, pattern_list: List, with_filter: bool, limit: int, s
     raise Exception(_("Unsupported file format"))
 
 
-def is_valid_uuid(uuid_str: str):
-    try:
-        uuid.UUID(uuid_str)
-    except ValueError:
-        return False
-    return True
-
-
-def _collect_file_refs(tokens: list, base_name: str, zip_files: List[str], content: str, update_content):
+def _collect_file_refs(tokens: list, base_name: str, zip_files: Collection[str], content: str, update_content):
     """
     Process a list of markdown/HTML tokens (image or file-link syntax), resolve paths against
     zip_files, and return (file_list, updated_content).  update_content is a callable(old, new)
@@ -84,25 +77,18 @@ def _collect_file_refs(tokens: list, base_name: str, zip_files: List[str], conte
             source_path = paren_match.group(1).strip().split(" ")[0]
         else:
             continue
-        new_id = str(uuid.uuid7())
+        if not source_path:
+            continue
         file_path = urljoin(base_name, "." + source_path if source_path.startswith("/") else source_path)
         if file_path not in zip_files:
             continue
-        if file_path.startswith("oss/file/") or file_path.startswith("oss/image/"):
-            file_id = file_path.replace("oss/file/", "").replace("oss/image/", "")
-            if is_valid_uuid(file_id):
-                file_list.append({"source_file": file_path, "image_id": new_id})
-                content = update_content(content, source_path, f"./oss/file/{new_id}")
-            else:
-                file_list.append({"source_file": file_path, "image_id": new_id})
-                content = update_content(content, source_path, f"./oss/file/{new_id}")
-        else:
-            file_list.append({"source_file": file_path, "image_id": new_id})
-            content = update_content(content, source_path, f"./oss/file/{new_id}")
+        new_id = str(uuid.uuid7())
+        file_list.append({"source_file": file_path, "image_id": new_id})
+        content = update_content(content, source_path, f"./oss/file/{new_id}")
     return file_list, content
 
 
-def get_image_list(result_list: list, zip_files: List[str]):
+def get_image_list(result_list: list, zip_files: Collection[str]):
     image_file_list = []
     for result in result_list:
         for p in result.get("content", []):
@@ -119,7 +105,7 @@ def get_image_list(result_list: list, zip_files: List[str]):
     return image_file_list
 
 
-def get_image_list_by_content(name: str, content: str, zip_files: List[str]):
+def get_image_list_by_content(name: str, content: str, zip_files: Collection[str]):
     tokens = parse_md_image(content) + parse_md_file_link(content)
 
     def _update(c, old, new):
@@ -138,53 +124,72 @@ def get_file_name(file_name):
         return file_name
 
 
-def filter_image_file(result_list: list, image_list):
-    image_source_file_list = [image.get("source_file") for image in image_list]
-    return [r for r in result_list if not image_source_file_list.__contains__(r.get("name", ""))]
-
-
 class ZipSplitHandle(BaseSplitHandle):
     def handle(self, file, pattern_list: List, with_filter: bool, limit: int, get_buffer, save_image):
-        if type(limit) is str:
-            limit = int(limit)
-        if type(with_filter) is str:
-            with_filter = with_filter.lower() == "true"
-        buffer = get_buffer(file)
-        bytes_io = io.BytesIO(buffer)
-        result = []
-        # 打开zip文件
-        with zipfile.ZipFile(bytes_io, "r") as zip_ref:
-            # 获取压缩包中的文件名列表
-            files = zip_ref.namelist()
-            # 读取压缩包中的文件内容
-            for file in files:
-                if file.endswith("/") or file.startswith("__MACOSX"):
+        with io.BytesIO(get_buffer(file)) as buffer:
+            return [
+                document
+                for batch in self.iter_batches(buffer, pattern_list, with_filter, limit, save_image)
+                for document in batch
+            ]
+
+    @staticmethod
+    def _split_members(archive, names, paths, pattern_list, with_filter, limit, save_image):
+        for name in names:
+            with archive.open(name) as member:
+                try:
+                    member.name = get_file_name(member.name)
+                    value = file_to_paragraph(member, pattern_list, with_filter, limit, save_image)
+                except Exception:
                     continue
-                with zip_ref.open(file) as f:
-                    # 对文件内容进行处理
-                    try:
-                        # 处理一下文件名
-                        f.name = get_file_name(f.name)
-                        value = file_to_paragraph(f, pattern_list, with_filter, limit, save_image)
-                        if isinstance(value, list):
-                            result = [*result, *value]
-                        else:
-                            result.append(value)
-                    except Exception:
-                        pass
-            image_list = get_image_list(result, files)
-            result = filter_image_file(result, image_list)
-            image_mode_list = []
-            for image in image_list:
-                with zip_ref.open(image.get("source_file")) as f:
-                    i = File(
-                        id=image.get("image_id"),
-                        file_name=os.path.basename(image.get("source_file")),
-                        meta={"debug": False, "content": f.read()},  # 这里的content是二进制数据
+            for document in value if isinstance(value, list) else [value]:
+                yield document, get_image_list([document], paths)
+
+    @staticmethod
+    def _can_stream_markdown(archive, names):
+        # A link to an earlier document makes it an attachment. For Markdown + image
+        # archives a cheap scan can rule this out without splitting the whole archive.
+        if not all(name.lower().endswith(".md") for name in names):
+            return False
+        for name in names:
+            data = archive.read(name)
+            if b".md" in data.lower() or b"\x00" in data:
+                return False
+        return True
+
+    @classmethod
+    def iter_batches(cls, file, pattern_list, with_filter, limit, save_image, batch_size=50):
+        if isinstance(limit, str):
+            limit = int(limit)
+        if isinstance(with_filter, str):
+            with_filter = with_filter.lower() == "true"
+        with zipfile.ZipFile(file) as archive:
+            paths = archive.namelist()
+            names = [
+                name
+                for name in paths
+                if not name.startswith("__MACOSX")
+                and not name.lower().endswith(("/", ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg"))
+            ]
+            documents = cls._split_members(archive, names, set(paths), pattern_list, with_filter, limit, save_image)
+            if len(names) <= batch_size or not cls._can_stream_markdown(archive, names):
+                documents = list(documents)
+                attachments = {ref["source_file"] for _, refs in documents for ref in refs}
+                documents = (item for item in documents if item[0]["name"] not in attachments)
+            for batch in batched(documents, batch_size):
+                refs = (ref for _, references in batch for ref in references)
+                for group in batched(refs, batch_size):
+                    save_image(
+                        [
+                            File(
+                                id=ref["image_id"],
+                                file_name=os.path.basename(ref["source_file"]),
+                                meta={"debug": False, "content": archive.read(ref["source_file"])},
+                            )
+                            for ref in group
+                        ]
                     )
-                    image_mode_list.append(i)
-            save_image(image_mode_list)
-        return result
+                yield [document for document, _ in batch]
 
     def support(self, file, get_buffer):
         file_name: str = file.name.lower()

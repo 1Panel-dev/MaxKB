@@ -51,6 +51,7 @@ from django.utils import timezone
 from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from knowledge.models import (
+    AssetProcessStatus,
     ContentOrigin,
     Document,
     DocumentResourceType,
@@ -73,6 +74,7 @@ from knowledge.serializers.common import (
     BatchSerializer,
     MetaSerializer,
     ProblemParagraphManage,
+    ProblemParagraphObject,
     get_embedding_model_id_by_knowledge_id,
     update_document_char_length,
     write_image,
@@ -90,6 +92,7 @@ from knowledge.serializers.paragraph import (
 from knowledge.serializers.tag import TagSerializers
 from knowledge.services import validate_knowledge_file_size
 from knowledge.services.document_cleanup import delete_document_data, delete_synced_paragraph_data
+from knowledge.services.document_import import IMPORT_BATCH_SIZE, submit_document_import
 from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     document_source_hash,
@@ -98,6 +101,7 @@ from knowledge.services.document_strategy import (
     parse_web_content,
     strategy_hashes,
 )
+from knowledge.services.embedding_recovery import EMBEDDING_GENERATION
 from knowledge.services.incremental_sync import IncrementalDocumentSync, prepare_remote_paragraphs
 from knowledge.services.workflow_document_sync import is_workflow_web_document, sync_workflow_web_document
 from knowledge.services.paragraph_assets import defer_visual_assets, sync_paragraph_assets
@@ -1260,20 +1264,14 @@ class DocumentSerializers(serializers.Serializer):
         @staticmethod
         def get_paragraph_model(document_model, paragraph_list: List):
             knowledge_id = document_model.knowledge_id
-            paragraph_model_dict_list = [
-                ParagraphSerializers.Create(
-                    data={"knowledge_id": knowledge_id, "document_id": str(document_model.id)}
-                ).get_paragraph_problem_model(knowledge_id, document_model.id, paragraph)
-                for paragraph in paragraph_list
-            ]
-
             paragraph_model_list = []
             problem_paragraph_object_list = []
-            for paragraphs in paragraph_model_dict_list:
-                paragraph = paragraphs.get("paragraph")
-                for problem_model in paragraphs.get("problem_paragraph_object_list"):
-                    problem_paragraph_object_list.append(problem_model)
-                paragraph_model_list.append(paragraph)
+            for instance in paragraph_list:
+                models = ParagraphSerializers.Create.get_paragraph_problem_model(
+                    knowledge_id, document_model.id, instance
+                )
+                paragraph_model_list.append(models["paragraph"])
+                problem_paragraph_object_list.extend(models["problem_paragraph_object_list"])
 
             return {
                 "document": document_model,
@@ -1384,16 +1382,33 @@ class DocumentSerializers(serializers.Serializer):
             request_serializer = DocumentImportRequest(data=instance)
             request_serializer.is_valid(raise_exception=True)
             file_ids = request_serializer.validated_data["file_id_list"]
-            # Reuse uploaded sources and persist the configured documents in the same transaction.
+            knowledge, source_files = self._get_uploaded_files(file_ids)
+            strategy = request_serializer.validated_data.get("doc_strategy")
+            # For older uploads without a central-directory count, reuse the bytes if parsing locally.
+            legacy_content = {}
+            for source in source_files:
+                if not source.file_name.lower().endswith(".zip"):
+                    continue
+                count = source.meta.get("zip_markdown_count")
+                if not isinstance(count, int):
+                    legacy_content[source.id] = source.get_bytes()
+                    count = File.count_zip_markdown(legacy_content[source.id])
+                if count > IMPORT_BATCH_SIZE:
+                    submit_document_import(dict(self.data), file_ids, strategy=strategy)
+                    return []
             with transaction.atomic(), ExitStack() as stack:
-                knowledge, source_files = self._get_uploaded_files(file_ids)
                 files = [
-                    stack.enter_context(ContentFile(source_file.get_bytes(), name=source_file.file_name))
-                    for source_file in source_files
+                    stack.enter_context(
+                        ContentFile(
+                            legacy_content[source.id] if source.id in legacy_content else source.get_bytes(),
+                            name=source.file_name,
+                        )
+                    )
+                    for source in source_files
                 ]
                 validate_knowledge_file_size(knowledge, files)
                 documents = DocumentSerializers.Split(data=self.initial_data).parse(
-                    {"file": files, "doc_strategy": request_serializer.validated_data.get("doc_strategy")},
+                    {"file": files, "doc_strategy": strategy},
                     source_file_ids=[source_file.id for source_file in source_files],
                 )
                 if not any(document.get("content") for document in documents):
@@ -1405,7 +1420,9 @@ class DocumentSerializers(serializers.Serializer):
                     }
                     for document in documents
                 ]
-                return DocumentSerializers.Batch(data=self.initial_data).batch_save(document_list)
+                return DocumentSerializers.Batch(data=self.initial_data).batch_save(
+                    document_list, allow_background=False
+                )
 
         def save_table_by_file_ids(self, instance: Dict):
             return self._save_by_file_ids(instance, self.parse_table_file)
@@ -1580,20 +1597,20 @@ class DocumentSerializers(serializers.Serializer):
             return documents
 
         def save_image(self, image_list):
-            if image_list is not None and len(image_list) > 0:
-                exist_image_list = [
-                    str(i.get("id")) for i in QuerySet(File).filter(id__in=[i.id for i in image_list]).values("id")
-                ]
-                save_image_list = [image for image in image_list if not exist_image_list.__contains__(str(image.id))]
-                save_image_list = list({img.id: img for img in save_image_list}.values())
-                # save image
-                for file in save_image_list:
-                    file_bytes = file.meta.pop("content")
-                    file.meta["preview_knowledge_id"] = str(self.data.get("knowledge_id"))
-                    file.meta["user_id"] = str(self.data.get("user_id"))
-                    file.source_type = FileSourceType.TEMPORARY_120_MINUTE
-                    file.source_id = FileSourceType.TEMPORARY_120_MINUTE
-                    file.save(file_bytes)
+            if not image_list:
+                return
+            images = {str(image.id): image for image in image_list}
+            existing = {str(row["id"]) for row in QuerySet(File).filter(id__in=images).values("id")}
+            uploads = []
+            for image_id, file in images.items():
+                if image_id in existing:
+                    continue
+                file.meta["preview_knowledge_id"] = str(self.data.get("knowledge_id"))
+                file.meta["user_id"] = str(self.data.get("user_id"))
+                file.source_type = FileSourceType.TEMPORARY_120_MINUTE
+                file.source_id = FileSourceType.TEMPORARY_120_MINUTE
+                uploads.append((file, file.meta.pop("content")))
+            File.save_new_files(uploads)
 
         def file_to_paragraph(self, file, pattern_list: List, with_filter: bool, limit: int, source_file_id=None):
             file_id = source_file_id
@@ -1685,43 +1702,46 @@ class DocumentSerializers(serializers.Serializer):
                 raise AppApiException(500, _("Knowledge id does not exist"))
 
         @staticmethod
-        def link_file(source_file_id, document_id, knowledge_id, user_id, validated_sources):
-            if source_file_id is None:
+        def link_file(documents, validated, knowledge_id, user_id):
+            documents_by_source = defaultdict(list)
+            for document, instance in zip(documents, validated, strict=True):
+                if source_id := instance.get("source_file_id"):
+                    documents_by_source[source_id].append(document)
+            if not documents_by_source:
                 return
-            source_file = QuerySet(File).filter(id=source_file_id).select_for_update().first()
-            if str(source_file_id) not in validated_sources:
-                validate_knowledge_source_file(source_file, knowledge_id, user_id)
-                validated_sources.add(str(source_file_id))
-            if source_file.source_type in (
-                FileSourceType.KNOWLEDGE,
-                FileSourceType.TEMPORARY_30_MINUTE,
-                FileSourceType.TEMPORARY_120_MINUTE,
-                FileSourceType.TEMPORARY_1_DAY,
-            ):
-                # Transfer the upload within the document transaction; failed saves restore its owner.
-                QuerySet(File).filter(id=source_file.id).update(
-                    source_type=FileSourceType.DOCUMENT, source_id=str(document_id)
-                )
-                return source_file.id
-            if source_file.source_type == FileSourceType.DOCUMENT and source_file.source_id == str(document_id):
-                return source_file.id
-
-            # One upload may produce several documents, each with its own ownership record.
-            meta = (source_file.meta or {}).copy()
-            if source_file.storage_type == "seaweedfs":
-                meta["seaweedfs_key"] = meta.get("seaweedfs_key", f"files/{source_file.id}")
-            new_file = File(
-                file_name=source_file.file_name,
-                file_size=source_file.file_size,
-                sha256_hash=source_file.sha256_hash,
-                source_type=FileSourceType.DOCUMENT,
-                source_id=str(document_id),
-                storage_type=source_file.storage_type,
-                loid=source_file.loid,
-                meta=meta,
-            )
-            QuerySet(File).bulk_create([new_file])
-            return new_file.id
+            # Lock each upload once, even when thousands of documents share the same archive.
+            sources = {
+                file.id: file
+                for file in File.objects.select_for_update().filter(id__in=documents_by_source).order_by("id")
+            }
+            transferred, copies = [], []
+            for source_id, documents in documents_by_source.items():
+                source = validate_knowledge_source_file(sources.get(source_id), knowledge_id, user_id)
+                meta = dict(source.meta or {})
+                if source.storage_type == "seaweedfs":
+                    meta["seaweedfs_key"] = source.oss_key
+                for document in documents:
+                    if source.source_type != FileSourceType.DOCUMENT:
+                        # The first owner inherits the original row. Further owners share only the stored bytes.
+                        source.source_type = FileSourceType.DOCUMENT
+                        source.source_id = str(document.id)
+                        transferred.append(source)
+                        linked = source
+                    else:
+                        linked = File(
+                            file_name=source.file_name,
+                            file_size=source.file_size,
+                            sha256_hash=source.sha256_hash,
+                            source_type=FileSourceType.DOCUMENT,
+                            source_id=str(document.id),
+                            storage_type=source.storage_type,
+                            loid=source.loid,
+                            meta=meta,
+                        )
+                        copies.append(linked)
+                    document.meta["source_file_id"] = str(linked.id)
+            File.objects.bulk_update(transferred, ["source_type", "source_id"], batch_size=500)
+            File.objects.bulk_create(copies, batch_size=1000)
 
         @staticmethod
         def post_embedding(document_list, knowledge_id, workspace_id):
@@ -1735,75 +1755,108 @@ class DocumentSerializers(serializers.Serializer):
                 ).refresh()
             return document_list
 
+        def _insert_documents(self, instance_list, validated):
+            knowledge_id = self.data["knowledge_id"]
+            documents = []
+            paragraphs_by_visual_strategy = defaultdict(list)
+            title_questions = []
+            problem_paragraphs = []
+            for instance in instance_list:
+                models = DocumentSerializers.Create.get_document_paragraph_model(
+                    knowledge_id, self.data.get("user_id"), instance
+                )
+                document = models["document"]
+                documents.append(document)
+                # Every document here is new, so its positions always start at one.
+                paragraphs = models["paragraph_model_list"]
+                for position, paragraph in enumerate(paragraphs, 1):
+                    paragraph.position = position
+                if document.doc_strategy["index"]["title_as_question"]:
+                    explicit = {
+                        (item.paragraph_id, item.problem_content) for item in models["problem_paragraph_object_list"]
+                    }
+                    for paragraph in paragraphs:
+                        title = (paragraph.title or "").strip()[:256]
+                        if title and (str(paragraph.id), title) not in explicit:
+                            title_questions.append(
+                                ProblemParagraphObject(knowledge_id, document.id, str(paragraph.id), title)
+                            )
+                visual = (document.visual_strategy_hash, document.doc_strategy["visual"]["enabled"])
+                paragraphs_by_visual_strategy[visual].extend(paragraphs)
+                problem_paragraphs.extend(models["problem_paragraph_object_list"])
+
+            self.link_file(documents, validated, knowledge_id, self.data.get("user_id"))
+            # Keep explicit questions separate so a later title edit only removes generated mappings.
+            problems, mappings = ProblemParagraphManage(
+                problem_paragraphs + title_questions, knowledge_id
+            ).to_problem_model_list()
+            for mapping in mappings[len(problem_paragraphs) :]:
+                mapping.meta = {"index_source": "paragraph_title"}
+            QuerySet(Document).bulk_create(documents, batch_size=1000)
+            for (visual_hash, enabled), paragraphs in paragraphs_by_visual_strategy.items():
+                sync_paragraph_assets(
+                    paragraphs,
+                    visual_hash,
+                    create_with_asset_status=AssetProcessStatus.PENDING if enabled else AssetProcessStatus.SKIPPED,
+                )
+            bulk_create_in_batches(Problem, problems, batch_size=1000)
+            bulk_create_in_batches(ProblemParagraphMapping, mappings, batch_size=1000)
+            return documents
+
+        @transaction.atomic
+        def import_batch(self, instance_list):
+            """Publish jobs for this batch only when its documents, files and paragraphs are visible."""
+            self.is_valid(raise_exception=True)
+            request = DocumentInstanceSerializer(many=True, data=instance_list)
+            request.is_valid(raise_exception=True)
+            documents = self._insert_documents(instance_list, request.validated_data)
+            ids = [str(document.id) for document in documents]
+            model_id = Knowledge.objects.values_list("embedding_model_id", flat=True).get(id=self.data["knowledge_id"])
+            saved = Document.objects.filter(id__in=ids)
+            ListenerManagement.update_status(saved, TaskType.EMBEDDING, State.PENDING)
+            ListenerManagement.update_status(
+                Paragraph.objects.filter(document_id__in=ids), TaskType.EMBEDDING, State.PENDING
+            )
+            ListenerManagement.get_aggregation_document_status_by_query_set(saved)()
+            for document in documents:
+                document_id = str(document.id)
+                task = embedding_by_document.signature(
+                    headers={EMBEDDING_GENERATION: document.meta.get(EMBEDDING_GENERATION)}
+                )
+                transaction.on_commit(
+                    partial(
+                        _enqueue_sync_embedding,
+                        task,
+                        (document_id, model_id, [State.PENDING.value]),
+                        document_id,
+                    ),
+                    robust=True,
+                )
+
         @post(post_function=post_embedding)
         @transaction.atomic
-        def batch_save(self, instance_list: List[Dict], with_valid=True):
+        def batch_save(self, instance_list: List[Dict], with_valid=True, *, allow_background=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            DocumentInstanceSerializer(many=True, data=instance_list).is_valid(raise_exception=True)
+            request = DocumentInstanceSerializer(many=True, data=instance_list)
+            request.is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             knowledge_id = self.data.get("knowledge_id")
-            document_model_list = []
-            paragraph_model_list = []
-            problem_paragraph_object_list = []
-            validated_sources = set()
-            # 插入文档
-            for document in instance_list:
-                document_paragraph_dict_model = DocumentSerializers.Create.get_document_paragraph_model(
-                    knowledge_id, self.data.get("user_id"), document
-                )
-                # 保存文档和文件的关系
-                document_instance = document_paragraph_dict_model.get("document")
-                linked_file_id = self.link_file(
-                    document.get("source_file_id"),
-                    document_instance.id,
-                    knowledge_id,
-                    self.data.get("user_id"),
-                    validated_sources,
-                )
-                if linked_file_id is not None:
-                    document_instance.meta["source_file_id"] = str(linked_file_id)
-                document_model_list.append(document_instance)
-                for paragraph in document_paragraph_dict_model.get("paragraph_model_list"):
-                    paragraph_model_list.append(paragraph)
-                for problem_paragraph_object in document_paragraph_dict_model.get("problem_paragraph_object_list"):
-                    problem_paragraph_object_list.append(problem_paragraph_object)
-
-            problem_model_list, problem_paragraph_mapping_list = ProblemParagraphManage(
-                problem_paragraph_object_list, knowledge_id
-            ).to_problem_model_list()
-            # 插入文档
-            QuerySet(Document).bulk_create(document_model_list) if len(document_model_list) > 0 else None
-            # 批量插入段落
-            if len(paragraph_model_list) > 0:
-                for document in document_model_list:
-                    max_position = (
-                        Paragraph.objects.filter(document_id=document.id).aggregate(max_position=Max("position"))[
-                            "max_position"
-                        ]
-                        or 0
-                    )
-                    sub_list = [p for p in paragraph_model_list if p.document_id == document.id]
-                    for i, paragraph in enumerate(sub_list):
-                        paragraph.position = max_position + i + 1
-                    QuerySet(Paragraph).bulk_create(sub_list if len(sub_list) > 0 else [])
-            # 批量插入问题
-            bulk_create_in_batches(Problem, problem_model_list, batch_size=1000)
-            # 批量插入关联问题
-            bulk_create_in_batches(ProblemParagraphMapping, problem_paragraph_mapping_list, batch_size=1000)
-            for document in document_model_list:
-                IncrementalDocumentSync(document, document.doc_strategy)._sync_title_questions(
-                    list(QuerySet(Paragraph).filter(document_id=document.id))
-                )
-                assets = sync_paragraph_assets(
-                    QuerySet(Paragraph).filter(document_id=document.id), document.visual_strategy_hash
-                )
-                defer_visual_assets(assets, document.doc_strategy)
-            # 查询文档
-            query_set = QuerySet(model=Document)
-            if len(document_model_list) == 0:
+            # The preview endpoint posts edited paragraphs, so reparsing the archive would lose edits.
+            if (
+                allow_background
+                and len(instance_list) > IMPORT_BATCH_SIZE
+                and all(item.get("source_file_id") and item.get("doc_strategy") for item in request.validated_data)
+            ):
+                source_ids = list(dict.fromkeys(item["source_file_id"] for item in request.validated_data))
+                if File.objects.filter(id__in=source_ids, file_name__iendswith=".zip").exists():
+                    DocumentSerializers.Create(data=self.data)._get_uploaded_files(source_ids)
+                    submit_document_import(dict(self.data), source_ids, previews=instance_list)
+                    return [], knowledge_id, workspace_id
+            documents = self._insert_documents(instance_list, request.validated_data)
+            if not documents:
                 return [], knowledge_id, workspace_id
-            query_set = query_set.filter(**{"id__in": [d.id for d in document_model_list]})
+            query_set = QuerySet(Document).filter(id__in=[d.id for d in documents])
             return (
                 native_search(
                     {

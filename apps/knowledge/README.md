@@ -36,6 +36,17 @@ and restart the web and task services to reload translations.
 
 ## Document processing
 
+For text imports, `POST /document/import` queues the request if any ZIP contains more than
+50 Markdown files. The upload records the Markdown count from the ZIP directory so the web
+process can submit the job without downloading the archive. For older uploads the web process
+reads the directory on demand. `PUT /document/batch_create` also queues edited text previews
+with more than 50 documents and a ZIP source. Edited paragraphs are cached for up to two hours.
+
+Queued requests return an empty document list once Celery accepts the job. Other imports keep
+returning the created documents. The worker commits up to 50 documents at a time and schedules
+embedding after each commit. On failure, earlier batches stay visible in the document list and
+the worker logs the committed count. Deploy both the web and task services together.
+
 Markdown smart splitting uses heading match positions to keep section boundaries and title
 hierarchies intact. A heading repeated in a table of contents, body text, or fenced code block
 does not move the actual section boundary. Existing documents need to be split again or reimported

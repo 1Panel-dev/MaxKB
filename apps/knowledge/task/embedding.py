@@ -31,9 +31,12 @@ class DocumentEmbeddingTask(QueueOnce):
     abstract = True
 
     def apply_async(self, args=None, kwargs=None, **options):
-        document_id = self._get_call_args(args or (), kwargs or {})["document_id"]
-        meta = Document.objects.filter(id=document_id).values_list("meta", flat=True).first() or {}
-        options["headers"] = {**(options.get("headers") or {}), EMBEDDING_GENERATION: meta.get(EMBEDDING_GENERATION)}
+        headers = options.get("headers") or {}
+        # A batch of newly inserted documents already has the generation for each committed row.
+        if EMBEDDING_GENERATION not in headers:
+            document_id = self._get_call_args(args or (), kwargs or {})["document_id"]
+            meta = Document.objects.filter(id=document_id).values_list("meta", flat=True).first() or {}
+            options["headers"] = {**headers, EMBEDDING_GENERATION: meta.get(EMBEDDING_GENERATION)}
         return super().apply_async(args, kwargs, **options)
 
 

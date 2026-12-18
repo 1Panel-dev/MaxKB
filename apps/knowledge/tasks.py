@@ -5,6 +5,13 @@ from common.utils.logger import maxkb_logger
 from ops import celery_app
 
 
+@celery_app.task(name="celery:import_text_documents")
+def import_text_documents(scope, task_id, file_ids, strategy, has_preview):
+    from knowledge.services.document_import import run_document_import
+
+    return run_document_import(scope, task_id, file_ids, strategy, has_preview)
+
+
 @celery_app.task(name="celery:process_image_preview")
 def process_image_preview(workspace_id: str, knowledge_id: str, preview_id: str, user_id=None):
     from knowledge.services.image_documents import ImageDocumentService
