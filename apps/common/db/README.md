@@ -42,10 +42,25 @@ v3 不再重复创建 `public_file_access` 和 `default_model_setting`；后者�
 升级前备份数据库和文件存储，并先在数据库副本上执行迁移、知识库检索和对话验证。
 此迁移处理数据库结构；不将 PG 向量自动搬到 Milvus，也不转换旧工作流的执行逻辑。
 
+## v3.0.0 → v3.0.1
+
+保留 v3.0.0 已发布的迁移，每个有变更的 Django app 只新增一个迁移文件。
+执行 `python apps/manage.py migrate` 时，Django 按依赖顺序应用下列迁移。
+
+| app | 迁移 | 变更 |
+| --- | --- | --- |
+| application | `0017_v3_0_1_upgrade` | 增加对话记录的 `paragraph_list` 列，回填简易智能体的长期记忆配置 |
+| knowledge | `0013_extend_document_name` | 将文档名称长度上限扩展到 256 个字符 |
+| portal | `0002_portalcategory_portalcategoryapplication_and_more` | 增加门户分类及其与智能体的关联 |
+
+已执行过独立建列迁移的开发库会保留现有列和数据。长期记忆回填仅处理已发布、已开启长期记忆、
+发布后未修改且最新版本的五项记忆配置全为默认值的简易智能体。发布后编辑过的草稿需重新发布才能生效。
+
 ## 回归验证
 
 ```bash
 python apps/manage.py test common.tests.test_v2_migrations
+python apps/manage.py test application.tests.test_long_term_memory_migration
 ```
 
 迁移回归需要独立的 PostgreSQL 测试实例、创建测试库权限和 `vector` 扩展。

@@ -1404,6 +1404,11 @@ class ApplicationOperateSerializer(serializers.Serializer):
             "application_ids": "application_ids",
             "skill_tool_ids": "skill_tool_ids",
             "mcp_output_enable": "mcp_output_enable",
+            "long_term_enable": "long_term_enable",
+            "long_term_model_id": "long_term_model_id",
+            "long_term_model_params_setting": "long_term_model_params_setting",
+            "long_term_trigger_type": "long_term_trigger_type",
+            "long_term_trigger_setting": "long_term_trigger_setting",
             "type": "type",
             "default_model_setting": "default_model_setting",
         }
