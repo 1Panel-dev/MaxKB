@@ -99,11 +99,16 @@ provide('getModelParamsForm', (modelId: string) => {
 
 function loadModels() {
   modelLoading.value = true
-  return Promise.all([store.getModelListWithShared(), store.getProviderList()])
+  const query = resourceScope === 'system-resource' ? { for_generation: true } : undefined
+  return Promise.all([store.getModelListWithShared(query), store.getProviderList()])
     .then(([models, providers]) => {
       modelOptions.value = models.filter(({ model_type }) => model_type === 'LLM' || model_type === 'IMAGE')
       providerOptions.value = providers
-      if (activeModelId.value) return
+      if (props.modelId && modelOptions.value.some((model) => model.id === props.modelId)) {
+        activeModelId.value = props.modelId
+        modelParams.value = cloneDeep(props.modelParamsSetting ?? {})
+        return
+      }
       // 未指定模型时，按下拉分组顺序选中首个可用模型并加载默认参数。
       const firstModel = Object.values(groupBy(modelOptions.value, 'provider'))
         .flat()
@@ -124,8 +129,7 @@ function loadModels() {
 }
 
 function initGenerate() {
-  activeModelId.value = props.modelId ?? ''
-  modelParams.value = cloneDeep(props.modelParamsSetting ?? {})
+  resetData()
   loadModels()
 }
 

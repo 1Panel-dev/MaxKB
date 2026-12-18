@@ -36,7 +36,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ (event: 'done'): void }>()
 
-const resourceScope = inject('resourceScope', 'workspace')
+const resourceScope = inject<string>('resourceScope', 'workspace')
 const route = useRoute()
 const store = useWorkflowStore(resourceScope)
 
@@ -68,7 +68,8 @@ let carriedMessages: AgentMessage[] | undefined
 let sessionGoal: string | undefined
 
 function loadModels() {
-  Promise.all([store.getModelListWithShared({ model_type: 'LLM' }), store.getProviderList()])
+  const query = { model_type: 'LLM', ...(resourceScope === 'system-resource' ? { for_generation: true } : {}) }
+  Promise.all([store.getModelListWithShared(query), store.getProviderList()])
     .then(([models, providers]) => {
       providerOptions.value = providers
       modelOptions.value = models

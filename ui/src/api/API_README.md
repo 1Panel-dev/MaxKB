@@ -249,6 +249,10 @@ Action、Drawer 或 Dialog。复用方直接使用 `typeof XxxApi` 约束完整 
 `/system/shared/model` 查询共享模型，为每项标记 `source: 'shared'`；不查询工作空间模型。
 共享工作流、代码生成和默认模型设置统一调用此方法，模型管理继续使用 `getModelList`。
 
+System 资源管理下，提示词、工作流 AI 和工具代码生成查询模型选项时传入 `for_generation: true`。
+服务端按当前用户的模型调用权限筛选，传入 `workspace_id` 时还会检查该工作空间的共享模型授权。
+节点配置等其他用途沿用原查询。生成接口会再次校验所选模型。
+
 ### 资源选择查询
 
 知识库／智能体／工具选择使用各范围的 `getAllKnowledge`、`getAllApplication`、`getAllTool` 全量查询。

@@ -34,6 +34,7 @@ from models_provider.api.model import (
 from models_provider.api.prompt_generate import PromptGenerateAPI
 from models_provider.api.provide import ProvideApi
 from models_provider.models import Model
+from models_provider.permissions import WORKSPACE_MODEL_READ_PERMISSIONS
 from models_provider.serializers.chat_completion_serializers import ChatCompletionSerializers
 from models_provider.serializers.model_serializer import ModelSerializer, WorkspaceSharedModelSerializer
 from models_provider.serializers.prompt_generate_serializers import PromptGenerateSerializers
@@ -194,11 +195,7 @@ class ModelSetting(APIView):
             responses=GetModelApi.get_response(),
             tags=[_("Model")],  # type: ignore
         )
-        @has_permissions(
-            PermissionConstants.MODEL_READ.get_workspace_model_permission(),
-            PermissionConstants.MODEL_READ.get_workspace_permission_workspace_manage_role(),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(*WORKSPACE_MODEL_READ_PERMISSIONS)
         def get(self, request: Request, workspace_id: str, model_id: str):
             return result.success(
                 ModelSerializer.Operate(
@@ -379,9 +376,8 @@ class ModelPromptGenerateView(APIView):
         tags=[_("Model")],  # type: ignore
     )
     @has_permissions(
-        PermissionConstants.MODEL_READ.get_workspace_model_permission(),
-        PermissionConstants.MODEL_READ.get_workspace_permission_workspace_manage_role(),
-        RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        *WORKSPACE_MODEL_READ_PERMISSIONS,
+        PermissionConstants.MODEL_READ.get_workspace_permission(),
         RoleConstants.USER.get_workspace_role(),
     )
     @log(
@@ -391,7 +387,8 @@ class ModelPromptGenerateView(APIView):
     )
     def post(self, request: Request, workspace_id: str, model_id: str):
         return PromptGenerateSerializers(
-            data={**request.data, "workspace_id": workspace_id, "model_id": model_id}
+            data={**request.data, "workspace_id": workspace_id, "model_id": model_id},
+            context={"request": request, "workspace_id": workspace_id},
         ).generate_prompt()
 
 
@@ -409,13 +406,13 @@ class ModelChatCompletionView(APIView):
         tags=[_("Model")],  # type: ignore
     )
     @has_permissions(
-        PermissionConstants.MODEL_READ.get_workspace_model_permission(),
-        PermissionConstants.MODEL_READ.get_workspace_permission_workspace_manage_role(),
-        RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        *WORKSPACE_MODEL_READ_PERMISSIONS,
+        PermissionConstants.MODEL_READ.get_workspace_permission(),
         RoleConstants.USER.get_workspace_role(),
     )
     def post(self, request: Request, workspace_id: str, model_id: str):
         # agent 循环每轮都会调用，不记操作日志
         return ChatCompletionSerializers(
-            data={**request.data, "workspace_id": workspace_id, "model_id": model_id}
+            data={**request.data, "workspace_id": workspace_id, "model_id": model_id},
+            context={"request": request, "workspace_id": workspace_id},
         ).chat_completion()

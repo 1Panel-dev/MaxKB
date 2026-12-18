@@ -7,21 +7,14 @@
 
 import json
 
-from common.config.embedding_config import ModelManage
 from common.exception.app_exception import AppApiException
 from common.utils.common import to_stream_response_simple
 from common.utils.logger import maxkb_logger
-from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from langchain_core.messages import convert_to_messages
 from models_provider.base_model_provider import ModelTypeConst
-from models_provider.models import Model
-from models_provider.tools import (
-    get_model,
-    get_model_default_params,
-    get_model_instance_by_model_workspace_id,
-    reset_model_params,
-)
+from models_provider.permissions import get_generation_model
+from models_provider.tools import get_model_instance_by_model_workspace_id
 from rest_framework import serializers
 
 # messages 条数护栏，迭代上限由前端 agent 循环控制
@@ -47,29 +40,16 @@ class ChatCompletionSerializers(serializers.Serializer):
         for message in messages:
             if message.get("role") not in ("system", "user", "assistant", "tool"):
                 raise AppApiException(400, _("Authentication failed. Please verify that the parameters are correct."))
-        model = QuerySet(Model).filter(id=self.data.get("model_id")).first()
-        if model is None:
-            raise AppApiException(500, _("Model does not exist"))
+        model = get_generation_model(self.data.get("model_id"), self.context)
         if model.model_type != ModelTypeConst.LLM.name:
             raise AppApiException(400, _("Model does not exists or is not an LLM model"))
-        # 共享/系统级模型:workspace_id 为字符串 "None",不校验传入的工作空间;否则必须属于传入的工作空间
-        if (
-            model.workspace_id != "None"
-            and self.data.get("workspace_id")
-            and self.data.get("workspace_id") != model.workspace_id
-        ):
-            raise AppApiException(403, _("Model is not visible to the workspace"))
         return model
 
     def _get_model_instance(self, model):
         model_id = self.data.get("model_id")
         model_params_setting = self.data.get("model_params_setting") or {}
-        if model.workspace_id == "None":
-            default_model_params = get_model_default_params(model)
-            model_params = reset_model_params(default_model_params, **model_params_setting)
-            return ModelManage.get_model(model_id, lambda _id: get_model(model, **model_params))
         return get_model_instance_by_model_workspace_id(
-            model_id=model_id, workspace_id=model.workspace_id, **model_params_setting
+            model_id=model_id, workspace_id=self.context.get("workspace_id", model.workspace_id), **model_params_setting
         )
 
     def chat_completion(self):
