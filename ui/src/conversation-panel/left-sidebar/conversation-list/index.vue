@@ -98,7 +98,7 @@ function handleClearConversations() {
 
         <MkTooltip :content="t('common.actions.clear')">
           <!-- 批量清空历史对话 -->
-          <el-button text :loading="clearing" :disabled="!conversations.length" @click="handleClearConversations">
+          <el-button text :loading="clearing" :disabled="!conversations.length" @click="handleClearConversations" class="mr-1">
             <MkIcon name="icon_delete-trash_outlined" />
           </el-button>
         </MkTooltip>
@@ -127,7 +127,7 @@ function handleClearConversations() {
               <template #action>
                 <MkDropdown trigger="click" persistent>
                   <!-- 打开历史对话操作菜单 -->
-                  <el-button text><MkIcon name="icon_more_outlined" /></el-button>
+                  <el-button text class="-mr-1!"><MkIcon name="icon_more_outlined" /></el-button>
                   <template #dropdown>
                     <MkDropdownMenu>
                       <!-- 激活所选对话并全选分享 -->
