@@ -57,10 +57,6 @@ function handleCreateProblems() {
       loading.value = false
     })
 }
-
-function handleBeforeClose(done: () => void) {
-  if (!loading.value) done()
-}
 </script>
 
 <template>
@@ -69,7 +65,7 @@ function handleBeforeClose(done: () => void) {
     <MkIcon name="icon_add_outlined" />
     <span>{{ t('knowledge.question.actions.create') }}</span>
   </el-button>
-  <MkDialog v-model="visible" :title="t('knowledge.question.actions.create')" :before-close="handleBeforeClose" @closed="content = ''">
+  <MkDialog v-model="visible" :title="t('knowledge.question.actions.create')" @closed="content = ''">
     <el-input v-model="content" type="textarea" :rows="7" :disabled="loading" :placeholder="t('knowledge.question.content.batchPlaceholder')" />
     <template #footer>
       <!-- 取消创建 -->
