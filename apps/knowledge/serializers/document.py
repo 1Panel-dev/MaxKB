@@ -852,7 +852,7 @@ class DocumentSerializers(serializers.Serializer):
             super().is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
+            if workspace_id:
                 query_set = query_set.filter(workspace_id=workspace_id)
             if not query_set.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
@@ -861,26 +861,31 @@ class DocumentSerializers(serializers.Serializer):
             if not QuerySet(Document).filter(id=document_id, knowledge_id=knowledge_id).exists():
                 raise AppApiException(500, _("document id not exist"))
 
-        def export(self, with_valid=True):
-            if with_valid:
-                self.is_valid(raise_exception=True)
-            document = QuerySet(Document).filter(id=self.data.get("document_id")).first()
-            paragraph_query_set = (
-                QuerySet(Paragraph).filter(document_id=self.data.get("document_id")).order_by("position")
-            )
-            paragraph_list = native_search(
-                paragraph_query_set,
+        @staticmethod
+        def _export_data(knowledge_id, document_ids):
+            documents = DocumentSerializers.Batch.get_export_documents(knowledge_id, document_ids)
+            if len(documents) != len(set(document_ids)):
+                raise AppApiException(500, _("document id not exist"))
+            paragraphs = native_search(
+                QuerySet(Paragraph)
+                .filter(knowledge_id=knowledge_id, document_id__in=document_ids)
+                .order_by("position"),
                 get_file_content(
                     os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
                 ),
             )
-            problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(document_id=self.data.get("document_id")),
+            mappings = native_search(
+                QuerySet(ProblemParagraphMapping).filter(knowledge_id=knowledge_id, document_id__in=document_ids),
                 get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
                 with_table_name=True,
             )
-            data_dict, document_dict = self.merge_problem(paragraph_list, problem_mapping_list, [document])
-            workbook = self.get_workbook(data_dict, document_dict)
+            rows, titles = DocumentSerializers.Operate.merge_problem(paragraphs, mappings, documents)
+            return DocumentSerializers.Operate.get_workbook(rows, titles), paragraphs, documents
+
+        def export(self, with_valid=True):
+            if with_valid:
+                self.is_valid(raise_exception=True)
+            workbook, _, _ = self._export_data(self.data["knowledge_id"], [self.data["document_id"]])
             response = HttpResponse(content_type="application/vnd.ms-excel")
             response["Content-Disposition"] = 'attachment; filename="data.xlsx"'
             workbook.save(response)
@@ -889,39 +894,22 @@ class DocumentSerializers(serializers.Serializer):
         def export_zip(self, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            document = QuerySet(Document).filter(id=self.data.get("document_id")).first()
-            paragraph_query_set = (
-                QuerySet(Paragraph).filter(document_id=self.data.get("document_id")).order_by("position")
-            )
-            paragraph_list = native_search(
-                paragraph_query_set,
-                get_file_content(
-                    os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
-                ),
-            )
-            problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(document_id=self.data.get("document_id")),
-                get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
-                with_table_name=True,
-            )
-            data_dict, document_dict = self.merge_problem(paragraph_list, problem_mapping_list, [document])
-            res = [
-                parse_image(paragraph.get("content")) + parse_file_link(paragraph.get("content"))
-                for paragraph in paragraph_list
-            ]
-
-            workbook = DocumentSerializers.Operate.get_workbook(data_dict, document_dict)
+            knowledge_id = self.data["knowledge_id"]
+            workbook, paragraphs, documents = self._export_data(knowledge_id, [self.data["document_id"]])
             response = HttpResponse(content_type="application/zip")
-            response["Content-Disposition"] = f'attachment; filename="{document.name.strip()}.zip"'
+            response["Content-Disposition"] = f'attachment; filename="{documents[0].name.strip()}.zip"'
+            self._write_zip(response, workbook, paragraphs, knowledge_id, "document.xlsx")
+            return response
+
+        @staticmethod
+        def _write_zip(response, workbook, paragraphs, knowledge_id, filename):
+            references = (parse_image(p["content"]) + parse_file_link(p["content"]) for p in paragraphs)
             zip_buffer = io.BytesIO()
             with TemporaryDirectory() as tempdir:
-                knowledge_file = os.path.join(tempdir, "document.xlsx")
-                workbook.save(knowledge_file)
-                for r in res:
-                    write_image(tempdir, r)
+                workbook.save(os.path.join(tempdir, filename))
+                write_image(tempdir, references, knowledge_id)
                 zip_dir(tempdir, zip_buffer)
             response.write(zip_buffer.getvalue())
-            return response
 
         def download_source_file(self, mk_file_auth=None, *, with_file_auth=True):
             """Only a caller with its own download authorization may disable file auth."""
@@ -942,7 +930,7 @@ class DocumentSerializers(serializers.Serializer):
         def one(self, with_valid=False):
             self.is_valid(raise_exception=True)
             query_set = QuerySet(model=Document)
-            query_set = query_set.filter(**{"id": self.data.get("document_id")})
+            query_set = query_set.filter(id=self.data["document_id"], knowledge_id=self.data["knowledge_id"])
             return native_search(
                 {"document_custom_sql": query_set, "order_by_query": QuerySet(Document).order_by("-create_time", "id")},
                 select_string=get_file_content(
@@ -954,9 +942,16 @@ class DocumentSerializers(serializers.Serializer):
         def edit(self, instance: Dict, with_valid=False):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            _document = QuerySet(Document).get(id=self.data.get("document_id"))
+            _document = QuerySet(Document).get(id=self.data["document_id"], knowledge_id=self.data["knowledge_id"])
             if with_valid:
                 DocumentEditInstanceSerializer(data=instance).is_valid(document=_document)
+            if isinstance(instance.get("meta"), dict):
+                # Only the source-file upload and sync paths can change file ownership.
+                meta = dict(instance["meta"])
+                meta.pop("source_file_id", None)
+                if "source_file_id" in (_document.meta or {}):
+                    meta["source_file_id"] = _document.meta["source_file_id"]
+                instance = {**instance, "meta": meta}
             update_keys = ["name", "is_active", "hit_handling_method", "directly_return_similarity", "meta"]
             for update_key in update_keys:
                 if update_key in instance and instance.get(update_key) is not None:
@@ -967,11 +962,9 @@ class DocumentSerializers(serializers.Serializer):
                 and "name" in instance
                 and instance.get("name") is not None
             ):
-                source_file_ids = [_document.meta.get("source_file_id")] if _document.meta else []
-                QuerySet(File).filter(
-                    Q(source_id=str(_document.id), source_type=FileSourceType.DOCUMENT)
-                    | Q(id__in=[file_id for file_id in source_file_ids if file_id])
-                ).update(file_name=instance.get("name"))
+                QuerySet(File).filter(source_id=str(_document.id), source_type=FileSourceType.DOCUMENT).update(
+                    file_name=instance["name"]
+                )
             return self.one()
 
         def cancel(self, instance, with_valid=True):
@@ -1008,7 +1001,7 @@ class DocumentSerializers(serializers.Serializer):
         @transaction.atomic
         def delete(self):
             self.is_valid(raise_exception=True)
-            delete_document_data([self.data.get("document_id")])
+            delete_document_data([self.data["document_id"]], knowledge_id=self.data["knowledge_id"])
             return True
 
         def refresh(self, state_list=None, with_valid=True, raise_on_enqueue_failure=True, ignore_queued=False):
@@ -1978,76 +1971,30 @@ class DocumentSerializers(serializers.Serializer):
                 QuerySet(DocumentTag).bulk_create(new_relations)
 
         @staticmethod
-        def get_export_documents(document_ids):
-            documents = {str(doc.id): doc for doc in QuerySet(Document).filter(id__in=document_ids)}
+        def get_export_documents(knowledge_id, document_ids):
+            selected = QuerySet(Document).filter(knowledge_id=knowledge_id, id__in=document_ids)
+            documents = {str(doc.id): doc for doc in selected}
             return [documents[key] for key in dict.fromkeys(map(str, document_ids)) if key in documents]
 
-        def batch_export(self, instance: Dict, with_valid=True):
+        def _export_data(self, instance, with_valid):
             if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
+                BatchSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
-                document_ids = self.validate_document_ids(instance)
-            else:
-                document_ids = instance.get("id_list")
-            document_list = self.get_export_documents(document_ids)
-            paragraph_list = native_search(
-                QuerySet(Paragraph).filter(document_id__in=document_ids),
-                get_file_content(
-                    os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
-                ),
-            )
-            problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(document_id__in=document_ids),
-                get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
-                with_table_name=True,
-            )
-            data_dict, document_dict = DocumentSerializers.Operate.merge_problem(
-                paragraph_list, problem_mapping_list, document_list
-            )
-            workbook = DocumentSerializers.Operate.get_workbook(data_dict, document_dict)
+            document_ids = self.validate_document_ids(instance)
+            return DocumentSerializers.Operate._export_data(self.data["knowledge_id"], document_ids)
+
+        def batch_export(self, instance: Dict, with_valid=True):
+            workbook, _, _ = self._export_data(instance, with_valid)
             response = HttpResponse(content_type="application/vnd.ms-excel")
             workbook.save(response)
             return response
 
         def batch_export_zip(self, instance: Dict, with_valid=True):
-            if with_valid:
-                BatchSerializer(data=instance).is_valid(model=Document, raise_exception=True)
-                self.is_valid(raise_exception=True)
-                document_ids = self.validate_document_ids(instance)
-            knowledge = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id")).first()
-            if not with_valid:
-                document_ids = instance.get("id_list")
-            document_list = self.get_export_documents(document_ids)
-            paragraph_list = native_search(
-                QuerySet(Paragraph).filter(document_id__in=document_ids),
-                get_file_content(
-                    os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_paragraph_document_name.sql")
-                ),
-            )
-            problem_mapping_list = native_search(
-                QuerySet(ProblemParagraphMapping).filter(document_id__in=document_ids),
-                get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "list_problem_mapping.sql")),
-                with_table_name=True,
-            )
-            data_dict, document_dict = DocumentSerializers.Operate.merge_problem(
-                paragraph_list, problem_mapping_list, document_list
-            )
-            res = [
-                parse_image(paragraph.get("content")) + parse_file_link(paragraph.get("content"))
-                for paragraph in paragraph_list
-            ]
-
-            workbook = DocumentSerializers.Operate.get_workbook(data_dict, document_dict)
+            workbook, paragraphs, _ = self._export_data(instance, with_valid)
+            knowledge = QuerySet(Knowledge).get(id=self.data["knowledge_id"])
+            safe_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", knowledge.name).strip(" .") or "knowledge"
             response = HttpResponse(content_type="application/zip")
-            zip_buffer = io.BytesIO()
-            with TemporaryDirectory() as tempdir:
-                safe_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", knowledge.name).strip(" .") or "knowledge"
-                knowledge_file = os.path.join(tempdir, f"{safe_name}.xlsx")
-                workbook.save(knowledge_file)
-                for r in res:
-                    write_image(tempdir, r)
-                zip_dir(tempdir, zip_buffer)
-            response.write(zip_buffer.getvalue())
+            DocumentSerializers.Operate._write_zip(response, workbook, paragraphs, knowledge.id, f"{safe_name}.xlsx")
             return response
 
     class BatchGenerateRelated(serializers.Serializer):
@@ -2305,7 +2252,7 @@ class DocumentSerializers(serializers.Serializer):
             super().is_valid(raise_exception=True)
             workspace_id = self.data.get("workspace_id")
             query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
+            if workspace_id:
                 query_set = query_set.filter(workspace_id=workspace_id)
             knowledge = query_set.first()
             if knowledge is None:
@@ -2329,7 +2276,9 @@ class DocumentSerializers(serializers.Serializer):
         def replace(self):
             self.is_valid(raise_exception=True)
             file = self.data.get("file")
-            source_file = QuerySet(File).filter(source_id=self.data.get("document_id")).first()
+            source_file = (
+                QuerySet(File).filter(source_id=self.data["document_id"], source_type=FileSourceType.DOCUMENT).first()
+            )
 
             if not source_file:
                 # 不存在手动关联一个文档

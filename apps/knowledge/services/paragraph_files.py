@@ -8,8 +8,15 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from knowledge.models import ContentOrigin, Document, File, FileSourceType, ParagraphAsset
+from knowledge.models import ContentOrigin, Document, File, FileSourceType, Paragraph, ParagraphAsset
 from knowledge.services import validate_knowledge_file_size
+from knowledge.services.file_cleanup import paragraph_file_owners
+
+
+def _paragraph_owner_in_knowledge(file, knowledge_id):
+    return Paragraph.objects.filter(
+        id=file.source_id, knowledge_id=knowledge_id, document__knowledge_id=knowledge_id
+    ).exists()
 
 
 def bind_paragraph_image_files(assets) -> int:
@@ -63,21 +70,17 @@ def bind_paragraph_image_files(assets) -> int:
                 and not Document.objects.filter(id=file.source_id, knowledge_id=asset.knowledge_id).exists()
             ):
                 continue
-            if (
-                file.source_type == FileSourceType.PARAGRAPH
-                and ParagraphAsset.objects.filter(file_id=file.id, paragraph_id=file.source_id).exists()
+            if file.source_type == FileSourceType.PARAGRAPH and (
+                ParagraphAsset.objects.filter(file_id=file.id, paragraph_id=file.source_id).exists()
+                or not _paragraph_owner_in_knowledge(file, asset.knowledge_id)
             ):
                 continue
             # Only a saved, internally consistent asset can transfer file ownership.
-            if not ParagraphAsset.objects.filter(
-                id=asset.id,
-                file_id=file.id,
-                paragraph_id=asset.paragraph_id,
-                knowledge_id=asset.knowledge_id,
-                paragraph__knowledge_id=asset.knowledge_id,
-                paragraph__document_id=asset.document_id,
-                document__knowledge_id=asset.knowledge_id,
-            ).exists():
+            if (
+                not paragraph_file_owners(asset.knowledge_id)
+                .filter(id=asset.id, file_id=file.id, paragraph_id=asset.paragraph_id, document_id=asset.document_id)
+                .exists()
+            ):
                 continue
             updated += File.objects.filter(id=file.id).update(
                 source_type=FileSourceType.PARAGRAPH, source_id=str(asset.paragraph_id)
@@ -90,8 +93,10 @@ def preserve_incoming_image_files(paragraph_ids, knowledge_id, incoming_paragrap
     paragraph_ids = [str(paragraph_id) for paragraph_id in paragraph_ids]
     file_ids = _referenced_file_ids(incoming_paragraphs)
     if paragraph_ids and file_ids:
-        image_ids = ParagraphAsset.objects.filter(file_id__in=file_ids, paragraph_id__in=paragraph_ids).values(
-            "file_id"
+        image_ids = (
+            paragraph_file_owners(knowledge_id)
+            .filter(file_id__in=file_ids, paragraph_id__in=paragraph_ids)
+            .values("file_id")
         )
         File.objects.filter(id__in=image_ids, source_type=FileSourceType.PARAGRAPH, source_id__in=paragraph_ids).update(
             source_type=FileSourceType.KNOWLEDGE, source_id=str(knowledge_id)
@@ -127,9 +132,10 @@ def _belongs_to_migrating_paragraph(file, paragraph, moving_ids, target_document
     owner_id = str(file.source_id)
     if file.source_type == FileSourceType.PARAGRAPH:
         return owner_id in moving_ids or (
-            ParagraphAsset.objects.filter(
-                file_id=file.id, paragraph_id=paragraph.id, knowledge_id=paragraph.knowledge_id
-            ).exists()
+            _paragraph_owner_in_knowledge(file, paragraph.knowledge_id)
+            and paragraph_file_owners(paragraph.knowledge_id)
+            .filter(file_id=file.id, paragraph_id=paragraph.id)
+            .exists()
         )
     if file.source_type == FileSourceType.DOCUMENT:
         return owner_id in {str(paragraph.document_id), str(target_document_id)}
@@ -143,22 +149,26 @@ def detach_shared_paragraph_images(paragraphs, target_knowledge_id):
     paragraphs = [paragraph for paragraph in paragraphs if str(paragraph.knowledge_id) != str(target_knowledge_id)]
     if not paragraphs:
         return
+    knowledge_id = paragraphs[0].knowledge_id
     paragraph_ids = [paragraph.id for paragraph in paragraphs]
+    moving_ids = {str(paragraph_id) for paragraph_id in paragraph_ids}
     asset_files = ParagraphAsset.objects.filter(paragraph_id__in=paragraph_ids).values("file_id")
     files = (
         File.objects.select_for_update().filter(id__in=asset_files, source_type=FileSourceType.PARAGRAPH).order_by("id")
     )
     for file in files:
+        if file.source_id not in moving_ids and not _paragraph_owner_in_knowledge(file, knowledge_id):
+            raise AppApiException(500, _("File does not belong to the migrated paragraph"))
+        owners = paragraph_file_owners(knowledge_id).filter(file_id=file.id)
         retained_owner = (
-            ParagraphAsset.objects.filter(file_id=file.id)
-            .exclude(paragraph_id__in=paragraph_ids)
+            owners.exclude(paragraph_id__in=paragraph_ids)
             .order_by("paragraph_id")
             .values_list("paragraph_id", flat=True)
             .first()
         )
-        if retained_owner is None:
+        if retained_owner is None and file.source_id in moving_ids:
             continue
-        moving_assets = ParagraphAsset.objects.filter(file_id=file.id, paragraph_id__in=paragraph_ids)
+        moving_assets = owners.filter(paragraph_id__in=paragraph_ids)
         moving_owner = moving_assets.order_by("paragraph_id").values_list("paragraph_id", flat=True).first()
         if moving_owner is None:
             continue
@@ -183,7 +193,7 @@ def detach_shared_paragraph_images(paragraphs, target_knowledge_id):
                 setattr(paragraph, field, _replace_file_ids(getattr(paragraph, field), replacements))
             paragraph.save(update_fields=["content", "content_schema", "source_snapshot", "chunks", "update_time"])
         moving_assets.update(file_id=copied.id)
-        if file.source_id in {str(paragraph_id) for paragraph_id in paragraph_ids}:
+        if file.source_id in moving_ids:
             File.objects.filter(id=file.id).update(source_id=str(retained_owner))
 
 

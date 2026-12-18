@@ -125,7 +125,7 @@ class WebKnowledgeSyncTaskTests(SimpleTestCase):
 
         sync_replace_web_knowledge.run("knowledge-id", "user-id", root_url, "body", {}, "incremental")
 
-        delete_document_data.assert_called_once_with(["stale-id"])
+        delete_document_data.assert_called_once_with(["stale-id"], knowledge_id="knowledge-id")
 
     @patch("knowledge.task.sync.delete_document_data")
     @patch("knowledge.task.sync.QuerySet")
@@ -157,7 +157,7 @@ class WebKnowledgeSyncTaskTests(SimpleTestCase):
         file_query = MagicMock()
         query_set.side_effect = lambda model: document_query if model is Document else file_query
 
-        def cleanup(document_ids):
+        def cleanup(document_ids, *, knowledge_id):
             events.append("cleanup")
             return document_ids
 
@@ -173,7 +173,7 @@ class WebKnowledgeSyncTaskTests(SimpleTestCase):
         with patch("knowledge.task.sync.DocumentSerializers.Create"):
             sync_replace_web_knowledge.run("knowledge-id", "user-id", "https://example.com", "body", {}, "complete")
 
-        delete_document_data.assert_called_once_with(["document-id"])
+        delete_document_data.assert_called_once_with(["document-id"], knowledge_id="knowledge-id")
         fork_manage.return_value.fork.assert_called_once()
         self.assertEqual(events, ["crawl", "cleanup"])
 

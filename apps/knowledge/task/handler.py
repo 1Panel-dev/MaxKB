@@ -229,7 +229,7 @@ def get_sync_handler(
                         raise_on_enqueue_failure=False,
                     )
                     if existing is not None:
-                        deleted_ids = delete_document_data([existing.id])
+                        deleted_ids = delete_document_data([existing.id], knowledge_id=knowledge.id)
                 _increment_stats(stats, "deleted_count", len(deleted_ids))
                 created_id = created.get("id") if isinstance(created, dict) else None
                 if created_id:

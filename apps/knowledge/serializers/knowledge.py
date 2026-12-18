@@ -681,8 +681,7 @@ class KnowledgeSerializer(serializers.Serializer):
             with TemporaryDirectory() as tempdir:
                 knowledge_file = os.path.join(tempdir, "knowledge.xlsx")
                 workbook.save(knowledge_file)
-                for paragraph in paragraph_list:
-                    write_image(tempdir, parse_image(paragraph["content"]))
+                write_image(tempdir, (parse_image(paragraph["content"]) for paragraph in paragraph_list), knowledge.id)
                 zip_dir(tempdir, zip_buffer)
             response.write(zip_buffer.getvalue())
             return response

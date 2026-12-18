@@ -372,7 +372,7 @@ class WebDocumentStrategyRequestTests(SimpleTestCase):
         instance = create_document.return_value.save.call_args.args[0]
         self.assertEqual(instance["doc_strategy"], normalize_document_strategy(existing.doc_strategy))
         self.assertEqual(instance["meta"]["selector"], ".content")
-        delete_document_data.assert_called_once_with(["old-document-id"])
+        delete_document_data.assert_called_once_with(["old-document-id"], knowledge_id=knowledge.id)
 
     @patch("knowledge.task.handler.delete_document_data")
     @patch("knowledge.serializers.document.DocumentSerializers.Create")
@@ -420,7 +420,7 @@ class WebDocumentStrategyRequestTests(SimpleTestCase):
                 self.assertEqual([p["content"] for p in old_instance["paragraphs"]], ["a" * 50, "a" * 50, "a" * 20])
                 self.assertEqual([p["content"] for p in new_instance["paragraphs"]], ["a" * 80, "a" * 40])
                 if sync_type == "replace":
-                    delete_document_data.assert_called_once_with([existing.id])
+                    delete_document_data.assert_called_once_with([existing.id], knowledge_id=knowledge.id)
                 else:
                     delete_document_data.assert_not_called()
 

@@ -77,6 +77,22 @@ class BatchDocumentCleanupTests(SimpleTestCase):
 
 
 class BatchDocumentCleanupDatabaseTests(TestCase):
+    @patch("knowledge.services.document_cleanup.delete_embedding_by_document_list")
+    def test_deletion_preserves_a_foreign_file_referenced_in_metadata(self, delete_vectors):
+        knowledge = Knowledge.objects.create(name="Selected")
+        other = Knowledge.objects.create(name="Other")
+        file = File(file_name="other.txt", source_type=FileSourceType.KNOWLEDGE, source_id=str(other.id))
+        File.objects.bulk_create([file])
+        selected = Document.objects.create(
+            knowledge=knowledge, name="Guide", char_length=0, meta={"source_file_id": str(file.id)}
+        )
+        batch = DocumentSerializers.Batch(
+            data={"workspace_id": knowledge.workspace_id, "knowledge_id": str(knowledge.id)}
+        )
+        batch.batch_delete({"id_list": [str(selected.id)]})
+        self.assertTrue(File.objects.filter(pk=file.id, source_id=str(other.id)).exists())
+        self.assertFalse(Document.objects.filter(pk=selected.id).exists())
+
     def create_file(self, document, name, content):
         # Construct a V2 fixture directly; V3 File.save no longer writes PG objects.
         archive = BytesIO()
@@ -108,6 +124,38 @@ class BatchDocumentCleanupDatabaseTests(TestCase):
         with connection.cursor() as cursor:
             cursor.execute("SELECT EXISTS(SELECT 1 FROM pg_largeobject_metadata WHERE oid=%s)", [loid])
             return cursor.fetchone()[0]
+
+    @patch("knowledge.services.document_cleanup.delete_embedding_by_document_list")
+    def test_sync_cleanup_skips_a_document_moved_since_the_snapshot(self, delete_vectors):
+        knowledge = Knowledge.objects.create(name="Snapshot")
+        other = Knowledge.objects.create(name="Target")
+        moved = Document.objects.create(knowledge=knowledge, name="Moved", char_length=0)
+        source = self.create_file(moved, "kept.txt", b"retained")
+        Document.objects.filter(id=moved.id).update(knowledge=other)
+
+        self.assertEqual(delete_document_data([moved.id], knowledge_id=knowledge.id), [])
+
+        delete_vectors.assert_not_called()
+        self.assertTrue(Document.objects.filter(id=moved.id, knowledge=other).exists())
+        self.assertTrue(File.objects.filter(id=source.id, source_id=str(moved.id)).exists())
+
+    @patch("knowledge.services.document_cleanup.delete_embedding_by_document_list")
+    def test_foreign_metadata_and_assets_cannot_inherit_document_files(self, delete_vectors):
+        knowledge = Knowledge.objects.create(name="Owner")
+        other = Knowledge.objects.create(name="Unrelated")
+        owned = Document.objects.create(knowledge=knowledge, name="Owner", char_length=0)
+        source = self.create_file(owned, "source.txt", b"source")
+        image = self.create_file(owned, "image.png", b"image")
+        unrelated = Document.objects.create(
+            knowledge=other, name="Other", char_length=0, meta={"source_file_id": str(source.id)}
+        )
+        paragraph = Paragraph.objects.create(knowledge=other, document=unrelated, content="Other")
+        ParagraphAsset.objects.create(knowledge=other, document=unrelated, paragraph=paragraph, file=image)
+
+        delete_document_data([owned.id])
+
+        self.assertFalse(File.objects.filter(id__in=[source.id, image.id]).exists())
+        self.assertTrue(Document.objects.filter(id=unrelated.id).exists())
 
     def test_shared_source_record_moves_to_remaining_document_until_last_deletion(self):
         knowledge = Knowledge.objects.create(name="shared source", desc="")

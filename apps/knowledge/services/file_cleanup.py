@@ -4,16 +4,26 @@ from uuid import UUID
 
 from common.storage.seaweedfs import get_s3_client
 from common.utils.logger import maxkb_logger
-from django.db.models import Q
+from django.db.models import F, Q
 from knowledge.models import File, FileSourceType, ParagraphAsset
 
 
-def delete_paragraph_files(paragraph_id, using):
+def paragraph_file_owners(knowledge_id, using=None):
+    """A saved asset can inherit a file only within its actual knowledge base."""
+    return ParagraphAsset.objects.using(using).filter(
+        knowledge_id=knowledge_id,
+        document__knowledge_id=knowledge_id,
+        paragraph__knowledge_id=knowledge_id,
+        paragraph__document_id=F("document_id"),
+    )
+
+
+def delete_paragraph_files(paragraph_id, knowledge_id, using):
     """Retain shared images when their owning paragraph is deleted."""
     files = File.objects.using(using).filter(source_type=FileSourceType.PARAGRAPH, source_id=str(paragraph_id))
     for file in files.select_for_update().order_by("id"):
         remaining_owner = (
-            ParagraphAsset.objects.using(using)
+            paragraph_file_owners(knowledge_id, using)
             .filter(file_id=file.id)
             .exclude(paragraph_id=paragraph_id)
             .order_by("paragraph_id")

@@ -1,9 +1,10 @@
 """Shared cleanup operations for document replacement and deletion."""
 
+from collections import defaultdict
 from collections.abc import Iterable
 
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import QuerySet
 
 from knowledge.models import (
     ContentOrigin,
@@ -12,10 +13,10 @@ from knowledge.models import (
     File,
     FileSourceType,
     Paragraph,
-    ParagraphAsset,
     Problem,
     ProblemParagraphMapping,
 )
+from knowledge.services.file_cleanup import paragraph_file_owners
 from knowledge.task.embedding import delete_embedding_by_document_list, delete_embedding_by_paragraph_ids
 
 
@@ -31,13 +32,14 @@ def _delete_problems_and_mappings(paragraph_ids: list[str]) -> None:
     QuerySet(Problem).filter(id__in=problem_ids - remaining_problem_ids).delete()
 
 
-def _delete_document_files(document_ids: list[str], source_file_ids: list[str]) -> None:
-    files = list(
-        QuerySet(File)
-        .filter(Q(id__in=source_file_ids) | Q(source_id__in=document_ids, source_type=FileSourceType.DOCUMENT))
-        .select_for_update()
-        .order_by("id")
-    )
+def release_document_files(document_ids: list[str], *, knowledge_id, file_id=None) -> None:
+    """Release files of locked documents, preserving other references in the same knowledge base."""
+    # Legacy metadata may point at another resource. Only the owning document
+    # can release or transfer a file.
+    owned = QuerySet(File).filter(source_id__in=document_ids, source_type=FileSourceType.DOCUMENT)
+    if file_id is not None:
+        owned = owned.filter(id=file_id)
+    files = list(owned.select_for_update().order_by("id"))
     if not files:
         return
     file_ids = [str(file.id) for file in files]
@@ -45,14 +47,13 @@ def _delete_document_files(document_ids: list[str], source_file_ids: list[str]) 
     for file_id, document_id in (
         QuerySet(Document)
         .exclude(id__in=document_ids)
-        .filter(meta__source_file_id__in=file_ids)
+        .filter(knowledge_id=knowledge_id, meta__source_file_id__in=file_ids)
         .order_by("id")
         .values_list("meta__source_file_id", "id")
     ):
         remaining_owners.setdefault(file_id, (FileSourceType.DOCUMENT, str(document_id)))
     for file_id, paragraph_id in (
-        QuerySet(ParagraphAsset)
-        .exclude(document_id__in=document_ids)
+        paragraph_file_owners(knowledge_id)
         .filter(file_id__in=file_ids)
         .order_by("paragraph_id")
         .values_list("file_id", "paragraph_id")
@@ -61,9 +62,6 @@ def _delete_document_files(document_ids: list[str], source_file_ids: list[str]) 
 
     deleting_ids = []
     for file in files:
-        # Legacy metadata can reference a file owned by another document.
-        if file.source_type == FileSourceType.DOCUMENT and file.source_id not in document_ids:
-            continue
         owner = remaining_owners.get(str(file.id))
         if owner:
             QuerySet(File).filter(id=file.id).update(source_type=owner[0], source_id=owner[1])
@@ -111,26 +109,28 @@ def reset_document_content(document_ids: Iterable[str]) -> list[str]:
 
 
 @transaction.atomic
-def delete_document_data(document_ids: Iterable[str]) -> list[str]:
+def delete_document_data(document_ids: Iterable[str], *, knowledge_id=None) -> list[str]:
     """Delete documents and every relation managed by the regular document API."""
     normalized_ids = [str(document_id) for document_id in document_ids]
     if not normalized_ids:
         return []
 
-    documents = list(QuerySet(Document).filter(id__in=normalized_ids).values("id", "meta"))
-    existing_ids = [str(document["id"]) for document in documents]
+    documents = QuerySet(Document).select_for_update().filter(id__in=normalized_ids).order_by("id")
+    if knowledge_id is not None:
+        documents = documents.filter(knowledge_id=knowledge_id)
+    existing_ids = []
+    documents_by_knowledge = defaultdict(list)
+    for document_id, owner_id in documents.values_list("id", "knowledge_id"):
+        existing_ids.append(str(document_id))
+        documents_by_knowledge[owner_id].append(str(document_id))
     if not existing_ids:
         return []
 
-    source_file_ids = [
-        document["meta"].get("source_file_id")
-        for document in documents
-        if (document.get("meta") or {}).get("source_file_id")
-    ]
     paragraph_ids = list(QuerySet(Paragraph).filter(document_id__in=existing_ids).values_list("id", flat=True))
     _delete_problems_and_mappings(paragraph_ids)
     QuerySet(Paragraph).filter(id__in=paragraph_ids).delete()
-    _delete_document_files(existing_ids, source_file_ids)
+    for owner_id, owned_ids in documents_by_knowledge.items():
+        release_document_files(owned_ids, knowledge_id=owner_id)
     delete_embedding_by_document_list(existing_ids)
     QuerySet(DocumentTag).filter(document_id__in=existing_ids).delete()
     QuerySet(Document).filter(id__in=existing_ids).delete()

@@ -343,8 +343,8 @@ class WebSyncSafetyTests(TestCase):
         self.assertEqual(Document.objects.filter(knowledge=self.knowledge).count(), 1)
         self.assertEqual(stats, {"failed_count": 1, "synced_count": 0, "deleted_count": 0})
 
-    def fail_after_cleanup(self, document_ids):
-        delete_document_data(document_ids)
+    def fail_after_cleanup(self, document_ids, *, knowledge_id):
+        delete_document_data(document_ids, knowledge_id=knowledge_id)
         raise RuntimeError("publication failed")
 
     def test_replace_cleanup_failure_restores_old_relations_and_discards_jobs(self):

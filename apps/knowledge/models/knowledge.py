@@ -716,7 +716,7 @@ def _unlink_unreferenced_pg_object(loid, using):
 def on_delete_paragraph(sender, instance, using, **kwargs):
     from knowledge.services.file_cleanup import delete_paragraph_files
 
-    delete_paragraph_files(instance.id, using)
+    delete_paragraph_files(instance.id, instance.knowledge_id, using)
 
 
 @receiver(post_delete, sender=File)

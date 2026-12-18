@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.db import transaction
 from django.test import TestCase
 
+from common.exception.app_exception import AppApiException
 from common.utils.fork import Fork
 from knowledge.models import ContentOrigin, Document, File, FileSourceType, Knowledge, KnowledgeType, Paragraph
 from knowledge.models import ParagraphAsset
@@ -142,6 +143,40 @@ class WebImageOwnershipTests(TestCase):
         Paragraph.objects.filter(id__in=[first.id, second.id]).delete()
 
         self.assertFalse(File.objects.filter(id=self.image.id).exists())
+
+    def test_unrelated_paragraph_cannot_inherit_or_copy_an_image(self):
+        owner = self.paragraph()
+        sync_paragraph_assets([owner])
+        other = Knowledge.objects.create(name="Other")
+        other_document = Document.objects.create(knowledge=other, name="Other", char_length=0)
+        unrelated = Paragraph.objects.create(knowledge=other, document=other_document, content=self.content)
+        asset = ParagraphAsset.objects.create(
+            knowledge=other, document=other_document, paragraph=unrelated, file=self.image
+        )
+        target = Knowledge.objects.create(name="Target")
+        target_document = Document.objects.create(knowledge=target, name="Target", char_length=0)
+
+        with self.assertRaises(AppApiException):
+            migrate_paragraph_files([unrelated], target_document.id, target)
+
+        self.image.refresh_from_db()
+        self.assertEqual(self.image.source_id, str(owner.id))
+        self.assertEqual(File.objects.count(), 1)
+        # Even an inconsistent historical asset claiming the original knowledge must not inherit the file.
+        ParagraphAsset.objects.filter(id=asset.id).update(knowledge=self.knowledge)
+        owner.delete()
+        self.assertFalse(File.objects.filter(id=self.image.id).exists())
+
+    def test_foreign_paragraph_attachment_without_an_asset_cannot_be_rebound(self):
+        other = Knowledge.objects.create(name="Other")
+        document = Document.objects.create(knowledge=other, name="Other", char_length=0)
+        owner = Paragraph.objects.create(knowledge=other, document=document, content="Owner")
+        File.objects.filter(id=self.image.id).update(source_type=FileSourceType.PARAGRAPH, source_id=str(owner.id))
+
+        sync_paragraph_assets([self.paragraph()])
+
+        self.image.refresh_from_db()
+        self.assertEqual(self.image.source_id, str(owner.id))
 
     def test_ownership_transfer_is_rolled_back_with_import(self):
         paragraph = self.paragraph()

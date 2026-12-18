@@ -16,7 +16,7 @@ class ExportSheetNameTests(SimpleTestCase):
         export = DocumentSerializers.Operate
         with patch("knowledge.serializers.document.QuerySet") as query:
             query.return_value.filter.return_value = list(reversed(documents))
-            selected = DocumentSerializers.Batch.get_export_documents([str(doc.id) for doc in documents])
+            selected = DocumentSerializers.Batch.get_export_documents("knowledge", [str(doc.id) for doc in documents])
         rows, titles = export.merge_problem(paragraphs, [], selected)
         stream = BytesIO()
         export.get_workbook(rows, titles).save(stream)

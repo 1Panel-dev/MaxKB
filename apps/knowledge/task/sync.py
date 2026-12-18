@@ -190,7 +190,7 @@ def sync_replace_web_knowledge(
                         DocumentSerializers.Create(data={"knowledge_id": knowledge_id, "user_id": user_id}).save(
                             instance, with_valid=True, raise_on_enqueue_failure=False
                         )
-                    deleted_ids = delete_document_data(document_ids)
+                    deleted_ids = delete_document_data(document_ids, knowledge_id=knowledge_id)
                     if sync_log is not None:
                         # Commit publication and the terminal log together; recovery must not
                         # mistake an already-published snapshot for abandoned temporary output.
@@ -221,7 +221,7 @@ def sync_replace_web_knowledge(
                     for document in documents
                     if normalize_web_url((document.meta or {}).get("source_url", "")) not in crawled_urls
                 ]
-                stats["deleted_count"] += len(delete_document_data(stale_document_ids))
+                stats["deleted_count"] += len(delete_document_data(stale_document_ids, knowledge_id=knowledge_id))
         stats["total_count"] = max(
             stats["total_count"],
             stats["synced_count"] + stats["skipped_count"] + stats["failed_count"],

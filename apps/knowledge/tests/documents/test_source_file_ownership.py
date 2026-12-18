@@ -7,7 +7,7 @@ from uuid import uuid4
 from django.test import TestCase
 from PIL import Image
 
-from knowledge.models import Document, File, FileSourceType, Knowledge
+from knowledge.models import Document, DocumentResourceType, File, FileSourceType, Knowledge
 from knowledge.serializers.document import DocumentSerializers
 from knowledge.services.document_cleanup import delete_document_data
 from knowledge.services.image_documents import ImageDocumentService
@@ -192,3 +192,19 @@ class DocumentSourceFileOwnershipTests(TestCase):
         unrelated.refresh_from_db()
         self.assertEqual(unrelated.source_type, FileSourceType.KNOWLEDGE)
         self.assertEqual(unrelated.source_id, str(self.knowledge.id))
+
+    def test_editing_an_image_cannot_rebind_or_rename_a_different_source(self):
+        document = Document.objects.create(
+            knowledge=self.knowledge, name="Image", resource_type=DocumentResourceType.IMAGE, char_length=0
+        )
+        original = self.source()
+        File.objects.filter(id=original.id).update(source_type=FileSourceType.DOCUMENT, source_id=str(document.id))
+        document.meta = {"source_file_id": str(original.id)}
+        document.save(update_fields=["meta"])
+        other = self.source()
+        editor = DocumentSerializers.Operate(data={**self.scope, "document_id": str(document.id)})
+        editor.edit({"name": "Updated", "meta": {"source_file_id": str(other.id), "note": "ok"}}, with_valid=True)
+        document.refresh_from_db()
+        self.assertEqual(document.meta, {"source_file_id": str(original.id), "note": "ok"})
+        self.assertEqual(File.objects.get(id=original.id).file_name, "Updated")
+        self.assertEqual(File.objects.get(id=other.id).file_name, other.file_name)
