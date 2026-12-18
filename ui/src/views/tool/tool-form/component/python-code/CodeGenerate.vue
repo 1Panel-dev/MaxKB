@@ -88,6 +88,7 @@ function loadModels() {
   const workspaceId = props.toolForm?.workspace_id
   const modelRequest = requestModelApi.value.getModelListWithShared({
     model_type: 'LLM',
+    ...(isSystemResource() ? { for_generation: true } : {}),
     ...(!isSystemSharedResource() && workspaceId ? { workspace_id: workspaceId } : {}),
   })
   return Promise.all([modelRequest, ModelProviderApi.getProviderList({ model_type: 'LLM' })])

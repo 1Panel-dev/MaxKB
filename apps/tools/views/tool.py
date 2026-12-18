@@ -827,5 +827,6 @@ class ToolView(APIView):
         )
         def post(self, request: Request, workspace_id: str):
             return ToolSerializer.GenerateCodeSerializer(
-                data={"workspace_id": workspace_id, **request.data}
+                data={**request.data, "workspace_id": workspace_id},
+                context={"request": request, "workspace_id": workspace_id},
             ).generate_code()
