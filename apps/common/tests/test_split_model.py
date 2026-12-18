@@ -1,8 +1,24 @@
-"""Heading boundaries use matched positions, including repeated heading text."""
+"""Smart paragraph splitting and Markdown heading boundaries."""
 
 from django.test import SimpleTestCase
 
-from common.utils.split_model import SplitModel, get_split_model
+from common.utils.split_model import SplitModel, get_split_model, smart_split_paragraph
+
+
+class SmartSplitParagraphTests(SimpleTestCase):
+    def test_keeps_sentence_ending_or_newline_with_previous_chunk(self):
+        for separator in ("。", ".", "！", "!", "？", "?", "\n"):
+            with self.subTest(separator=separator):
+                first = "这是第一句" + separator
+                second = "接下来是第二句话"
+                self.assertEqual(smart_split_paragraph(first + second, limit=10), [first, second])
+
+    def test_boundary_at_limit_does_not_fall_back_to_earlier_boundary(self):
+        first = "这是第一句话。对吗？"
+        self.assertEqual(smart_split_paragraph(first + "后续内容", limit=len(first)), [first, "后续内容"])
+
+    def test_splits_at_limit_without_a_nearby_boundary(self):
+        self.assertEqual(smart_split_paragraph("开头！" + "文" * 10, limit=10), ["开头！" + "文" * 7, "文" * 3])
 
 
 class MarkdownHeadingBoundaryTests(SimpleTestCase):
@@ -60,10 +76,10 @@ class MarkdownHeadingBoundaryTests(SimpleTestCase):
         )
 
     def test_long_heading_tail_is_preserved_and_paragraph_limit_still_applies(self):
-        heading = "长" * 300
-        result = self.split(f"# {heading}\n" + "文" * 120, limit=50)
+        source = "长" * 300 + "\n" + "文" * 120
+        result = get_split_model("guide.md", limit=50).parse(f"# {source}")
         self.assertTrue(all(len(row["title"]) <= 255 and len(row["content"]) <= 50 for row in result))
-        self.assertEqual(result[0]["title"] + "".join(row["content"] for row in result), heading + "\n" + "文" * 120)
+        self.assertEqual(result[0]["title"].strip() + "".join(row["content"] for row in result), source)
 
     def test_nested_heading_overflow_is_included_once_per_section(self):
         parent = "甲" * 200

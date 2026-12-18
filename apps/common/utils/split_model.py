@@ -352,31 +352,12 @@ def smart_split_paragraph(content: str, limit: int, *, keep_whitespace=False):
             result.append(content[start:])
             break
 
-        # 在limit范围内寻找最佳分割点
+        # 在后半段查找最靠近上限的句末标点或换行，分隔符保留在当前段。
         best_split = end
-
-        # 优先级:句号 > 感叹号/问号 > 回车
-        split_chars = [
-            ("。", 0),
-            (".", 0),  # 中英文句号
-            ("!", 0),
-            ("!", 0),  # 中英文感叹号
-            ("?", 0),
-            ("?", 0),  # 中英文问号
-        ]
-
-        # 从后往前找分割点
-        for i in range(end - 1, start + limit // 2, -1):  # 至少保留一半内容
-            for char, offset in split_chars:
-                if content[i] == char:
-                    best_split = i + 1  # 包含分隔符在当前段
-                    break
-            if best_split != end:
+        for pos in range(end, start + limit // 2, -1):
+            if content[pos - 1] in "。.！!？?\n":
+                best_split = pos
                 break
-
-        # 如果找不到合适分割点,使用原始limit
-        if best_split == end and end < len(content):
-            best_split = end
 
         result.append(content[start:best_split])
         start = best_split
