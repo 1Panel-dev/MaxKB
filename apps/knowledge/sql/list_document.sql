@@ -25,6 +25,7 @@ LEFT JOIN LATERAL (
     FROM "document_tag" "document_tag"
     INNER JOIN "tag" "tag" ON "tag"."id" = "document_tag"."tag_id"
     WHERE "document_tag"."document_id" = "document"."id"
+    AND "tag"."knowledge_id" = "document"."knowledge_id"
 ) tag_agg ON TRUE
 ) temp
 ${document_custom_sql}

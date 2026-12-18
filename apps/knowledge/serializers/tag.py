@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from common.exception.app_exception import AppApiException
-from knowledge.models import DocumentResourceType, DocumentTag, Knowledge, Tag
+from knowledge.models import DocumentResourceType, DocumentTag, Knowledge, KnowledgeScope, Tag
 
 
 class TagModelSerializer(serializers.ModelSerializer):
@@ -63,10 +63,9 @@ class TagSerializers(serializers.Serializer):
 
         def is_valid(self, *, raise_exception=False):
             super().is_valid(raise_exception=True)
-            workspace_id = self.data.get("workspace_id")
-            query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
-                query_set = query_set.filter(workspace_id=workspace_id)
+            query_set = QuerySet(Knowledge).filter(
+                id=self.validated_data["knowledge_id"], workspace_id=self.validated_data["workspace_id"]
+            )
             if not query_set.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
 
@@ -176,21 +175,24 @@ class TagSerializers(serializers.Serializer):
         knowledge_id = serializers.UUIDField(required=True, label=_("Knowledge ID"))
         name = serializers.CharField(required=False, allow_null=True, allow_blank=True, label=_("search value"))
 
-        def is_valid(self, *, raise_exception=False):
-            super().is_valid(raise_exception=True)
-            workspace_id = self.data.get("workspace_id")
-            query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
-                query_set = query_set.filter(workspace_id=workspace_id)
-            if not query_set.exists():
+        def get_knowledge_queryset(self):
+            return Knowledge.objects.filter(
+                workspace_id=self.validated_data["workspace_id"], scope=KnowledgeScope.WORKSPACE
+            )
+
+        def get_tag_queryset(self):
+            self.is_valid(raise_exception=True)
+            knowledge = self.get_knowledge_queryset().filter(id=self.validated_data["knowledge_id"])
+            if not knowledge.exists():
                 raise AppApiException(500, _("Knowledge id does not exist"))
+            tags = Tag.objects.filter(knowledge__in=knowledge)
+            if name := self.validated_data.get("name"):
+                tags = tags.filter(Q(key__icontains=name) | Q(value__icontains=name))
+            return tags
 
         def list(self):
-            self.is_valid(raise_exception=True)
-            knowledge_id = self.data["knowledge_id"]
-            tags = QuerySet(Tag).filter(knowledge_id=knowledge_id)
-            if name := self.data.get("name"):
-                tags = tags.filter(Q(key__icontains=name) | Q(value__icontains=name))
+            tags = self.get_tag_queryset()
+            knowledge_id = self.validated_data["knowledge_id"]
 
             # 与关联列表保持一致，只统计当前知识库内的资源，保留没有关联的标签值。
             in_knowledge = Q(documenttag__document__knowledge_id=knowledge_id)

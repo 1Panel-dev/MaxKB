@@ -2,13 +2,15 @@
 
 from functools import partial
 
+from common.auth.authentication import check_batch_permissions, get_is_permissions
 from common.auth.constants.compare_constants import CompareConstants
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
 from common.auth.struct.aggregate_permission import AggregatePermission
+from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.exception.app_exception import AppUnauthorizedFailed
 from django.utils.translation import gettext_lazy as _
-from knowledge.models import Document, DocumentResourceType, Knowledge, TaskType
+from knowledge.models import Document, DocumentResourceType, Knowledge, KnowledgeScope, TaskType
 from rest_framework import serializers
 
 
@@ -28,6 +30,29 @@ def has_knowledge_permission(request, workspace_id, knowledge_id, *permissions):
         knowledge_permission(permission).hasPermission(request, workspace_id=workspace_id, knowledge_id=knowledge_id)
         for permission in permissions
     )
+
+
+TAG_READ_PERMISSION = knowledge_permission(PermissionConstants.KNOWLEDGE_TAG_READ)
+SHARED_WORKSPACE_TAG_READ_PERMISSIONS = (
+    PermissionConstants.KNOWLEDGE_TAG_READ.get_workspace_permission(),
+    RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+    RoleConstants.USER.get_workspace_role(),
+)
+
+
+def workspace_tag_knowledge(request, workspace_id, knowledge_ids):
+    """Use the same local and shared grants as the individual tag lists."""
+    permitted_ids = check_batch_permissions(
+        request, knowledge_ids, "knowledge_id", (TAG_READ_PERMISSION,), workspace_id=workspace_id
+    )
+    local = Knowledge.objects.filter(scope=KnowledgeScope.WORKSPACE, workspace_id=workspace_id, id__in=permitted_ids)
+    authorize_shared = DatabaseModelManage.get_model("get_authorized_knowledge")
+    if authorize_shared and get_is_permissions(request, workspace_id=workspace_id)(
+        *SHARED_WORKSPACE_TAG_READ_PERMISSIONS
+    ):
+        shared = Knowledge.objects.filter(scope=KnowledgeScope.SHARED, id__in=knowledge_ids)
+        return local | authorize_shared(shared, workspace_id)
+    return local
 
 
 def document_list_permission(request, kwargs):

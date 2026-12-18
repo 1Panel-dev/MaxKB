@@ -407,7 +407,9 @@ AI 对话、图片理解、视频理解及同类入口复用 `component/Thinking
 `NodeSearchScope` 复用知识库选择，保留知识库快照及缺少详情的关联 ID；标签条件使用
 `MkFormList` 并设置 `minRows` 为 `0`，节点模型统一将新建及已有节点宽度设为 `455`。
 `store/api/workspace/index.ts` 独立维护 `getAllTags(knowledgeIds)`，使用 `knowledge_ids[]` 查询
-所选知识库的全部文档标签，返回 `KnowledgeTagGroup[]`。节点调用 Store 的 `getKnowledgeTags(knowledgeIds)`，沿用查询缓存；
+所选知识库的可读文档标签，返回 `KnowledgeTagGroup[]`。System 资源管理沿用知识库选择器的来源参数，
+由服务端按 `application_id`、`knowledge_id` 或 `tool_id` 确定工作空间并筛选共享知识库。
+节点调用 Store 的 `getKnowledgeTags(knowledgeIds)`，沿用查询缓存；
 需要跳过已完成缓存时使用 `force.getKnowledgeTags(knowledgeIds)`。
 多路召回优先使用 `getRerankerModels` 注入，当前页面未提供时回退到
 `store.getModelListWithShared({ model_type: 'RERANKER' })`。添加模型后触发 `refreshModels()`，

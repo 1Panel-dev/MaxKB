@@ -186,7 +186,8 @@ def _copy_document_relations(source: Document, target: Document, source_paragrap
             problem_id=mapping.problem_id,
             defaults={"meta": mapping.meta or {}},
         )
-    for tag_id in QuerySet(DocumentTag).filter(document_id=source.id).values_list("tag_id", flat=True):
+    source_tags = QuerySet(DocumentTag).filter(document_id=source.id, tag__knowledge_id=target.knowledge_id)
+    for tag_id in source_tags.values_list("tag_id", flat=True):
         QuerySet(DocumentTag).get_or_create(document_id=target.id, tag_id=tag_id)
     QuerySet(File).filter(source_type=FileSourceType.DOCUMENT, source_id=str(source.id)).update(
         source_id=str(target.id)

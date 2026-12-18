@@ -206,7 +206,9 @@ def export_resources(knowledge, documents, source_files, directory, source_entri
         if key != "documents":
             resources[key] = [_record(item, fields) for item in QuerySet(model).filter(knowledge_id=knowledge.id)]
     resources["document_tags"] = list(
-        QuerySet(DocumentTag).filter(document__knowledge_id=knowledge.id).values("document_id", "tag_id")
+        QuerySet(DocumentTag)
+        .filter(document__knowledge_id=knowledge.id, tag__knowledge_id=knowledge.id)
+        .values("document_id", "tag_id")
     )
     source_ids = {str(item.id) for item in source_files}
     for document in resources["documents"]:

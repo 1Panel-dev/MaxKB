@@ -47,7 +47,11 @@ class KnowledgeTagsResponse(ResultSerializer):
 class KnowledgeTagsAPI(APIMixin):
     @staticmethod
     def get_parameters():
-        return [OpenApiParameter("knowledge_ids[]", OpenApiTypes.UUID, many=True)]
+        return [
+            OpenApiParameter(
+                "knowledge_ids[]", OpenApiTypes.UUID, many=True, description="仅返回当前用户有权读取标签的知识库数据"
+            )
+        ]
 
     @staticmethod
     def get_response():

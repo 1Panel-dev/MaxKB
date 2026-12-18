@@ -10,6 +10,7 @@ from common.auth.constants.role_constants import RoleConstants
 from common.log.log import log
 from common.result import result
 from knowledge.api.tag import TagCreateAPI, TagDeleteAPI, TagEditAPI
+from knowledge.permissions import TAG_READ_PERMISSION
 from knowledge.serializers.common import get_knowledge_operation_object
 from knowledge.serializers.tag import TagSerializers
 
@@ -50,11 +51,7 @@ class KnowledgeTagView(APIView):
         responses=TagCreateAPI.get_response(),
         tags=[_("Knowledge Base/Tag")],  # type: ignore
     )
-    @has_permissions(
-        PermissionConstants.KNOWLEDGE_TAG_READ.get_workspace_knowledge_permission(),
-        PermissionConstants.KNOWLEDGE_TAG_READ.get_workspace_permission_workspace_manage_role(),
-        RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-    )
+    @has_permissions(TAG_READ_PERMISSION)
     @log(
         menu="tag",
         operate="Create a knowledge tag",

@@ -87,6 +87,7 @@ from knowledge.serializers.paragraph import (
     ParagraphInstanceSerializer,
     ParagraphSerializers,
 )
+from knowledge.serializers.tag import TagSerializers
 from knowledge.services import validate_knowledge_file_size
 from knowledge.services.document_cleanup import delete_document_data, delete_synced_paragraph_data
 from knowledge.services.document_name import imported_document_name
@@ -547,6 +548,9 @@ class DocumentSerializers(serializers.Serializer):
             QuerySet(ProblemParagraphMapping).bulk_update(
                 problem_paragraph_mapping_list, ["problem_id", "knowledge_id"]
             )
+            if knowledge_id != target_knowledge_id:
+                # 标签属于来源知识库，迁移时只解除所选文档的关联。
+                DocumentTag.objects.filter(document_id__in=document_id_list).delete()
             # 修改文档
             if knowledge.type == KnowledgeType.BASE.value and target_knowledge.type == KnowledgeType.WEB.value:
                 document_list.update(
@@ -646,15 +650,16 @@ class DocumentSerializers(serializers.Serializer):
                 query_set = query_set.filter(**{"hit_handling_method": self.data.get("hit_handling_method")})
             if "is_active" in self.data and self.data.get("is_active") is not None:
                 query_set = query_set.filter(**{"is_active": self.data.get("is_active")})
+            tag_links = DocumentTag.objects.filter(tag__knowledge_id=self.data["knowledge_id"])
             if no_tag and tag_ids:
-                matched_doc_ids = QuerySet(DocumentTag).filter(tag_id__in=tag_ids).values_list("document_id", flat=True)
-                tagged_doc_ids = QuerySet(DocumentTag).values_list("document_id", flat=True)
+                matched_doc_ids = tag_links.filter(tag_id__in=tag_ids).values_list("document_id", flat=True)
+                tagged_doc_ids = tag_links.values_list("document_id", flat=True)
                 query_set = query_set.filter(Q(id__in=matched_doc_ids) | ~Q(id__in=tagged_doc_ids))
             elif no_tag:
-                tagged_doc_ids = QuerySet(DocumentTag).values_list("document_id", flat=True)
+                tagged_doc_ids = tag_links.values_list("document_id", flat=True)
                 query_set = query_set.exclude(id__in=tagged_doc_ids)
             elif tag_ids:
-                matched_doc_ids = QuerySet(DocumentTag).filter(tag_id__in=tag_ids).values_list("document_id", flat=True)
+                matched_doc_ids = tag_links.filter(tag_id__in=tag_ids).values_list("document_id", flat=True)
                 if tag_exclude:
                     query_set = query_set.exclude(id__in=matched_doc_ids)
                 else:
@@ -679,11 +684,9 @@ class DocumentSerializers(serializers.Serializer):
                         query_set = query_set.filter(status__iregex="^[2n]*$")
             if "tag" in self.data and self.data.get("tag") not in [None, ""]:
                 tag_name = self.data.get("tag")
-                document_id_list = (
-                    QuerySet(DocumentTag)
-                    .filter(Q(tag__key__icontains=tag_name) | Q(tag__value__icontains=tag_name))
-                    .values_list("document_id", flat=True)
-                )
+                document_id_list = tag_links.filter(
+                    Q(tag__key__icontains=tag_name) | Q(tag__value__icontains=tag_name)
+                ).values_list("document_id", flat=True)
                 query_set = query_set.filter(id__in=document_id_list)
             if "create_user" in self.data and self.data.get("create_user") is not None:
                 query_set = query_set.filter(**{"user_id": self.data.get("create_user")})
@@ -2062,49 +2065,20 @@ class DocumentSerializers(serializers.Serializer):
             except AlreadyQueued:
                 pass
 
-    class Tags(serializers.Serializer):
-        workspace_id = serializers.CharField(required=True, label=_("workspace id"))
-        knowledge_id = serializers.UUIDField(required=True, label=_("knowledge id"))
+    class Tags(TagSerializers.Query):
         document_id = serializers.UUIDField(required=True, label=_("document id"))
-        name = serializers.CharField(required=False, allow_null=True, allow_blank=True, label=_("search value"))
-
-        def is_valid(self, *, raise_exception=False):
-            super().is_valid(raise_exception=True)
-            workspace_id = self.data.get("workspace_id")
-            query_set = QuerySet(Knowledge).filter(id=self.data.get("knowledge_id"))
-            if workspace_id and workspace_id != "None":
-                query_set = query_set.filter(workspace_id=workspace_id)
-            if not query_set.exists():
-                raise AppApiException(500, _("Knowledge id does not exist"))
-            if (
-                not QuerySet(Document)
-                .filter(id=self.data.get("document_id"), knowledge_id=self.data.get("knowledge_id"))
-                .exists()
-            ):
-                raise AppApiException(500, _("Document id does not exist"))
 
         def list(self):
-            self.is_valid(raise_exception=True)
-
-            tag_ids = (
-                QuerySet(DocumentTag).filter(document_id=self.data.get("document_id")).values_list("tag_id", flat=True)
+            tags = self.get_tag_queryset()
+            document = Document.objects.filter(
+                id=self.validated_data["document_id"], knowledge_id=self.validated_data["knowledge_id"]
             )
-
-            if self.data.get("name"):
-                tag_ids = (
-                    QuerySet(Tag)
-                    .filter(
-                        knowledge_id=self.data.get("knowledge_id"),
-                        id__in=tag_ids,
-                    )
-                    .filter(Q(key__icontains=self.data.get("name")) | Q(value__icontains=self.data.get("name")))
-                    .values_list("id", flat=True)
-                )
+            if not document.exists():
+                raise AppApiException(500, _("Document id does not exist"))
 
             # 获取所有标签，按创建时间排序保持稳定顺序
             tags = (
-                QuerySet(Tag)
-                .filter(knowledge_id=self.data.get("knowledge_id"), id__in=tag_ids)
+                tags.filter(id__in=DocumentTag.objects.filter(document__in=document).values("tag_id"))
                 .values("key", "value", "id", "create_time", "update_time")
                 .order_by("create_time", "key", "value")
             )
@@ -2155,6 +2129,7 @@ class DocumentSerializers(serializers.Serializer):
                 raise AppApiException(500, _("Knowledge id does not exist"))
             if (
                 not QuerySet(Document)
+                .select_for_update()
                 .filter(id=self.data.get("document_id"), knowledge_id=self.data.get("knowledge_id"))
                 .exists()
             ):

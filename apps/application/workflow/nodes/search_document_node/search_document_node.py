@@ -6,7 +6,7 @@
 """
 
 import jieba
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -70,6 +70,11 @@ def _serialize_items(rows):
     return [_to_jsonable(row) for row in rows]
 
 
+def _document_tag_links():
+    """Ignore pre-existing links left by moves between knowledge bases."""
+    return QuerySet(DocumentTag).filter(tag__knowledge_id=F("document__knowledge_id"))
+
+
 def _handle_auto_tags(workflow_manage, document_id_list, question_reference):
     question = (
         workflow_manage.get_reference_field(question_reference[0], question_reference[1:]) if question_reference else ""
@@ -83,7 +88,7 @@ def _handle_auto_tags(workflow_manage, document_id_list, question_reference):
         q_objects |= Q(tag__value__icontains=keyword)
 
     matched_doc_ids = set(
-        QuerySet(DocumentTag)
+        _document_tag_links()
         .filter(document_id__in=document_id_list)
         .filter(q_objects)
         .values_list("document_id", flat=True)
@@ -108,7 +113,7 @@ def _handle_custom_tags(workflow_manage, document_id_list, search_condition_list
 
             if compare_type == "not_contain":
                 exclude_docs = set(
-                    QuerySet(DocumentTag)
+                    _document_tag_links()
                     .filter(document_id__in=matched_doc_ids, tag__key=tag_key, tag__value__icontains=field_value)
                     .values_list("document_id", flat=True)
                     .distinct()
@@ -123,7 +128,7 @@ def _handle_custom_tags(workflow_manage, document_id_list, search_condition_list
                     continue
 
                 tag_docs = set(
-                    QuerySet(DocumentTag)
+                    _document_tag_links()
                     .filter(document_id__in=matched_doc_ids)
                     .filter(q_filter)
                     .values_list("document_id", flat=True)
@@ -144,7 +149,7 @@ def _handle_custom_tags(workflow_manage, document_id_list, search_condition_list
 
             if compare_type == "not_contain":
                 exclude_docs = set(
-                    QuerySet(DocumentTag)
+                    _document_tag_links()
                     .filter(document_id__in=document_id_list, tag__key=tag_key, tag__value__icontains=field_value)
                     .values_list("document_id", flat=True)
                     .distinct()
@@ -159,7 +164,7 @@ def _handle_custom_tags(workflow_manage, document_id_list, search_condition_list
                     continue
 
                 docs = set(
-                    QuerySet(DocumentTag)
+                    _document_tag_links()
                     .filter(document_id__in=document_id_list)
                     .filter(q_filter)
                     .values_list("document_id", flat=True)
