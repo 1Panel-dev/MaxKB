@@ -164,7 +164,7 @@ const handleClearGroupConversations = (group: PortalApplicationGroup) => {
 
       <MkTooltip :content="t('common.actions.clear')">
         <!-- 清空所有智能体的历史对话 -->
-        <el-button text :loading="clearing" :disabled="!clearableApplicationGroups.length" @click="handleClearConversations">
+        <el-button text :loading="clearing" :disabled="!clearableApplicationGroups.length" @click="handleClearConversations" class="mr-1">
           <MkIcon name="icon_delete-trash_outlined" />
         </el-button>
       </MkTooltip>
@@ -201,7 +201,7 @@ const handleClearGroupConversations = (group: PortalApplicationGroup) => {
               <!-- 智能体分组操作，与单条会话的操作独立 -->
               <div class="order-last ml-auto shrink-0 font-normal text-N900" @click.stop @keydown.stop>
                 <MkDropdown trigger="click" :teleported="false">
-                  <el-button text>
+                  <el-button text class="-mr-1!">
                     <MkIcon name="icon_more_outlined" />
                   </el-button>
                   <template #dropdown>
@@ -246,7 +246,7 @@ const handleClearGroupConversations = (group: PortalApplicationGroup) => {
                 <template #action>
                   <MkDropdown trigger="click" persistent :teleported="false">
                     <!-- 打开历史对话操作菜单 -->
-                    <el-button text><MkIcon name="icon_more_outlined" /></el-button>
+                    <el-button text class="-mr-1!"><MkIcon name="icon_more_outlined" /></el-button>
                     <template #dropdown>
                       <MkDropdownMenu>
                         <!-- 激活所选对话并全选分享 -->
