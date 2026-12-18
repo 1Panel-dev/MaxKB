@@ -2,7 +2,7 @@
 import { computed, onActivated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PortalCategory } from '@/api/types'
-import type MkQuickCreate from '@/components/global/mk-table/MkQuickCreate.vue'
+import type { SortableChange } from '@/utils/use-sortable'
 import PortalSettingApi from '@/api/admin/system/chat-management/portal-setting'
 import ButtonCreatePortalCategory from './components/ButtonCreatePortalCategory.vue'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
@@ -18,7 +18,8 @@ const loading = ref(false)
 const operationLoading = ref(false)
 const searchText = ref('')
 const categories = ref<PortalCategory[]>([])
-const quickCreateRef = ref<InstanceType<typeof MkQuickCreate>>()
+const selectedCategories = ref<PortalCategory[]>([])
+const categoryTableRef = ref<{ clearSelection: () => void }>()
 const filteredCategories = computed(() => {
   const keyword = searchText.value.trim().toLowerCase()
   return keyword ? categories.value.filter((category) => category.name.toLowerCase().includes(keyword)) : categories.value
@@ -28,10 +29,20 @@ const createDisabled = computed(
   () => !canEditPortal.value || loading.value || operationLoading.value || categories.value.length >= MAX_CATEGORY_COUNT,
 )
 
+function clearSelection() {
+  selectedCategories.value = []
+  categoryTableRef.value?.clearSelection()
+}
+
+function handleSelectionChange(selection: unknown[]) {
+  selectedCategories.value = selection as PortalCategory[]
+}
+
 function loadCategories() {
   loading.value = true
   return PortalSettingApi.getPortalCategories()
     .then((categoryList) => {
+      clearSelection()
       categories.value = categoryList
     })
     .catch(() => {
@@ -46,18 +57,39 @@ function handleOpenAssociatedApplications() {
   // TODO：关联抽屉待实现 xinxinwu
 }
 
-function handleQuickCreate(name: string) {
-  if (createDisabled.value) return
+function handleSaveCategory(category: PortalCategory, name: string): Promise<string> {
   operationLoading.value = true
-  return PortalSettingApi.postPortalCategories({ names: [name] })
+  return PortalSettingApi.putPortalCategory(category.id, { name })
     .then(() => {
-      quickCreateRef.value?.close()
-      MsgSuccess(t('common.messages.createSuccess'))
+      MsgSuccess(t('common.messages.updateSuccess'))
+      void loadCategories()
+      return name
+    })
+    .finally(() => {
+      operationLoading.value = false
+    })
+}
+
+function handleCategorySort({ oldIndex, newIndex, data }: SortableChange<PortalCategory>) {
+  if (loading.value || operationLoading.value || searchText.value.trim() || oldIndex === newIndex) return
+  const previousCategories = categories.value
+  const category = previousCategories[oldIndex]
+  const targetCategory = previousCategories[newIndex]
+  if (!category || !targetCategory) return
+  categories.value = data
+  clearSelection()
+  operationLoading.value = true
+  return PortalSettingApi.putPortalCategorySort({
+    category_id: category.id,
+    target_category_id: targetCategory.id,
+    position: oldIndex < newIndex ? 'after' : 'before',
+  })
+    .then(() => {
+      MsgSuccess(t('common.messages.moveSuccess'))
       return loadCategories()
     })
     .catch(() => {
-      // 请求层已提示后端返回的错误；同步列表状态，避免分类数量与服务端不一致。
-      return loadCategories()
+      categories.value = previousCategories
     })
     .finally(() => {
       operationLoading.value = false
@@ -87,6 +119,29 @@ function handleDeleteCategory(category: PortalCategory) {
     })
 }
 
+function handleBatchDeleteCategories() {
+  if (loading.value || operationLoading.value || !selectedCategories.value.length) return
+  const selectedCategoryIds = selectedCategories.value.map(({ id }) => id)
+  return MsgConfirm(
+    t('portal.applicationCategory.batchDeleteTitle', { count: selectedCategoryIds.length }, selectedCategoryIds.length),
+    t('common.dialogs.deleteWarning'),
+  )
+    .then(() => {
+      operationLoading.value = true
+      return PortalSettingApi.putBatchDeletePortalCategories(selectedCategoryIds).then(() => {
+        MsgSuccess(t('common.messages.batchDeleteSuccess'))
+        clearSelection()
+        return loadCategories()
+      })
+    })
+    .catch(() => {
+      // 取消时保留勾选，接口错误由请求层提示。
+    })
+    .finally(() => {
+      operationLoading.value = false
+    })
+}
+
 onActivated(() => loadCategories())
 </script>
 
@@ -99,24 +154,23 @@ onActivated(() => loadCategories())
     </div>
 
     <MkTable
+      ref="categoryTableRef"
       v-loading="loading || operationLoading"
       :data="filteredCategories"
+      :sortable="!loading && !operationLoading && !searchText.trim()"
       :max-table-height="284"
       row-key="id"
       :empty-text="searchText.trim() ? t('common.empty.search') : t('portal.applicationCategory.empty', { max: MAX_CATEGORY_COUNT })"
+      @selection-change="handleSelectionChange"
+      @row-sort-change="handleCategorySort"
     >
-      <template v-if="canEditPortal && categories.length < MAX_CATEGORY_COUNT" #body-prepend>
-        <!-- 快速创建分类 -->
-        <MkQuickCreate
-          ref="quickCreateRef"
-          :text="t('portal.applicationCategory.quickCreateCategory')"
-          :placeholder="t('portal.applicationCategory.categoryPlaceholder')"
-          :maxlength="64"
-          :loading="operationLoading"
-          @create="handleQuickCreate"
-        />
-      </template>
-      <el-table-column prop="name" :label="t('portal.applicationCategory.categoryName')" min-width="160" show-overflow-tooltip />
+      <el-table-column type="selection" width="40" />
+      <el-table-column prop="name" :label="t('portal.applicationCategory.categoryName')" min-width="160">
+        <template #default="{ row }: { row: PortalCategory }">
+          <!-- 快捷编辑分类 -->
+          <MkEditName v-model="row.name" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
+        </template>
+      </el-table-column>
       <el-table-column prop="associated_count" :label="t('portal.applicationCategory.relatedApplications')" min-width="240">
         <template #default="{ row }">
           <!-- 查看分类关联智能体 -->
@@ -135,6 +189,12 @@ onActivated(() => loadCategories())
           </MkTooltip>
         </template>
       </el-table-column>
+      <template #footer-batch-actions>
+        <!-- 批量删除分类 -->
+        <el-button type="danger" plain :disabled="loading || operationLoading" @click="handleBatchDeleteCategories">
+          {{ t('common.actions.delete') }}
+        </el-button>
+      </template>
     </MkTable>
   </div>
 </template>

@@ -6,12 +6,11 @@
     "categoryName": "分类",
     "relatedApplications": "已关联智能体",
     "createCategory": "创建分类",
-    "quickCreateCategory": "快速创建分类",
-    "categoryPlaceholder": "请输入分类",
     "batchPlaceholder": "请输入分类，一行一个，限制最多20个分类",
     "createSuccess": "创建成功 {count} 条",
     "deleteTitle": "是否删除分类：{name}？",
     "deleteDescription": "此分类关联 {count} 个智能体，删除后将取消关联，请谨慎操作！",
+    "batchDeleteTitle": "是否删除选中的{count}个分类？",
     "empty": "暂无数据，分类将作为门户智能体列表的筛选维度，最多 {max} 个。"
   },
   "loginTitle": "门户登录",
