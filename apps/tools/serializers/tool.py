@@ -1646,7 +1646,7 @@ class ToolSerializer(serializers.Serializer):
             return response
 
     class GenerateCodeSerializer(serializers.Serializer):
-        workspace_id = serializers.CharField(required=True, label=_("Workspace ID"))
+        workspace_id = serializers.CharField(required=True, trim_whitespace=False, label=_("Workspace ID"))
         model_id = serializers.UUIDField(required=True, label=_("Model ID"))
         prompt = serializers.CharField(required=True, label=_("Prompt"))
         messages = serializers.ListField(required=True, label=_("Messages"))
@@ -1660,9 +1660,9 @@ class ToolSerializer(serializers.Serializer):
 
             self.is_valid(raise_exception=True)
 
-            workspace_id = self.context["workspace_id"]
+            workspace_id = self.data["workspace_id"]
             model_id = self.data.get("model_id")
-            model = get_generation_model(model_id, self.context)
+            model = get_generation_model(model_id, self.context, workspace_id=workspace_id)
             if model.model_type != "LLM":
                 raise AppUnauthorizedFailed(403, _("No permission to access"))
             prompt = self.data.get("prompt")

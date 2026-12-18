@@ -28,7 +28,9 @@ class PromptMessageSerializers(serializers.Serializer):
 
 
 class PromptGenerateSerializers(serializers.Serializer):
-    workspace_id = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Workspace ID"))
+    workspace_id = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, trim_whitespace=False, label=_("Workspace ID")
+    )
     model_id = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Model"))
     model_params_setting = serializers.JSONField(required=False, default=dict, label=_("Model params setting"))
     prompt = serializers.CharField(required=True, label=_("Prompt template"))
@@ -47,7 +49,9 @@ class PromptGenerateSerializers(serializers.Serializer):
                 raise AppApiException(400, _("Authentication failed. Please verify that the parameters are correct."))
             if role not in ["user", "ai"]:
                 raise AppApiException(400, _("Authentication failed. Please verify that the parameters are correct."))
-        model = get_generation_model(self.data.get("model_id"), self.context)
+        model = get_generation_model(
+            self.data.get("model_id"), self.context, workspace_id=self.data.get("workspace_id")
+        )
         if model.model_type not in (ModelTypeConst.LLM.name, ModelTypeConst.IMAGE.name):
             raise AppApiException(400, _("Model does not exists or is not an LLM model"))
         return model
@@ -65,7 +69,7 @@ class PromptGenerateSerializers(serializers.Serializer):
         def process():
             model_instance = get_model_instance_by_model_workspace_id(
                 model_id=model_id,
-                workspace_id=self.context.get("workspace_id", model.workspace_id),
+                workspace_id=model.workspace_id if self.context.get("system_scope") else self.data["workspace_id"],
                 **model_params_setting,
             )
             try:

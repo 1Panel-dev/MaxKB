@@ -22,7 +22,9 @@ MAX_MESSAGES = 400
 
 
 class ChatCompletionSerializers(serializers.Serializer):
-    workspace_id = serializers.CharField(required=False, allow_blank=True, allow_null=True, label=_("Workspace ID"))
+    workspace_id = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, trim_whitespace=False, label=_("Workspace ID")
+    )
     model_id = serializers.CharField(required=True, label=_("Model"))
     model_params_setting = serializers.JSONField(required=False, default=dict, label=_("Model params setting"))
     # OpenAI 格式消息：role 为 system/user/assistant/tool，assistant 可带 tool_calls 与 reasoning_content
@@ -40,7 +42,9 @@ class ChatCompletionSerializers(serializers.Serializer):
         for message in messages:
             if message.get("role") not in ("system", "user", "assistant", "tool"):
                 raise AppApiException(400, _("Authentication failed. Please verify that the parameters are correct."))
-        model = get_generation_model(self.data.get("model_id"), self.context)
+        model = get_generation_model(
+            self.data.get("model_id"), self.context, workspace_id=self.data.get("workspace_id")
+        )
         if model.model_type != ModelTypeConst.LLM.name:
             raise AppApiException(400, _("Model does not exists or is not an LLM model"))
         return model
@@ -49,7 +53,9 @@ class ChatCompletionSerializers(serializers.Serializer):
         model_id = self.data.get("model_id")
         model_params_setting = self.data.get("model_params_setting") or {}
         return get_model_instance_by_model_workspace_id(
-            model_id=model_id, workspace_id=self.context.get("workspace_id", model.workspace_id), **model_params_setting
+            model_id=model_id,
+            workspace_id=model.workspace_id if self.context.get("system_scope") else self.data["workspace_id"],
+            **model_params_setting,
         )
 
     def chat_completion(self):

@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from django.test import TestCase
 from langchain_core.messages import AIMessageChunk
@@ -10,6 +10,9 @@ from common.constants.authentication_type import UserType
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from maxkb.const import CONFIG
 from models_provider.models import Model
+from models_provider.serializers.chat_completion_serializers import ChatCompletionSerializers
+from models_provider.serializers.prompt_generate_serializers import PromptGenerateSerializers
+from models_provider.tools import get_model_by_id
 from users.models import User
 
 
@@ -103,7 +106,16 @@ class WorkspaceGenerationPermissionTests(TestCase):
     def test_shared_models_require_a_current_workspace_grant(self):
         self.grants.update([self.foreign.pk, self.shared.pk])
         self.assert_denied(self.foreign)
-        self.assert_allowed(self.shared)
+        with (
+            patch("models_provider.views.model.PromptGenerateSerializers", wraps=PromptGenerateSerializers) as prompt,
+            patch("models_provider.views.model.ChatCompletionSerializers", wraps=ChatCompletionSerializers) as chat,
+            patch("models_provider.tools.get_model_by_id", wraps=get_model_by_id) as lookup,
+        ):
+            self.assert_allowed(self.shared, workspace_id=self.foreign.workspace_id)
+        for serializer in (prompt, chat):
+            self.assertEqual(serializer.call_args.kwargs["data"]["workspace_id"], self.workspace)
+            self.assertNotIn("workspace_id", serializer.call_args.kwargs["context"])
+        self.assertEqual(lookup.call_args_list, [call(str(self.shared.pk), self.workspace)] * len(self.endpoints))
         self.grants.clear()
         self.assert_denied(self.shared)
         with patch.dict(DatabaseModelManage.model_dict, {"get_authorized_model": None}):

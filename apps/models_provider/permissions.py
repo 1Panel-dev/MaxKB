@@ -26,15 +26,15 @@ def resource_generation_models(request):
     return Model.objects.exclude(workspace_id="None")
 
 
-def get_generation_model(model_id, context) -> Model:
+def get_generation_model(model_id, context, *, workspace_id=None) -> Model:
     """Resolve a model before streaming, using only the scope supplied by the view."""
     request = context.get("request")
     if getattr(request, "auth", None) is None:
         raise AppUnauthorizedFailed(403, _("No permission to access"))
-    workspace_id = context.get("workspace_id")
     system_scope = context.get("system_scope")
     allowed = get_is_permissions(request)
-    if workspace_id and workspace_id != "None":
+    # Only workspace views bind workspace_id to a route parameter.
+    if system_scope is None and workspace_id and workspace_id != "None":
         models = workspace_models(workspace_id)
         if not get_is_permissions(request, workspace_id=workspace_id, model_id=str(model_id))(
             *WORKSPACE_MODEL_READ_PERMISSIONS

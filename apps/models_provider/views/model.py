@@ -388,7 +388,7 @@ class ModelPromptGenerateView(APIView):
     def post(self, request: Request, workspace_id: str, model_id: str):
         return PromptGenerateSerializers(
             data={**request.data, "workspace_id": workspace_id, "model_id": model_id},
-            context={"request": request, "workspace_id": workspace_id},
+            context={"request": request},
         ).generate_prompt()
 
 
@@ -414,5 +414,5 @@ class ModelChatCompletionView(APIView):
         # agent 循环每轮都会调用，不记操作日志
         return ChatCompletionSerializers(
             data={**request.data, "workspace_id": workspace_id, "model_id": model_id},
-            context={"request": request, "workspace_id": workspace_id},
+            context={"request": request},
         ).chat_completion()

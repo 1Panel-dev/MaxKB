@@ -9,6 +9,8 @@ from common.auth.struct.auth import Auth
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from maxkb.const import CONFIG
 from models_provider.models import Model
+from models_provider.tools import get_model_by_id
+from tools.serializers.tool import ToolSerializer
 
 
 class ToolGenerateCodePermissionTests(TestCase):
@@ -88,7 +90,14 @@ class ToolGenerateCodePermissionTests(TestCase):
             self.assertEqual(workspace_id, self.workspace)
             return queryset.filter(pk=self.shared.pk)
 
-        with patch.dict(DatabaseModelManage.model_dict, {"get_authorized_model": authorized}):
-            response = self.post(self.shared)
+        with (
+            patch.dict(DatabaseModelManage.model_dict, {"get_authorized_model": authorized}),
+            patch.object(ToolSerializer, "GenerateCodeSerializer", wraps=ToolSerializer.GenerateCodeSerializer) as code,
+            patch("models_provider.tools.get_model_by_id", wraps=get_model_by_id) as lookup,
+        ):
+            response = self.post(self.shared, workspace_id=self.foreign.workspace_id)
             self.assertEqual(response.status_code, 200)
             self.assertIn(b"generated", b"".join(response.streaming_content))
+        self.assertEqual(code.call_args.kwargs["data"]["workspace_id"], self.workspace)
+        self.assertNotIn("workspace_id", code.call_args.kwargs["context"])
+        lookup.assert_called_once_with(str(self.shared.pk), self.workspace)
