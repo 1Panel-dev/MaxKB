@@ -1,7 +1,10 @@
 # coding=utf-8
 from .category import (
+    PortalCategoryApplicationOperateView,
+    PortalCategoryApplicationUnlinkOperateView,
     PortalCategoryApplicationUnlinkView,
     PortalCategoryApplicationView,
+    PortalCategoryBatchDeleteView,
     PortalCategoryOperateView,
     PortalCategoryOptionView,
     PortalCategorySortView,
@@ -10,8 +13,11 @@ from .category import (
 from .portal import PortalView
 
 __all__ = [
+    "PortalCategoryApplicationOperateView",
+    "PortalCategoryApplicationUnlinkOperateView",
     "PortalCategoryApplicationUnlinkView",
     "PortalCategoryApplicationView",
+    "PortalCategoryBatchDeleteView",
     "PortalCategoryOperateView",
     "PortalCategoryOptionView",
     "PortalCategorySortView",

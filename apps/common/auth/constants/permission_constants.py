@@ -2226,6 +2226,55 @@ class PermissionConstants(Enum):
         ),
     )
 
+    # ==================== 智能体分类 ====================
+    APPLICATION_CATEGORY_READ = (
+        Permission(
+            group=Group.PORTAL,
+            sub_group=Group.APPLICATION_CATEGORY,
+            operate=Operate.READ,
+            bit_index=2,
+        ),
+        PermissionMeta(
+            role_list=[RoleConstants.ADMIN], category=Category.CHAT_CLIENT, scope=[PermissionScopeConstants.SYSTEM]
+        ),
+    )
+
+    APPLICATION_CATEGORY_CREATE = (
+        Permission(
+            group=Group.PORTAL,
+            sub_group=Group.APPLICATION_CATEGORY,
+            operate=Operate.CREATE,
+            bit_index=3,
+        ),
+        PermissionMeta(
+            role_list=[RoleConstants.ADMIN], category=Category.CHAT_CLIENT, scope=[PermissionScopeConstants.SYSTEM]
+        ),
+    )
+
+    APPLICATION_CATEGORY_EDIT = (
+        Permission(
+            group=Group.PORTAL,
+            sub_group=Group.APPLICATION_CATEGORY,
+            operate=Operate.EDIT,
+            bit_index=4,
+        ),
+        PermissionMeta(
+            role_list=[RoleConstants.ADMIN], category=Category.CHAT_CLIENT, scope=[PermissionScopeConstants.SYSTEM]
+        ),
+    )
+
+    APPLICATION_CATEGORY_DELETE = (
+        Permission(
+            group=Group.PORTAL,
+            sub_group=Group.APPLICATION_CATEGORY,
+            operate=Operate.DELETE,
+            bit_index=5,
+        ),
+        PermissionMeta(
+            role_list=[RoleConstants.ADMIN], category=Category.CHAT_CLIENT, scope=[PermissionScopeConstants.SYSTEM]
+        ),
+    )
+
     # ==================== 共享工具 ====================
     SHARED_TOOL_READ = (
         Permission(

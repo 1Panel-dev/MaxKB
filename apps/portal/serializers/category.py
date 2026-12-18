@@ -280,20 +280,21 @@ class PortalCategoryApplicationsSerializer(serializers.Serializer):
 
 class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
     category_id = serializers.CharField(required=True, label=_("Portal category ID"))
-    search_field = serializers.ChoiceField(
-        choices=("name", "creator"),
-        required=False,
-        default="name",
-        label=_("Search field"),
-    )
-    keyword = serializers.CharField(
+    name = serializers.CharField(
         required=False,
         allow_blank=True,
-        label=_("Keyword"),
+        allow_null=True,
+        label=_("Application name"),
+    )
+    create_user = serializers.CharField(
+        required=False,
+        allow_null=True,
+        label=_("Creator"),
     )
     workspace_id = serializers.CharField(
         required=False,
         allow_blank=True,
+        allow_null=True,
         label=_("Workspace ID"),
     )
 
@@ -310,12 +311,12 @@ class PortalCategoryApplicationQuerySerializer(serializers.Serializer):
         else:
             queryset = on_portal_applications().exclude(id__in=linked_queryset.values("id"))
 
-        keyword = (self.validated_data.get("keyword") or "").strip()
-        if keyword:
-            if self.validated_data["search_field"] == "creator":
-                queryset = queryset.filter(user__nick_name__icontains=keyword)
-            else:
-                queryset = queryset.filter(name__icontains=keyword)
+        name = (self.validated_data.get("name") or "").strip()
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+        create_user = self.validated_data.get("create_user")
+        if create_user is not None:
+            queryset = queryset.filter(user_id=create_user)
         workspace_id = (self.validated_data.get("workspace_id") or "").strip()
         if workspace_id:
             queryset = queryset.filter(workspace_id=workspace_id)
@@ -346,4 +347,31 @@ class PortalCategoryDeleteSerializer(serializers.Serializer):
             category.delete()
             categories.remove(category)
             _resequence_portal_categories(categories)
+        return True
+
+
+class PortalCategoryBatchDeleteSerializer(serializers.Serializer):
+    id_list = serializers.ListField(
+        child=serializers.CharField(required=True),
+        required=True,
+        allow_empty=False,
+        max_length=MAX_PORTAL_CATEGORIES,
+        label=_("id list"),
+    )
+
+    def delete(self, with_valid=True):
+        if with_valid:
+            self.is_valid(raise_exception=True)
+        category_ids = list(dict.fromkeys(str(category_id) for category_id in self.validated_data["id_list"]))
+        with transaction.atomic():
+            categories = _lock_portal_categories()
+            category_id_set = {str(category.id) for category in categories}
+            if any(category_id not in category_id_set for category_id in category_ids):
+                raise AppApiException(500, _("Portal category does not exist"))
+            selected_category_id_set = set(category_ids)
+            selected_categories = [category for category in categories if str(category.id) in selected_category_id_set]
+            PortalCategory.objects.filter(id__in=[category.id for category in selected_categories]).delete()
+            _resequence_portal_categories(
+                [category for category in categories if str(category.id) not in selected_category_id_set]
+            )
         return True

@@ -4089,6 +4089,10 @@ msgstr "對話使用者認證"
 msgid "Portal Setting"
 msgstr "門戶訪問設定"
 
+#: apps/common/auth/constants/group_constants.py:71
+msgid "Application Category"
+msgstr "智能體分類"
+
 #: apps/common/auth/constants/group_constants.py:78
 #: apps/common/auth/constants/group_constants.py:91
 msgid "Resource Permission"
@@ -16490,6 +16494,10 @@ msgstr "關聯狀態"
 #: apps/portal/views/category.py
 msgid "Create portal categories"
 msgstr "建立門戶分類"
+
+#: apps/portal/views/category.py
+msgid "Batch delete portal categories"
+msgstr "批量刪除門戶分類"
 
 #: apps/portal/views/category.py
 msgid "Delete portal category"

@@ -9,6 +9,7 @@ urlpatterns = [
     path("portal/category", views.PortalCategoryView.as_view()),
     path("portal/category/options", views.PortalCategoryOptionView.as_view()),
     path("portal/category/sort", views.PortalCategorySortView.as_view()),
+    path("portal/category/batch_delete", views.PortalCategoryBatchDeleteView.as_view()),
     path("portal/category/<str:category_id>", views.PortalCategoryOperateView.as_view()),
     path(
         "portal/category/<str:category_id>/applications/link/<int:current_page>/<int:page_size>",
@@ -16,7 +17,7 @@ urlpatterns = [
     ),
     path(
         "portal/category/<str:category_id>/applications/link",
-        views.PortalCategoryApplicationView.as_view(),
+        views.PortalCategoryApplicationOperateView.as_view(),
     ),
     path(
         "portal/category/<str:category_id>/applications/unlink/<int:current_page>/<int:page_size>",
@@ -24,6 +25,6 @@ urlpatterns = [
     ),
     path(
         "portal/category/<str:category_id>/applications/unlink",
-        views.PortalCategoryApplicationUnlinkView.as_view(),
+        views.PortalCategoryApplicationUnlinkOperateView.as_view(),
     ),
 ]
