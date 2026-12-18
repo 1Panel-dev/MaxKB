@@ -19,6 +19,7 @@ from rest_framework.utils.formatting import lazy_format
 
 from application.workflow.common import CancelledException, WorkflowType
 from application.workflow.content_type import ContentType
+from application.workflow.execution_details import trim_for_details
 from application.workflow.i_node import INode
 from application.workflow.message.struct.content import Content, NodeInfo, Position
 from application.workflow.message.struct.text_content import TextContent
@@ -193,8 +194,8 @@ class ToolNode(INode):
         details = super().get_details(index, position, old_details, **kwargs)
         details.update(
             {
-                "result": self.get_context("result"),
-                "params": self.data.get("params"),
+                "result": trim_for_details(self.get_context("result")),
+                "params": trim_for_details(self.data.get("params")),
             }
         )
         return details

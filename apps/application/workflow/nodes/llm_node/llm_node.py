@@ -29,9 +29,30 @@ from application.workflow.nodes.llm_node.message_converter import to_messages, t
 from application.workflow.status import Status
 from common.exception.app_exception import AppApiException
 from common.utils.count_tokens import count_local_tokens
+from common.utils.logger import maxkb_logger
 from common.utils.partial_json import complete_json
+from maxkb.const import CONFIG
 from models_provider.models import Model
 from models_provider.tools import get_model_instance_by_model_workspace_id, get_workspace_model_default_form_data
+
+DEFAULT_DETAILS_MAX_MESSAGES = 10
+
+
+def get_max_context_details_count():
+    """
+    执行详情中上下文最多保留的消息条数,环境变量 MAXKB_WORKFLOW_LLM_DETAILS_MAX_MESSAGES,非法值回退为默认值
+    """
+    value = CONFIG.get("WORKFLOW_LLM_DETAILS_MAX_MESSAGES", DEFAULT_DETAILS_MAX_MESSAGES)
+    try:
+        count = int(value)
+    except (TypeError, ValueError):
+        count = 0
+    if count <= 0:
+        maxkb_logger.warning(
+            f"Invalid WORKFLOW_LLM_DETAILS_MAX_MESSAGES: {value}, fallback to {DEFAULT_DETAILS_MAX_MESSAGES}"
+        )
+        return DEFAULT_DETAILS_MAX_MESSAGES
+    return count
 
 
 class LLMNodeSerializer(serializers.Serializer):
@@ -198,7 +219,6 @@ class LLMNode(INode):
         chat_model = get_model_instance_by_model_workspace_id(model_id, workspace_id, **(model_params_setting or {}))
 
         message_list = self._build_messages(node_params)
-        self.data["message_list"] = [_message_to_dict(m) for m in message_list]
 
         tools = self._get_tools(node_params.get("tools"))
         model = chat_model.bind_tools(tools) if tools else chat_model
@@ -215,6 +235,8 @@ class LLMNode(INode):
             )
         else:
             messages = []
+        # 执行详情只记录合并 system 前的上下文与本轮 prompt:节点 system 已单独记录在 data["system"]
+        detail_messages = list(messages)
 
         system = self.workflow_manage.generate_prompt(node_params.get("system") or "")
         if system:
@@ -230,6 +252,8 @@ class LLMNode(INode):
         if prompt:
             self.data["prompt"] = prompt
             messages.append(HumanMessage(prompt))
+            detail_messages.append(messages[-1])
+        self.data["message_list"] = [_message_to_dict(m) for m in detail_messages]
         return messages
 
     def _get_tools(self, tools_config):
@@ -371,12 +395,15 @@ class LLMNode(INode):
 
     def get_details(self, index: int = 0, position: dict = None, old_details: dict = None, **kwargs):
         details = super().get_details(index, position, old_details, **kwargs)
+        message_list = self.data.get("message_list") or []
+        omitted = max(len(message_list) - get_max_context_details_count(), 0)
+        message_list = message_list[omitted:]
         aggregation = AggregationManager()
         for m in self.data.get("messages") or []:
             aggregation.aggregate(m)
         details.update(
             {
-                "message_list": self.data.get("message_list"),
+                "message_list": message_list,
                 "content": self.get_context("content"),
                 "reasoning_content": self.get_context("reasoning_content"),
                 "reasoning_key": self.get_context("reasoning_key"),
@@ -392,4 +419,6 @@ class LLMNode(INode):
                 "prompt": self.data.get("prompt"),
             }
         )
+        if omitted:
+            details["message_list_omitted"] = omitted
         return details

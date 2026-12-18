@@ -19,7 +19,8 @@
     "history": "History",
     "answer": "Answer",
     "errorMessage": "Error message",
-    "errorLog": "Error log"
+    "errorLog": "Error log",
+    "omittedMessages": "Earlier messages omitted: {count}"
   },
   "result": {
     "title": "Execution result",
