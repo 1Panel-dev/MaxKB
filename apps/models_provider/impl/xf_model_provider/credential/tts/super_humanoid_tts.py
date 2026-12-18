@@ -10,7 +10,8 @@ from django.utils.translation import gettext_lazy as _, gettext
 from common import forms
 from common.exception.app_exception import AppApiException
 from common.forms import BaseForm, TooltipLabel
-from models_provider.base_model_provider import BaseModelCredential, ValidCode
+from models_provider.base_model_provider import ValidCode
+from models_provider.impl.xf_model_provider.credential.speech import XunFeiSpeechCredential
 
 
 class XunFeiSuperHumanoidTTSModelParams(BaseForm):
@@ -54,7 +55,7 @@ class XunFeiSuperHumanoidTTSModelParams(BaseForm):
     )
 
 
-class XunFeiSuperHumanoidTTSModelCredential(BaseForm, BaseModelCredential):
+class XunFeiSuperHumanoidTTSModelCredential(XunFeiSpeechCredential):
     """讯飞超拟人语音合成 Credential"""
 
     spark_api_url = forms.TextInputField(
@@ -102,9 +103,6 @@ class XunFeiSuperHumanoidTTSModelCredential(BaseForm, BaseModelCredential):
             else:
                 return False
         return True
-
-    def encryption_dict(self, model: Dict[str, object]):
-        return {**model, "spark_api_secret": super().encryption(model.get("spark_api_secret", ""))}
 
     def get_model_params_setting_form(self, model_name):
         return XunFeiSuperHumanoidTTSModelParams()

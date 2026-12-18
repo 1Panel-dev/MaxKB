@@ -20,7 +20,7 @@ from maxkb.conf import PROJECT_DIR
 from models_provider.base_model_provider import DownModelChunkStatus, ValidCode
 from models_provider.constants.model_provider_constants import ModelProvideConstants
 from models_provider.models import Model, Status
-from models_provider.tools import get_model_credential
+from models_provider.tools import get_model_credential, is_endpoint_credential_field
 from rest_framework import serializers
 from system_manage.models import AuthTargetType, WorkspaceUserResourcePermission, WorkspaceUserGroupResourcePermission
 from system_manage.models.resource_mapping import ResourceMapping
@@ -246,7 +246,10 @@ class ModelSerializer(serializers.Serializer):
             edit_serializer = ModelSerializer.Edit(data={**instance})
             credential, model_credential, provider_handler = edit_serializer.is_valid(model=model)
             model_params_form = edit_serializer.data.get("model_params_form")
-            if any(instance.get(key) is not None for key in ("credential", "model_type", "model_name")):
+            validate_connection = any(
+                instance.get(key) is not None for key in ("credential", "model_type", "model_name")
+            )
+            if validate_connection:
                 try:
                     model.status = Status.SUCCESS
                     default_params = {
@@ -255,7 +258,11 @@ class ModelSerializer(serializers.Serializer):
                     }
                     # 仅连接凭据或基础模型变化时校验供应商连接，纯名称修改不应依赖外部服务可用性。
                     provider_handler.is_valid_credential(
-                        model.model_type, instance.get("model_name"), credential, default_params, raise_exception=True
+                        instance.get("model_type") or model.model_type,
+                        instance.get("model_name") or model.model_name,
+                        credential,
+                        default_params,
+                        raise_exception=True,
                     )
 
                 except AppApiException as e:
@@ -274,7 +281,7 @@ class ModelSerializer(serializers.Serializer):
 
             ModelManage.delete_key(str(model.id))
             model.save()
-            if model.status == Status.DOWNLOAD:
+            if validate_connection and model.status == Status.DOWNLOAD:
                 thread = threading.Thread(target=ModelPullManage.pull, args=(model, credential))
                 thread.start()
             return self.one(with_valid=False)
@@ -292,13 +299,6 @@ class ModelSerializer(serializers.Serializer):
 
         credential = serializers.DictField(required=False, label=(_("certification information")))
         workspace_id = serializers.CharField(required=False, label=(_("workspace id")))
-
-        @staticmethod
-        def _is_endpoint_credential_field(field: str):
-            field_name = field.lower()
-            return field_name in {"base", "endpoint", "host", "url"} or field_name.endswith(
-                ("_base", "_endpoint", "_host", "_url")
-            )
 
         def is_valid(self, model=None, raise_exception=False):
             super().is_valid(raise_exception=True)
@@ -335,40 +335,28 @@ class ModelSerializer(serializers.Serializer):
             if model_type not in model_type_list:
                 raise BadRequest400(400, _("model_type is invalid"))
 
-            ModelSerializer.model_to_dict(model)
-
             model_name = self.data.get("model_name") or model.model_name
             credential = self.data.get("credential")
             model_credential = provider_handler.get_model_credential(model_type, model_name)
             source_model_credential = json.loads(rsa_long_decrypt(model.credential))
-            source_encryption_model_credential = model_credential.encryption_dict(source_model_credential)
             if credential is None:
-                credential = source_model_credential
-            endpoint_fields = {
-                field
-                for field in {*source_model_credential.keys(), *credential.keys()}
-                if self._is_endpoint_credential_field(field)
-            }
+                return source_model_credential, model_credential, provider_handler
+
+            # 凭证会整份替换，删除或新增地址字段也可能改变密钥的发送目标。
             endpoint_changed = any(
-                field in credential and credential[field] != source_model_credential.get(field)
-                for field in endpoint_fields
+                credential.get(field) != source_model_credential.get(field)
+                for field in source_model_credential.keys() | credential.keys()
+                if is_endpoint_credential_field(field)
             )
-            masked_secret_fields = {
-                field
-                for field, masked_value in source_encryption_model_credential.items()
-                if source_model_credential.get(field) != masked_value
-            }
-            masked_secret_submitted = any(
-                field in credential and credential[field] == source_encryption_model_credential[field]
-                for field in masked_secret_fields
-            )
-            if endpoint_changed and masked_secret_submitted:
-                raise BadRequest400(400, _("The API URL has changed. Please enter the credential again."))
-            if credential is not None:
-                for k in source_encryption_model_credential.keys():
-                    if k in credential and credential[k] == source_encryption_model_credential[k]:
-                        credential[k] = source_model_credential[k]
-            return credential, model_credential, provider_handler
+            restored = dict(credential)
+            for field, masked_value in model_credential.encryption_dict(source_model_credential).items():
+                if field not in source_model_credential or source_model_credential[field] == masked_value:
+                    continue
+                if field in credential and credential[field] == masked_value:
+                    if endpoint_changed:
+                        raise BadRequest400(400, _("The API URL has changed. Please enter the credential again."))
+                    restored[field] = source_model_credential[field]
+            return restored, model_credential, provider_handler
 
     class Create(serializers.Serializer):
         user_id = serializers.UUIDField(required=True, label=_("user id"))

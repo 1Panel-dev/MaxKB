@@ -10,11 +10,12 @@ from django.utils.translation import gettext_lazy as _, gettext
 from common import forms
 from common.exception.app_exception import AppApiException
 from common.forms import BaseForm, TooltipLabel
-from models_provider.base_model_provider import BaseModelCredential, ValidCode
+from models_provider.base_model_provider import ValidCode
+from models_provider.impl.xf_model_provider.credential.speech import XunFeiSpeechCredential
 from common.utils.logger import maxkb_logger
 
 
-class XunFeiDefaultTTSModelCredential(BaseForm, BaseModelCredential):
+class XunFeiDefaultTTSModelCredential(XunFeiSpeechCredential):
     """讯飞 TTS 工厂类 Credential，根据 api_version 参数路由到具体实现"""
 
     api_version = forms.SingleSelect(
@@ -50,8 +51,6 @@ class XunFeiDefaultTTSModelCredential(BaseForm, BaseModelCredential):
                 gettext("{model_type} Model type is not supported").format(model_type=model_type),
             )
 
-        api_version = model_credential.get("api_version", "online")
-
         for key in ["spark_api_url", "spark_app_id", "spark_api_key", "spark_api_secret"]:
             if key not in model_credential:
                 if raise_exception:
@@ -73,9 +72,6 @@ class XunFeiDefaultTTSModelCredential(BaseForm, BaseModelCredential):
             else:
                 return False
         return True
-
-    def encryption_dict(self, model: Dict[str, object]):
-        return {**model, "spark_api_secret": super().encryption(model.get("spark_api_secret", ""))}
 
     def get_model_params_setting_form(self, model_name):
         # params 只包含通用参数，vcn 已在 credential 中

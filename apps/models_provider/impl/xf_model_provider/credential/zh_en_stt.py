@@ -5,12 +5,12 @@ from django.utils.translation import gettext as _
 
 from common import forms
 from common.exception.app_exception import AppApiException
-from common.forms import BaseForm
-from models_provider.base_model_provider import BaseModelCredential, ValidCode
+from models_provider.base_model_provider import ValidCode
+from models_provider.impl.xf_model_provider.credential.speech import XunFeiSpeechCredential
 from common.utils.logger import maxkb_logger
 
 
-class ZhEnXunFeiSTTModelCredential(BaseForm, BaseModelCredential):
+class ZhEnXunFeiSTTModelCredential(XunFeiSpeechCredential):
     spark_api_url = forms.TextInputField("API URL", required=True, default_value="wss://iat.xf-yun.com/v1")
     spark_app_id = forms.TextInputField("APP ID", required=True)
     spark_api_key = forms.PasswordInputField("API Key", required=True)
@@ -52,9 +52,6 @@ class ZhEnXunFeiSTTModelCredential(BaseForm, BaseModelCredential):
             else:
                 return False
         return True
-
-    def encryption_dict(self, model: Dict[str, object]):
-        return {**model, "spark_api_secret": super().encryption(model.get("spark_api_secret", ""))}
 
     def get_model_params_setting_form(self, model_name):
         pass
