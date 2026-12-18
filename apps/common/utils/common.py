@@ -168,6 +168,11 @@ def encryption(message: str):
     """
     if not message:  # 处理空字符串情况
         return "***************"
+    if len(message) <= 8:
+        # A short secret has no room for a visible prefix/suffix: the
+        # proportional split below would reveal most or all of it
+        # (a one-character value came back unchanged).
+        return "***************"
     max_pre_len = 8
     max_post_len = 4
     message_len = len(message)
