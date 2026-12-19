@@ -1096,6 +1096,10 @@ msgid "Display execution details"
 msgstr "Display execution details"
 
 #: apps/application/serializers/application_access_token.py:36
+msgid "Show login button"
+msgstr "Show login button"
+
+#: apps/application/serializers/application_access_token.py:36
 #: apps/models_provider/impl/docker_ai_model_provider/credential/stt.py:15
 #: apps/models_provider/impl/openai_model_provider/credential/stt.py:15
 #: apps/models_provider/impl/vllm_model_provider/credential/whisper_stt.py:14

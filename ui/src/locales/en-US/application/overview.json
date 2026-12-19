@@ -19,6 +19,8 @@
       "perDay": "times/day",
       "authentication": "Authentication",
       "authenticationHint": "When enabled, only authorized chat users can log in to this agent.",
+      "loginButton": "Login button",
+      "loginButtonHint": "When enabled, anonymous users can log in from the chat sidebar.",
       "whitelist": "Embed allowlist",
       "whitelistPlaceholder": "Enter the allowed origins for embedding, one per line, for example:"
     },
