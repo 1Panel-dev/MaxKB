@@ -42,6 +42,8 @@
     "hideMiddleTools": "Hide {count} tool | Hide {count} tools",
     "fileStatusOnly": "Only the file status changed; no code content changed.",
     "lineCount": "{count} line | {count} lines",
+    "viewImage": "View image",
+    "viewImageCount": "View {count} image | View {count} images",
     "formSubmitted": "Submitted",
     "legacyFormSubmitUnsupported": "Legacy forms do not support submission yet",
     "errorOccurred": "An error occurred",

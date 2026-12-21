@@ -42,6 +42,8 @@
     "hideMiddleTools": "收起中間 {count} 個工具",
     "fileStatusOnly": "僅文件狀態變化，無代碼內容變更。",
     "lineCount": "{count} 行",
+    "viewImage": "查看圖片",
+    "viewImageCount": "查看 {count} 張圖片",
     "formSubmitted": "已提交",
     "legacyFormSubmitUnsupported": "舊版表單暫不支持提交",
     "errorOccurred": "發生錯誤",
