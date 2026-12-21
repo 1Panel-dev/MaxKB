@@ -15,15 +15,21 @@ from django.utils.translation import gettext_lazy as _
 class _ProviderRegistry:
     def __init__(self):
         self._factories: dict[str, tuple[str, str]] = {}
-        self._provider_info: dict[str, tuple[str, str]] = {}
+        self._provider_info: dict[str, tuple[str, str, tuple[str, ...]]] = {}
         self._instances: dict[str, object] = {}
         self._lock = threading.Lock()
 
     def register(
-        self, name: str, provider_dir: str, class_name: str, display_name: str, icon_name: str
+        self,
+        name: str,
+        provider_dir: str,
+        class_name: str,
+        display_name: str,
+        icon_name: str,
+        model_types: tuple[str, ...],
     ) -> "_ProviderRegistry":
         self._factories[name] = (f"models_provider.impl.{provider_dir}.{provider_dir}", class_name)
-        self._provider_info[name] = (display_name, icon_name)
+        self._provider_info[name] = (display_name, icon_name, model_types)
         return self
 
     def __getitem__(self, name: str):
@@ -47,13 +53,15 @@ class _ProviderRegistry:
     def __len__(self) -> int:
         return len(self._factories)
 
-    def get_provider_info_list(self) -> list[dict]:
+    def get_provider_info_list(self, model_type: str | None = None) -> list[dict]:
         """返回供应商展示信息，不加载供应商实现及其重型依赖。"""
         from common.utils.common import get_file_content
         from maxkb.conf import PROJECT_DIR
 
         provider_info_list = []
-        for name, (display_name, icon_name) in self._provider_info.items():
+        for name, (display_name, icon_name, model_types) in self._provider_info.items():
+            if model_type is not None and model_type not in model_types:
+                continue
             provider_dir = self._factories[name][0].rsplit(".", 1)[-1]
             icon = get_file_content(
                 os.path.join(PROJECT_DIR, "apps", "models_provider", "impl", provider_dir, "icon", icon_name)
@@ -68,40 +76,93 @@ class _ProviderRegistry:
 
 ModelProvideConstants = (
     _ProviderRegistry()
-    .register("model_azure_provider", "azure_model_provider", "AzureModelProvider", "Azure OpenAI", "azure_icon_svg")
+    .register(
+        "model_azure_provider",
+        "azure_model_provider",
+        "AzureModelProvider",
+        "Azure OpenAI",
+        "azure_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI"),
+    )
     .register(
         "model_qianfan_provider",
         "qianfan_model_provider",
         "QianfanModelProvider",
         _("Thousand sails large model"),
         "qianfan_icon_svg",
+        ("LLM", "EMBEDDING", "IMAGE", "TTI", "RERANKER", "ITV"),
     )
-    .register("model_ollama_provider", "ollama_model_provider", "OllamaModelProvider", "Ollama", "ollama_icon_svg")
-    .register("model_openai_provider", "openai_model_provider", "OpenAIModelProvider", "OpenAI", "openai_icon_svg")
+    .register(
+        "model_ollama_provider",
+        "ollama_model_provider",
+        "OllamaModelProvider",
+        "Ollama",
+        "ollama_icon_svg",
+        ("LLM", "EMBEDDING", "IMAGE", "RERANKER"),
+    )
+    .register(
+        "model_openai_provider",
+        "openai_model_provider",
+        "OpenAIModelProvider",
+        "OpenAI",
+        "openai_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI"),
+    )
     .register(
         "model_docker_ai_provider",
         "docker_ai_model_provider",
         "DockerModelProvider",
         "Docker AI",
         "docker_ai_icon_svg",
+        ("LLM", "EMBEDDING", "RERANKER"),
     )
-    .register("model_kimi_provider", "kimi_model_provider", "KimiModelProvider", "Kimi", "kimi_icon_svg")
-    .register("model_zhipu_provider", "zhipu_model_provider", "ZhiPuModelProvider", _("zhipu AI"), "zhipuai_icon_svg")
-    .register("model_xf_provider", "xf_model_provider", "XunFeiModelProvider", _("iFlytek Spark"), "xf_icon_svg")
+    .register(
+        "model_kimi_provider",
+        "kimi_model_provider",
+        "KimiModelProvider",
+        "Kimi",
+        "kimi_icon_svg",
+        ("LLM",),
+    )
+    .register(
+        "model_zhipu_provider",
+        "zhipu_model_provider",
+        "ZhiPuModelProvider",
+        _("zhipu AI"),
+        "zhipuai_icon_svg",
+        ("LLM", "IMAGE", "TTI"),
+    )
+    .register(
+        "model_xf_provider",
+        "xf_model_provider",
+        "XunFeiModelProvider",
+        _("iFlytek Spark"),
+        "xf_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE"),
+    )
     .register(
         "model_deepseek_provider",
         "deepseek_model_provider",
         "DeepSeekModelProvider",
         "DeepSeek",
         "deepseek_icon_svg",
+        ("LLM",),
     )
-    .register("model_gemini_provider", "gemini_model_provider", "GeminiModelProvider", "Gemini", "gemini_icon_svg")
+    .register(
+        "model_gemini_provider",
+        "gemini_model_provider",
+        "GeminiModelProvider",
+        "Gemini",
+        "gemini_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "IMAGE", "TTI", "TTV", "ITV"),
+    )
     .register(
         "model_volcanic_engine_provider",
         "volcanic_engine_model_provider",
         "VolcanicEngineModelProvider",
         _("volcano engine"),
         "volcanic_engine_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI", "TTV", "ITV"),
     )
     .register(
         "model_tencent_provider",
@@ -109,6 +170,7 @@ ModelProvideConstants = (
         "TencentModelProvider",
         _("Tencent Cloud"),
         "tencent_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "IMAGE", "TTI", "TTV", "ITV"),
     )
     .register(
         "model_aws_bedrock_provider",
@@ -116,22 +178,39 @@ ModelProvideConstants = (
         "BedrockModelProvider",
         "Amazon Bedrock",
         "bedrock_icon_svg",
+        ("LLM", "EMBEDDING", "IMAGE", "RERANKER"),
     )
-    .register("model_local_provider", "local_model_provider", "LocalModelProvider", _("local model"), "local_icon_svg")
+    .register(
+        "model_local_provider",
+        "local_model_provider",
+        "LocalModelProvider",
+        _("local model"),
+        "local_icon_svg",
+        ("EMBEDDING", "RERANKER"),
+    )
     .register(
         "model_xinference_provider",
         "xinference_model_provider",
         "XinferenceModelProvider",
         "Xorbits Inference",
         "xinference_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI", "RERANKER"),
     )
-    .register("model_vllm_provider", "vllm_model_provider", "VllmModelProvider", "vLLM", "vllm_icon_svg")
+    .register(
+        "model_vllm_provider",
+        "vllm_model_provider",
+        "VllmModelProvider",
+        "vLLM",
+        "vllm_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "IMAGE", "RERANKER"),
+    )
     .register(
         "aliyun_bai_lian_model_provider",
         "aliyun_bai_lian_model_provider",
         "AliyunBaiLianModelProvider",
         _("Alibaba Cloud Bailian"),
         "aliyun_bai_lian_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI", "RERANKER", "TTV", "ITV"),
     )
     .register(
         "model_anthropic_provider",
@@ -139,6 +218,7 @@ ModelProvideConstants = (
         "AnthropicModelProvider",
         "Anthropic",
         "anthropic_icon_svg",
+        ("LLM", "IMAGE"),
     )
     .register(
         "model_siliconCloud_provider",
@@ -146,7 +226,22 @@ ModelProvideConstants = (
         "SiliconCloudModelProvider",
         "SILICONFLOW",
         "siliconCloud_icon_svg",
+        ("LLM", "EMBEDDING", "STT", "TTS", "IMAGE", "TTI", "RERANKER"),
     )
-    .register("model_regolo_provider", "regolo_model_provider", "RegoloModelProvider", "Regolo", "regolo_icon_svg")
-    .register("model_minimax_provider", "minimax_model_provider", "MiniMaxModelProvider", "MiniMax", "minimax_icon_svg")
+    .register(
+        "model_regolo_provider",
+        "regolo_model_provider",
+        "RegoloModelProvider",
+        "Regolo",
+        "regolo_icon_svg",
+        ("LLM", "EMBEDDING", "TTI"),
+    )
+    .register(
+        "model_minimax_provider",
+        "minimax_model_provider",
+        "MiniMaxModelProvider",
+        "MiniMax",
+        "minimax_icon_svg",
+        ("LLM", "TTS", "TTI", "TTV", "ITV"),
+    )
 )
