@@ -7,10 +7,9 @@ defineOptions({ name: 'ResourceDetailMenu' })
 const props = defineProps<{ menuItems: LayoutMenuItem[]; activeName: string }>()
 const emit = defineEmits<{ select: [menuItem: LayoutMenuItem] }>()
 
-/* 初始展开分组；导航时展开当前页所属分组，保留用户对其他分组的选择。 */
-const expandedGroups = ref<Record<string, boolean>>(
-  Object.fromEntries(props.menuItems.filter((menuItem) => menuItem.children?.length).map((menuItem) => [menuItem.name, true])),
-)
+/* 默认展开第一个分组，导航时展开当前页所属分组，保留其他分组的手动选择。 */
+const firstGroup = props.menuItems.find((menuItem) => menuItem.children?.length)
+const expandedGroups = ref<Record<string, boolean>>(firstGroup ? { [firstGroup.name]: true } : {})
 
 watch(
   () => props.activeName,
@@ -29,6 +28,7 @@ watch(
       <MkCollapse
         v-if="menuItem.children?.length"
         v-model:expanded="expandedGroups[menuItem.name]"
+        :default-expanded="false"
         indicator-position="after"
         trigger-class="rounded-md px-2 py-[9px] text-N900 hover:bg-N900/10"
       >
