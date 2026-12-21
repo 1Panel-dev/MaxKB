@@ -162,9 +162,10 @@ class PortalCategoryAPI(APIMixin):
                     required=False,
                 ),
                 OpenApiParameter(
-                    name="workspace_id",
-                    description="工作空间ID",
+                    name="workspace_ids",
+                    description="工作空间ID列表",
                     type=OpenApiTypes.STR,
+                    many=True,
                     location="query",
                     required=False,
                 ),

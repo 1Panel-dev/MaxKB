@@ -1,5 +1,7 @@
 # coding=utf-8
 
+import json
+
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
 from rest_framework.request import Request
@@ -24,6 +26,18 @@ from portal.serializers.category import (
     PortalCategoryRenameSerializer,
     PortalCategorySortSerializer,
 )
+
+
+def _get_query_workspace_ids(query_params):
+    values = query_params.getlist("workspace_ids")
+    if len(values) == 1:
+        try:
+            parsed_value = json.loads(values[0])
+        except (TypeError, ValueError):
+            parsed_value = None
+        if isinstance(parsed_value, list):
+            values = parsed_value
+    return [value for value in values if value] or None
 
 
 class PortalCategoryView(APIView):
@@ -161,7 +175,7 @@ class PortalCategoryApplicationView(APIView):
                 "category_id": category_id,
                 "name": request.query_params.get("name", None),
                 "create_user": request.query_params.get("create_user") or None,
-                "workspace_id": request.query_params.get("workspace_id", None),
+                "workspace_ids": _get_query_workspace_ids(request.query_params),
             }
         )
         return result.success(d.page(current_page, page_size))
@@ -206,7 +220,7 @@ class PortalCategoryApplicationUnlinkView(APIView):
                 "category_id": category_id,
                 "name": request.query_params.get("name", None),
                 "create_user": request.query_params.get("create_user") or None,
-                "workspace_id": request.query_params.get("workspace_id", None),
+                "workspace_ids": _get_query_workspace_ids(request.query_params),
             }
         )
         return result.success(d.page(current_page, page_size, is_linked=False))
