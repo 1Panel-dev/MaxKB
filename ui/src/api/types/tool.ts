@@ -16,7 +16,7 @@ export interface ToolInputField {
   is_required: boolean
   name: string
   source: ToolInputFieldSource
-  type: 'array' | 'dict' | 'float' | 'int' | 'string'
+  type: 'any' | 'array' | 'dict' | 'float' | 'int' | 'string'
 }
 
 export interface ToolDebugField extends ToolInputField {

@@ -11,7 +11,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 const emit = defineEmits<{ submit: [field: ToolInputField, index?: number] }>()
 
-const inputFieldTypes: ToolInputField['type'][] = ['string', 'int', 'float', 'dict', 'array']
+const inputFieldTypes: ToolInputField['type'][] = ['string', 'int', 'float', 'dict', 'array', 'any']
 const formRef = useTemplateRef<FormInstance>('formRef')
 const visible = ref(false)
 const editing = ref(false)

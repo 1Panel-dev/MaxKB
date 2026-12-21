@@ -7,6 +7,8 @@
 @desc:
 """
 
+from typing import Any
+
 from pydantic import create_model
 
 
@@ -27,4 +29,6 @@ def get_type(_type: str):
         return list
     if _type == "boolean":
         return bool
+    if _type == "any":
+        return Any
     return object
