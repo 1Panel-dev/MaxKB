@@ -7,7 +7,7 @@ import { MODEL_TYPE_LABELS } from '@/constants/model'
 
 /** tool-custom-node（自定义工具）的 AI 生成配置：生成 Python 代码与输入参数 */
 
-const FIELD_TYPES = ['string', 'int', 'float', 'dict', 'array']
+const FIELD_TYPES = ['string', 'int', 'float', 'dict', 'array', 'any']
 
 const params: JsonObjectSchema = {
   type: 'object',
@@ -32,10 +32,10 @@ const config: JsonObjectSchema = {
             type: 'string',
             enum: FIELD_TYPES,
             description:
-              '参数类型，决定 source=reference 时的运行时强校验：引用值必须是该类型，否则节点直接报 `Type error`（代码里再转换也来不及）。' +
-              '必须按上游值的实际类型声明：对象→dict、列表→array、字符串→string、整数→int、小数→float；上游是工具返回等不确定类型时，优先 dict/array，不要一律写 string',
+              '参数类型，决定 source=reference 时的运行时强校验：引用值必须是该类型，否则节点直接报 `Type error`（代码里再转换也来不及）；any 不校验、原值传入。' +
+              '必须按上游值的实际类型声明：对象→dict、列表→array、字符串→string、整数→int、小数→float；上游是工具返回等类型不确定的值时用 any，不要一律写 string',
           },
-          source: { type: 'string', enum: ['reference', 'custom'], description: 'reference 由同名入参引用上游（按 type 强校验），custom 为常量' },
+          source: { type: 'string', enum: ['reference', 'custom'], description: 'reference 由同名入参引用上游（按 type 强校验，any 除外），custom 为常量' },
           is_required: {
             type: 'boolean',
             description:

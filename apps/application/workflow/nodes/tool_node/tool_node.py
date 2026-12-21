@@ -41,8 +41,8 @@ class InputField(serializers.Serializer):
         label=_("type"),
         validators=[
             validators.RegexValidator(
-                regex=re.compile("^string|int|dict|array|float|boolean$"),
-                message=_("The field only supports string|int|dict|array|float"),
+                regex=re.compile("^(string|int|dict|array|float|boolean|any)$"),
+                message=_("The field only supports string|int|dict|array|float|boolean|any"),
                 code=500,
             )
         ],
@@ -89,6 +89,8 @@ def valid_reference_value(_type, value, name):
         instance_type = list
     elif _type == "string":
         instance_type = str
+    elif _type == "any":
+        return value
     else:
         maxkb_logger.error(
             gettext("Field: {name} Type: {_type} Value: {value} Unsupported this type").format(

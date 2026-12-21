@@ -86,6 +86,8 @@ def valid_reference_value(_type, value, name):
         instance_type = list
     elif _type == "string":
         instance_type = str
+    elif _type == "any":
+        return value
     else:
         maxkb_logger.error(
             gettext("Field: {name} Type: {_type} Value: {value} Unsupported this type").format(

@@ -11,7 +11,7 @@ const { t } = useI18n({ useScope: 'global' })
 
 const emit = defineEmits<{ refresh: [field: ToolInputField, index?: number] }>()
 
-const inputFieldTypeOptions: ToolInputField['type'][] = ['string', 'int', 'float', 'dict', 'array']
+const inputFieldTypeOptions: ToolInputField['type'][] = ['string', 'int', 'float', 'dict', 'array', 'any']
 const formRef = ref<FormInstance>()
 const visible = ref(false)
 const isEdit = ref(false)

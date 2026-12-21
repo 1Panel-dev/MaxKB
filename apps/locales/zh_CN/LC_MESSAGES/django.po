@@ -3187,8 +3187,8 @@ msgid "type"
 msgstr "类型"
 
 #: apps/application/workflow/nodes/tool_node/tool_node.py:43
-msgid "The field only supports string|int|dict|array|float"
-msgstr "字段仅支持字符串|整数|字典|数组|浮点数"
+msgid "The field only supports string|int|dict|array|float|boolean|any"
+msgstr "字段仅支持字符串|整数|字典|数组|浮点数|布尔|任意类型"
 
 #: apps/application/workflow/nodes/tool_node/tool_node.py:54
 #: apps/tools/serializers/tool.py:266 apps/trigger/serializers/trigger.py:53
