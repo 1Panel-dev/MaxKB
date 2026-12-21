@@ -13,6 +13,7 @@ import Patch from './Patch.vue'
 import ReadFile from './ReadFile.vue'
 import RunSkill from './RunSkill.vue'
 import Terminal from './Terminal.vue'
+import ViewImage from './ViewImage.vue'
 import DefaultTool from './tool.vue'
 
 defineOptions({ name: 'ConversationToolContent' })
@@ -42,6 +43,7 @@ const toolRenderers: Dict<Component> = {
   list_skills: ListSkills,
   download_skills: DownloadSkills,
   run_skill: RunSkill,
+  view_image: ViewImage,
 }
 const toolRenderer = computed(() => toolRenderers[(props.content.name || '').toLowerCase()])
 </script>

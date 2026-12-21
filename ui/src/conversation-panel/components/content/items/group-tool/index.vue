@@ -15,6 +15,7 @@ import Patch from '../tool/Patch.vue'
 import ReadFile from '../tool/ReadFile.vue'
 import RunSkill from '../tool/RunSkill.vue'
 import Terminal from '../tool/Terminal.vue'
+import ViewImage from '../tool/ViewImage.vue'
 import ToolItem from './components/ToolItem.vue'
 
 const { t } = useI18n({ useScope: 'global' })
@@ -40,6 +41,7 @@ const toolRenderers: Dict<Component> = {
   list_skills: ListSkills,
   download_skills: DownloadSkills,
   run_skill: RunSkill,
+  view_image: ViewImage,
 }
 
 function resolveToolRenderer(toolName: unknown): Component | undefined {
