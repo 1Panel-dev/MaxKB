@@ -121,6 +121,14 @@ def convert_uuid_to_str(obj):
         return obj
 
 
+def build_document_meta(instance):
+    # File associations are set only by link_file after checking the upload owner.
+    meta = convert_uuid_to_str(instance.get("meta") or {})
+    meta.pop("source_file_id", None)
+    meta["allow_download"] = True
+    return meta
+
+
 class BatchCancelInstanceSerializer(serializers.Serializer):
     id_list = serializers.ListField(required=True, child=serializers.UUIDField(required=True), label=_("id list"))
     type = serializers.IntegerField(required=True, label=_("task type"))
@@ -140,6 +148,7 @@ class DocumentInstanceSerializer(serializers.Serializer):
     )
     paragraphs = ParagraphInstanceSerializer(required=False, many=True, allow_null=True)
     source_file_id = serializers.UUIDField(required=False, allow_null=True, label=_("source file id"))
+    meta = serializers.DictField(required=False, allow_null=True)
 
 
 class CancelInstanceSerializer(serializers.Serializer):
@@ -787,9 +796,15 @@ class DocumentSerializers(serializers.Serializer):
         def edit(self, instance: Dict, with_valid=False):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            _document = QuerySet(Document).get(id=self.data.get("document_id"))
+            _document = QuerySet(Document).get(id=self.data["document_id"], knowledge_id=self.data["knowledge_id"])
             if with_valid:
                 DocumentEditInstanceSerializer(data=instance).is_valid(document=_document)
+            if isinstance(instance.get("meta"), dict):
+                meta = dict(instance["meta"])
+                meta.pop("source_file_id", None)
+                if "source_file_id" in (_document.meta or {}):
+                    meta["source_file_id"] = _document.meta["source_file_id"]
+                instance = {**instance, "meta": meta}
             update_keys = ["name", "is_active", "hit_handling_method", "directly_return_similarity", "meta"]
             for update_key in update_keys:
                 if update_key in instance and instance.get(update_key) is not None:
@@ -832,10 +847,10 @@ class DocumentSerializers(serializers.Serializer):
         def delete(self):
             self.is_valid(raise_exception=True)
             document_id = self.data.get("document_id")
-            source_file_ids = [
-                doc["meta"].get("source_file_id") for doc in Document.objects.filter(id=document_id).values("meta")
-            ]
-            QuerySet(File).filter(id__in=source_file_ids).delete()
+            # Legacy metadata can reference another resource. Only release files owned by this document.
+            documents = QuerySet(Document).filter(id=document_id, knowledge_id=self.data["knowledge_id"])
+            if not documents.select_for_update().exists():
+                raise AppApiException(500, _("document id not exist"))
             QuerySet(File).filter(source_id=document_id, source_type=FileSourceType.DOCUMENT).delete()
             paragraph_ids = QuerySet(model=Paragraph).filter(document_id=document_id).values_list("id", flat=True)
             # 删除问题
@@ -845,7 +860,7 @@ class DocumentSerializers(serializers.Serializer):
             # 删除向量库
             delete_embedding_by_document(document_id)
             QuerySet(model=DocumentTag).filter(document_id=document_id).delete()
-            QuerySet(model=Document).filter(id=document_id).delete()
+            documents.delete()
             return True
 
         def refresh(self, state_list=None, with_valid=True):
@@ -1032,6 +1047,7 @@ class DocumentSerializers(serializers.Serializer):
             document_paragraph_model = self.get_document_paragraph_model(knowledge_id, user_id, instance)
 
             document_model = document_paragraph_model.get("document")
+            DocumentSerializers.Batch.bind_source_file(document_model, instance.get("source_file_id"), user_id)
             paragraph_model_list = document_paragraph_model.get("paragraph_model_list")
             problem_paragraph_object_list = document_paragraph_model.get("problem_paragraph_object_list")
             problem_model_list, problem_paragraph_mapping_list = ProblemParagraphManage(
@@ -1091,9 +1107,7 @@ class DocumentSerializers(serializers.Serializer):
 
         @staticmethod
         def get_document_paragraph_model(knowledge_id, user_id, instance: Dict):
-            source_meta = {"source_file_id": instance.get("source_file_id")} if instance.get("source_file_id") else {}
-            meta = {**instance.get("meta"), **source_meta} if instance.get("meta") is not None else source_meta
-            meta = {**convert_uuid_to_str(meta), "allow_download": True}
+            meta = build_document_meta(instance)
 
             document_model = Document(
                 **{
@@ -1351,12 +1365,21 @@ class DocumentSerializers(serializers.Serializer):
                     file_name=source_file.file_name,
                     file_size=source_file.file_size,
                     source_type=FileSourceType.DOCUMENT,
-                    source_id=document_id,  # 更新为当前知识库ID
+                    source_id=str(document_id),
                     meta=source_file.meta.copy() if source_file.meta else {},
                 )
 
                 # 保存文件内容和元数据
                 new_file.save(file_content)
+                return new_file.id
+
+        @staticmethod
+        def bind_source_file(document, source_file_id, user_id):
+            if source_file_id is not None:
+                linked_id = DocumentSerializers.Batch.link_file(
+                    source_file_id, document.id, document.knowledge_id, user_id
+                )
+                document.meta["source_file_id"] = str(linked_id)
 
         @staticmethod
         def post_embedding(document_list, knowledge_id, workspace_id):
@@ -1388,8 +1411,7 @@ class DocumentSerializers(serializers.Serializer):
                 )
                 # 保存文档和文件的关系
                 document_instance = document_paragraph_dict_model.get("document")
-                self.link_file(document.get("source_file_id"), document_instance.id,
-                               knowledge_id, self.data.get("user_id"))
+                self.bind_source_file(document_instance, document.get("source_file_id"), self.data.get("user_id"))
                 document_model_list.append(document_instance)
                 for paragraph in document_paragraph_dict_model.get("paragraph_model_list"):
                     paragraph_model_list.append(paragraph)

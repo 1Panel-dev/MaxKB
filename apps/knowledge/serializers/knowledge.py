@@ -79,7 +79,7 @@ from knowledge.serializers.common import (
     write_image,
     zip_dir,
 )
-from knowledge.serializers.document import DocumentSerializers
+from knowledge.serializers.document import DocumentInstanceSerializer, DocumentSerializers
 from knowledge.task.embedding import delete_embedding_by_knowledge, embedding_by_knowledge
 from knowledge.task.generate import generate_related_by_knowledge_id
 from knowledge.task.sync import sync_replace_web_knowledge, sync_web_knowledge
@@ -1164,11 +1164,17 @@ class KnowledgeSerializer(serializers.Serializer):
             paragraph_model_list = []
             problem_paragraph_object_list = []
             # 插入文档
-            for document in instance.get("documents") if "documents" in instance else []:
+            documents = instance.get("documents", [])
+            DocumentInstanceSerializer(many=True, data=documents).is_valid(raise_exception=True)
+            for document in documents:
                 document_paragraph_dict_model = DocumentSerializers.Create.get_document_paragraph_model(
                     knowledge_id, self.data.get("user_id"), document
                 )
-                document_model_list.append(document_paragraph_dict_model.get("document"))
+                document_model = document_paragraph_dict_model["document"]
+                DocumentSerializers.Batch.bind_source_file(
+                    document_model, document.get("source_file_id"), self.data["user_id"]
+                )
+                document_model_list.append(document_model)
                 for paragraph in document_paragraph_dict_model.get("paragraph_model_list"):
                     paragraph_model_list.append(paragraph)
                 for problem_paragraph_object in document_paragraph_dict_model.get("problem_paragraph_object_list"):

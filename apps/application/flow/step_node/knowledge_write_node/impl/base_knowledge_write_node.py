@@ -12,15 +12,13 @@ from typing import Any, Dict, List
 import uuid_utils.compat as uuid
 from common.chunk import text_to_chunk
 from common.utils.common import bulk_create_in_batches, filter_special_character
-from common.utils.file_reference import get_knowledge_source_file
+from django.db import transaction
 from django.db.models import QuerySet
 from django.db.models.aggregates import Max
 from django.utils.translation import gettext_lazy as _
 from knowledge.models import (
     Document,
     DocumentTag,
-    File,
-    FileSourceType,
     KnowledgeType,
     Paragraph,
     Problem,
@@ -28,7 +26,7 @@ from knowledge.models import (
     Tag,
 )
 from knowledge.serializers.common import ProblemParagraphManage, ProblemParagraphObject
-from knowledge.serializers.document import DocumentSerializers
+from knowledge.serializers.document import DocumentSerializers, build_document_meta
 from rest_framework import serializers
 
 from application.flow.i_step_node import NodeResult
@@ -58,37 +56,6 @@ class KnowledgeWriteParamSerializer(serializers.Serializer):
     paragraphs = ParagraphInstanceSerializer(required=False, many=True, allow_null=True)
     source_file_id = serializers.UUIDField(required=False, allow_null=True)
     user_id = serializers.UUIDField(required=False, allow_null=True)
-
-
-def convert_uuid_to_str(obj):
-    if isinstance(obj, dict):
-        return {k: convert_uuid_to_str(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_uuid_to_str(i) for i in obj]
-    elif isinstance(obj, uuid.UUID):
-        return str(obj)
-    else:
-        return obj
-
-
-def link_file(source_file_id, document_id, knowledge_id, user_id):
-    if source_file_id is None:
-        return
-    source_file = get_knowledge_source_file(source_file_id, knowledge_id, user_id)
-    if source_file:
-        file_content = source_file.get_bytes()
-
-        new_file = File(
-            id=uuid.uuid7(),
-            file_name=source_file.file_name,
-            file_size=source_file.file_size,
-            source_type=FileSourceType.DOCUMENT,
-            source_id=document_id,  # 更新为当前知识库ID
-            meta=source_file.meta.copy() if source_file.meta else {}
-        )
-
-        # 保存文件内容和元数据
-        new_file.save(file_content)
 
 
 def get_paragraph_problem_model(knowledge_id: str, document_id: str, instance: Dict):
@@ -135,9 +102,7 @@ def get_paragraph_model(document_model, paragraph_list: List):
 
 
 def get_document_paragraph_model(knowledge_id: str, instance: Dict):
-    source_meta = {'source_file_id': instance.get("source_file_id")} if instance.get("source_file_id") else {}
-    meta = {**instance.get('meta'), **source_meta} if instance.get('meta') is not None else source_meta
-    meta = {**convert_uuid_to_str(meta), 'allow_download': True}
+    meta = build_document_meta(instance)
 
     document_model = Document(
         **{
@@ -226,6 +191,7 @@ class BaseKnowledgeWriteNode(IKnowledgeWriteNode):
     def save_context(self, details, workflow_manage):
         self.context['exception_message'] = details.get('err_message')
 
+    @transaction.atomic
     def save(self, document_list, user_id):
         serializer = KnowledgeWriteParamSerializer(data=document_list, many=True)
         serializer.is_valid(raise_exception=True)
@@ -250,7 +216,7 @@ class BaseKnowledgeWriteNode(IKnowledgeWriteNode):
                 document
             )
             document_instance = document_paragraph_dict_model.get('document')
-            link_file(document.get("source_file_id"), document_instance.id, knowledge_id, user_id)
+            DocumentSerializers.Batch.bind_source_file(document_instance, document.get("source_file_id"), user_id)
             document_model_list.append(document_instance)
             # 收集标签
             single_document_tag_list = document.get("tags", [])
