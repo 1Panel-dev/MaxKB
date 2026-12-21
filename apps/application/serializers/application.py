@@ -41,9 +41,11 @@ from common.utils.common import (
     bytes_to_uploaded_file,
     generate_uuid,
     get_file_content,
+    is_valid_uuid,
     restricted_loads,
 )
 from common.utils.logger import maxkb_logger
+from common.utils.shared_resource_auth import filter_authorized_ids
 from common.auth.constants.permission_constants import PermissionConstants
 from common.utils.workflow_reference import authorized_resource_ids, require_authorized_ids
 from common.utils.tool_code import ToolExecutor
@@ -248,6 +250,22 @@ def get_bound_tool_ids(instance: Dict) -> List[str]:
                 tool_ids.add(str(tool_id))
 
     return list(tool_ids)
+
+
+def clear_unavailable_ai_chat_tools(work_flow, workspace_id):
+    # v2 草稿可能残留已删除或不再共享给该工作空间的工具。仅按工作空间过滤，
+    # 不因当前编辑者缺少个人权限而删除有效绑定，保存时仍逐项校验使用权限。
+    chat_nodes = [data for node, data in _workflow_nodes(work_flow) if node.get("type") == "ai-chat-node"]
+    tool_ids = {pk for data in chat_nodes for pk in get_bound_tool_ids(data)}
+    if not tool_ids:
+        return
+    available = set(filter_authorized_ids("tool", [pk for pk in tool_ids if is_valid_uuid(pk)], workspace_id))
+    for data in chat_nodes:
+        if data.get("mcp_tool_id") and str(data["mcp_tool_id"]) not in available:
+            data.pop("mcp_tool_id")
+        for field in ("mcp_tool_ids", "skill_tool_ids", "tool_ids"):
+            if data.get(field):
+                data[field] = [pk for pk in data[field] if str(pk) in available]
 
 
 def get_bound_application_ids(instance: Dict) -> List[str]:
@@ -1796,6 +1814,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
             clear_unavailable_workflow_models(
                 application.work_flow, application.workspace_id, application.default_model_setting
             )
+            clear_unavailable_ai_chat_tools(application.work_flow, application.workspace_id)
             self.update_knowledge_node(application.work_flow, available_knowledge_dict)
             update_form_knowledge_fields(application.work_flow)
 
