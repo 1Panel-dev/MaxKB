@@ -167,6 +167,14 @@ def convert_uuid_to_str(obj):
         return obj
 
 
+def build_document_meta(instance):
+    # Batch.link_file sets the actual file ID only after validating the upload.
+    meta = convert_uuid_to_str(instance.get("meta") or {})
+    meta.pop("source_file_id", None)
+    meta["allow_download"] = True
+    return meta
+
+
 class BatchCancelInstanceSerializer(serializers.Serializer):
     id_list = serializers.ListField(required=True, child=serializers.UUIDField(required=True), label=_("id list"))
     type = serializers.IntegerField(required=True, label=_("task type"))
@@ -1212,14 +1220,18 @@ class DocumentSerializers(serializers.Serializer):
         @post(post_function=post_embedding)
         @transaction.atomic
         def save(self, instance: Dict, with_valid=True, raise_on_enqueue_failure=True, **kwargs):
+            request = DocumentInstanceSerializer(data=instance)
+            if with_valid or instance.get("source_file_id"):
+                request.is_valid(raise_exception=True)
             if with_valid:
-                DocumentInstanceSerializer(data=instance).is_valid(raise_exception=True)
                 self.is_valid(raise_exception=True)
             knowledge_id = self.data.get("knowledge_id")
             user_id = self.data.get("user_id")
             document_paragraph_model = self.get_document_paragraph_model(knowledge_id, user_id, instance)
 
             document_model = document_paragraph_model.get("document")
+            if instance.get("source_file_id"):
+                DocumentSerializers.Batch.link_file([document_model], [request.validated_data], knowledge_id, user_id)
             paragraph_model_list = document_paragraph_model.get("paragraph_model_list")
             problem_paragraph_object_list = document_paragraph_model.get("problem_paragraph_object_list")
             problem_model_list, problem_paragraph_mapping_list = ProblemParagraphManage(
@@ -1281,10 +1293,6 @@ class DocumentSerializers(serializers.Serializer):
 
         @staticmethod
         def get_document_paragraph_model(knowledge_id, user_id, instance: Dict):
-            source_meta = {"source_file_id": instance.get("source_file_id")} if instance.get("source_file_id") else {}
-            meta = {**instance.get("meta"), **source_meta} if instance.get("meta") is not None else source_meta
-            meta = {**convert_uuid_to_str(meta), "allow_download": True}
-
             strategy = normalize_document_strategy(instance.get("doc_strategy"))
             hashes = strategy_hashes(strategy)
             paragraphs = instance.get("paragraphs", [])
@@ -1311,7 +1319,7 @@ class DocumentSerializers(serializers.Serializer):
                     "char_length": reduce(
                         lambda x, y: x + y, [len(p.get("content")) for p in normalized_paragraphs], 0
                     ),
-                    "meta": meta,
+                    "meta": build_document_meta(instance),
                     "doc_strategy": strategy,
                     "source_hash": document_source_hash(normalized_paragraphs),
                     **hashes,

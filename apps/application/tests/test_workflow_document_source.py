@@ -16,7 +16,8 @@ from application.workflow.nodes.knowledge_write_node.knowledge_write_node import
 )
 from application.workflow.nodes.tool_lib_node.tool_lib_node import ToolLibNode
 from common.utils.fork import ChildLink
-from knowledge.models import KnowledgeType
+from knowledge.models import File, FileSourceType, KnowledgeType
+from knowledge.serializers.document import DocumentSerializers
 
 
 class WorkflowDocumentSourceTests(SimpleTestCase):
@@ -26,6 +27,7 @@ class WorkflowDocumentSourceTests(SimpleTestCase):
 
     def split_and_write(self, meta, source_file_id=None):
         node = DocumentSplitNode.__new__(DocumentSplitNode)
+        node.data = {}
         node.get_parameters = MagicMock(return_value={"document_list": ["source", "document_list"]})
         node.get_workflow_parameters = MagicMock(return_value={"knowledge_id": "knowledge-id"})
         node.get_workflow_type = MagicMock(return_value=WorkflowType.KNOWLEDGE)
@@ -39,7 +41,20 @@ class WorkflowDocumentSourceTests(SimpleTestCase):
         )
         request = KnowledgeWriteParamSerializer(data=document)
         request.is_valid(raise_exception=True)
-        return get_document_paragraph_model("knowledge-id", request.data)["document"]
+        stored = get_document_paragraph_model("knowledge-id", request.data)["document"]
+        self.assertNotIn("source_file_id", stored.meta)
+        if source_file_id:
+            self.assertEqual(str(request.validated_data["source_file_id"]), source_file_id)
+            source = File(
+                id=request.validated_data["source_file_id"],
+                source_type=FileSourceType.KNOWLEDGE,
+                source_id="knowledge-id",
+            )
+            with patch.object(File, "objects") as files:
+                files.select_for_update.return_value.filter.return_value.order_by.return_value = [source]
+                DocumentSerializers.Batch.link_file([stored], [request.validated_data], "knowledge-id", None)
+            self.assertEqual(source.source_id, str(stored.id))
+        return stored
 
     def test_web_url_survives_same_title_extraction_split_and_write(self):
         node = DataSourceWebNode.__new__(DataSourceWebNode)
@@ -84,7 +99,8 @@ class WorkflowDocumentSourceTests(SimpleTestCase):
         file_id = "00000000-0000-0000-0000-000000000001"
         node.upload_knowledge_file = MagicMock(return_value=file_id)
         node.write_context = MagicMock()
-        node.execute()
+        with patch("common.utils.workflow_reference.require_workflow_tools"):
+            node.execute()
         self.assertEqual(executor.exec_code.call_count, 3)
         for call in executor.exec_code.call_args_list:
             self.assertIs(call.kwargs["execution"], node._execution)

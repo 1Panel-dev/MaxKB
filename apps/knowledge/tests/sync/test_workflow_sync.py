@@ -4,10 +4,12 @@ from unittest.mock import MagicMock, call, patch
 
 from common.auth.struct.auth import Principal
 from common.constants.authentication_type import UserType
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from knowledge.models import (
     Document,
     DocumentResourceType,
+    File,
+    FileSourceType,
     Knowledge,
     KnowledgeSyncLog,
     KnowledgeSyncStatus,
@@ -589,15 +591,21 @@ class HistoricalWorkflowSyncLogTests(SimpleTestCase):
                 self.assertEqual(self.serialize(knowledge_type=knowledge_type, skipped_count=25)["total_count"], 26)
 
 
-class WorkflowSourceFileCleanupTests(SimpleTestCase):
-    @patch("knowledge.services.workflow_sync._delete_problems_and_mappings")
-    @patch("knowledge.services.workflow_sync.QuerySet")
-    def test_cleanup_keeps_input_file_referenced_by_another_document(self, query_set, _problems):
-        from knowledge.models import File
+class WorkflowSourceFileCleanupTests(TestCase):
+    def test_cleanup_keeps_shared_input_and_ignores_foreign_metadata(self):
+        knowledge = Knowledge.objects.create(name="Workflow", type=KnowledgeType.WORKFLOW)
+        other = Knowledge.objects.create(name="Other")
+        removed = Document.objects.create(knowledge=knowledge, name="Removed", char_length=0)
+        shared = File(file_name="shared.txt", source_type=FileSourceType.DOCUMENT, source_id=str(removed.id))
+        foreign = File(file_name="other.txt", source_type=FileSourceType.KNOWLEDGE, source_id=str(other.id))
+        File.objects.bulk_create([shared, foreign])
+        retained = Document.objects.create(
+            knowledge=knowledge, name="Retained", char_length=0, meta={"source_file_id": str(shared.id)}
+        )
+        Document.objects.filter(pk=removed.pk).update(meta={"source_file_id": str(foreign.id)})
 
-        document_query, file_query = MagicMock(), MagicMock()
-        document_query.filter.return_value.values_list.side_effect = [["removed-document"], ["shared-file"]]
-        document_query.exclude.return_value.filter.return_value.values_list.return_value = ["shared-file"]
-        query_set.side_effect = lambda model: {Document: document_query, File: file_query}.get(model, MagicMock())
-        _delete_workflow_documents(["removed-document"])
-        file_query.filter.return_value.exclude.assert_called_once_with(id__in=["shared-file"])
+        _delete_workflow_documents([removed.id])
+
+        self.assertFalse(Document.objects.filter(pk=removed.pk).exists())
+        self.assertTrue(File.objects.filter(pk=shared.pk, source_id=str(retained.id)).exists())
+        self.assertTrue(File.objects.filter(pk=foreign.pk, source_id=str(other.id)).exists())

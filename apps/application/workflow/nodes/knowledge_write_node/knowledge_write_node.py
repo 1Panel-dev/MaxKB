@@ -33,7 +33,7 @@ from knowledge.models import (
     Tag,
 )
 from knowledge.serializers.common import ProblemParagraphManage, ProblemParagraphObject
-from knowledge.serializers.document import DocumentNameField, DocumentSerializers
+from knowledge.serializers.document import DocumentNameField, DocumentSerializers, build_document_meta
 from knowledge.serializers.document_strategy import DocumentStrategySerializer
 from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
@@ -91,17 +91,6 @@ class KnowledgeWriteNodeParamSerializer(serializers.Serializer):
     document_list = serializers.ListField(
         required=True, child=serializers.CharField(required=True), allow_null=True, label=_("document list")
     )
-
-
-def convert_uuid_to_str(obj):
-    if isinstance(obj, dict):
-        return {k: convert_uuid_to_str(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [convert_uuid_to_str(i) for i in obj]
-    elif isinstance(obj, uuid.UUID):
-        return str(obj)
-    else:
-        return obj
 
 
 def get_paragraph_problem_model(knowledge_id: str, document_id: str, instance: Dict):
@@ -164,10 +153,6 @@ def get_paragraph_model(document_model, paragraph_list: List):
 
 
 def get_document_paragraph_model(knowledge_id: str, instance: Dict):
-    source_meta = {"source_file_id": instance.get("source_file_id")} if instance.get("source_file_id") else {}
-    meta = {**instance.get("meta"), **source_meta} if instance.get("meta") is not None else source_meta
-    meta = {**convert_uuid_to_str(meta), "allow_download": True}
-
     strategy = normalize_document_strategy(instance.get("doc_strategy"))
     normalized_paragraphs = prepare_remote_paragraphs(
         [
@@ -186,7 +171,7 @@ def get_document_paragraph_model(knowledge_id: str, instance: Dict):
             "id": uuid.uuid7(),
             "name": instance.get("name"),
             "char_length": reduce(lambda x, y: x + y, [len(p.get("content")) for p in normalized_paragraphs], 0),
-            "meta": meta,
+            "meta": build_document_meta(instance),
             "type": instance.get("type") if instance.get("type") is not None else KnowledgeType.WORKFLOW,
             "resource_type": DocumentResourceType.DOCUMENT,
             "doc_strategy": strategy,

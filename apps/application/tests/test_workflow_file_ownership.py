@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from application.workflow.nodes.knowledge_write_node.knowledge_write_node import KnowledgeWriteNode
+from common.exception.app_exception import AppUnauthorizedFailed
 from knowledge.models import Document, File, FileSourceType, Knowledge, KnowledgeType
 from knowledge.services.workflow_sync import (
     WorkflowDocumentSyncRun,
@@ -18,6 +19,7 @@ from knowledge.services.workflow_sync import (
 class WorkflowFileOwnershipTests(TestCase):
     def setUp(self):
         self.knowledge = Knowledge.objects.create(name="Workflow sources", desc="", type=KnowledgeType.WORKFLOW)
+        self.user_id = str(uuid4())
         self.parameters = {
             "knowledge_id": str(self.knowledge.id),
             "knowledge_action_id": str(uuid4()),
@@ -33,6 +35,7 @@ class WorkflowFileOwnershipTests(TestCase):
             source_id=str(self.knowledge.id),
             storage_type="seaweedfs",
             sha256_hash=str(uuid4()),
+            meta={"user_id": self.user_id},
         )
         File.objects.bulk_create([file])
         return file
@@ -51,6 +54,24 @@ class WorkflowFileOwnershipTests(TestCase):
         self.assertEqual((file.source_type, file.source_id), (FileSourceType.DOCUMENT, str(document.id)))
         self.assertEqual(document.meta["source_file_id"], str(file.id))
 
+    def test_workflow_metadata_cannot_supply_a_source_file(self):
+        file = self.source()
+        documents, _, _ = self.node.save(
+            [{"name": "Workflow", "paragraphs": [], "meta": {"token": "remote", "source_file_id": str(file.id)}}],
+            None,
+        )
+
+        documents[0].refresh_from_db()
+        self.assertNotIn("source_file_id", documents[0].meta)
+        self.assertEqual(documents[0].meta["token"], "remote")
+        self.assertTrue(File.objects.filter(pk=file.pk, source_type=FileSourceType.KNOWLEDGE).exists())
+
+    def test_workflow_rejects_a_different_users_upload(self):
+        source = self.source(FileSourceType.TEMPORARY_120_MINUTE)
+        with self.assertRaises(AppUnauthorizedFailed):
+            self.node.save([self.document_input(source)], str(uuid4()))
+        self.assertFalse(Document.objects.filter(knowledge=self.knowledge).exists())
+
     def test_import_transfers_knowledge_and_temporary_sources_without_copying_bytes(self):
         for source_type in (
             FileSourceType.KNOWLEDGE,
@@ -61,7 +82,7 @@ class WorkflowFileOwnershipTests(TestCase):
             with self.subTest(source_type=source_type):
                 file = self.source(source_type)
                 with patch.object(File, "get_bytes") as read, patch.object(File, "save") as upload:
-                    documents, _, _ = self.node.save([self.document_input(file)], None)
+                    documents, _, _ = self.node.save([self.document_input(file)], self.user_id)
                 self.assert_owned_by(file, documents[0])
                 self.assertEqual(File.objects.filter(sha256_hash=file.sha256_hash).count(), 1)
                 read.assert_not_called()

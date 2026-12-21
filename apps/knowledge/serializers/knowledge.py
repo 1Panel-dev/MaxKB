@@ -98,7 +98,7 @@ from knowledge.serializers.common import (
     write_image,
     zip_dir,
 )
-from knowledge.serializers.document import DocumentSerializers
+from knowledge.serializers.document import DocumentInstanceSerializer, DocumentSerializers
 from knowledge.serializers.document_strategy import DocumentStrategySerializer, WebSourceURLField
 from knowledge.serializers.knowledge_model import KnowledgeModelSerializer, KnowledgeSettingsMeta
 from knowledge.serializers.knowledge_workflow import (
@@ -1269,7 +1269,10 @@ class KnowledgeSerializer(serializers.Serializer):
             paragraph_model_list = []
             problem_paragraph_object_list = []
             # 插入文档
-            for document in instance.get("documents") if "documents" in instance else []:
+            documents = instance.get("documents", [])
+            request = DocumentInstanceSerializer(many=True, data=documents)
+            request.is_valid(raise_exception=True)
+            for document in documents:
                 document_paragraph_dict_model = DocumentSerializers.Create.get_document_paragraph_model(
                     knowledge_id, self.data.get("user_id"), document
                 )
@@ -1279,6 +1282,9 @@ class KnowledgeSerializer(serializers.Serializer):
                 for problem_paragraph_object in document_paragraph_dict_model.get("problem_paragraph_object_list"):
                     problem_paragraph_object_list.append(problem_paragraph_object)
 
+            DocumentSerializers.Batch.link_file(
+                document_model_list, request.validated_data, knowledge_id, self.data["user_id"]
+            )
             problem_model_list, problem_paragraph_mapping_list = ProblemParagraphManage(
                 problem_paragraph_object_list, knowledge_id
             ).to_problem_model_list()

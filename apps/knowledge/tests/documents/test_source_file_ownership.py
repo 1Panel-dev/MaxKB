@@ -7,8 +7,10 @@ from uuid import uuid4
 from django.test import TestCase
 from PIL import Image
 
+from common.exception.app_exception import AppUnauthorizedFailed
 from knowledge.models import Document, DocumentResourceType, File, FileSourceType, Knowledge
 from knowledge.serializers.document import DocumentSerializers
+from knowledge.serializers.knowledge import KnowledgeSerializer
 from knowledge.services.document_cleanup import delete_document_data
 from knowledge.services.image_documents import ImageDocumentService
 
@@ -47,6 +49,56 @@ class DocumentSourceFileOwnershipTests(TestCase):
         self.assertEqual(file.source_type, FileSourceType.DOCUMENT)
         self.assertEqual(file.source_id, str(document.id))
         self.assertEqual(document.meta["source_file_id"], str(file.id))
+
+    def test_creation_ignores_source_references_in_metadata_without_mutating_input(self):
+        meta = {"source_file_id": str(uuid4()), "note": "keep"}
+        payload = {"name": "Manual", "meta": meta, "paragraphs": []}
+        single = self.creator.save(payload)
+        batch = self.batch.batch_save([payload])
+
+        for result in (single, batch[0]):
+            document = Document.objects.get(pk=result["id"])
+            self.assertNotIn("source_file_id", document.meta)
+            self.assertEqual(document.meta["note"], "keep")
+            self.assertTrue(document.meta["allow_download"])
+        self.assertIn("source_file_id", meta)
+
+    def test_single_creation_and_batch_import_only_bind_the_validated_upload(self):
+        for batch in (False, True):
+            with self.subTest(batch=batch):
+                source = self.source()
+                payload = {**self.document_input(source), "meta": {"source_file_id": str(uuid4()), "note": "keep"}}
+                result = self.batch.batch_save([payload])[0] if batch else self.creator.save(payload)
+                document = Document.objects.get(pk=result["id"])
+                self.assert_document_owns_file(document, source)
+                self.assertEqual(document.meta["note"], "keep")
+
+    def test_single_creation_rejects_a_source_from_another_knowledge(self):
+        source = self.source()
+        other = Knowledge.objects.create(name="Other")
+        File.objects.filter(pk=source.pk).update(source_id=str(other.pk))
+
+        with self.assertRaises(AppUnauthorizedFailed):
+            self.creator.save(self.document_input(source))
+
+        self.assertFalse(Document.objects.filter(knowledge=self.knowledge).exists())
+        self.assertTrue(File.objects.filter(pk=source.pk, source_id=str(other.pk)).exists())
+
+    def test_initial_documents_cannot_reference_another_knowledge_source(self):
+        source = self.source()
+        creator = KnowledgeSerializer.Create(data=self.scope)
+        with self.assertRaises(AppUnauthorizedFailed):
+            creator.save_base(
+                {
+                    "name": "New knowledge",
+                    "folder_id": "default",
+                    "desc": "",
+                    "embedding_model_id": str(uuid4()),
+                    "documents": [self.document_input(source)],
+                }
+            )
+        self.assertFalse(Knowledge.objects.filter(name="New knowledge").exists())
+        self.assertTrue(File.objects.filter(pk=source.pk, source_id=self.scope["knowledge_id"]).exists())
 
     def test_preview_save_transfers_the_original_file_without_copying_stored_bytes(self):
         for storage_type, loid in (("seaweedfs", None), ("pg", 123)):
