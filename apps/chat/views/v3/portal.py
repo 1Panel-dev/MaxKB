@@ -20,7 +20,6 @@ from common.utils.common import query_params_to_single_dict
 from chat.api.portal_api import PortalAPI
 from chat.serializers.portal import (
     PortalApplicationSerializer,
-    PortalCategoryQuerySerializer,
     PortalConversationQuerySerializer,
     PortalHistoricalConversationSerializer,
 )
@@ -63,22 +62,6 @@ class PortalApplicationView(APIView):
                 current_page, page_size, str(request.user.id), *get_login_type_args(request)
             )
         )
-
-
-class PortalCategoryView(APIView):
-    authentication_classes = [ChatTokenAuth]
-
-    @extend_schema(
-        methods=["GET"],
-        description=_("Get portal categories"),
-        summary=_("Get portal categories"),
-        operation_id=_("Get portal categories"),
-        parameters=None,
-        responses=PortalAPI.Category.get_response(),
-        tags=[_("V3 Chat")],  # type: ignore
-    )
-    def get(self, request: Request):
-        return result.success(PortalCategoryQuerySerializer().list(str(request.user.id), *get_login_type_args(request)))
 
 
 class PortalHistoricalConversationView(APIView):

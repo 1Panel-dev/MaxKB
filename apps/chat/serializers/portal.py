@@ -157,21 +157,31 @@ class PortalApplicationSerializer(serializers.Serializer):
             if with_valid:
                 self.is_valid(raise_exception=True)
             queryset = self.get_query_set()
-            queryset = queryset.filter(
-                id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type)
-            )
-            return page_search(
+            authorized_application_ids = self.get_authorized_application_ids(user_id, login_type, check_login_type)
+            queryset = queryset.filter(id__in=authorized_application_ids)
+            page = page_search(
                 current_page,
                 page_size,
                 queryset,
                 post_records_handler=lambda app: ApplicationResponseSerializer(app).data,
             )
-
-
-class PortalCategoryQuerySerializer(PortalApplicationAuthMixin, serializers.Serializer):
-    def list(self, user_id, login_type=None, check_login_type=True):
-        authorized_application_ids = self.get_authorized_application_ids(user_id, login_type, check_login_type)
-        return get_portal_category_tabs(authorized_application_ids)
+            category_tabs = get_portal_category_tabs(authorized_application_ids)
+            page.update(
+                {
+                    "categories": [
+                        {"id": None, "name": str(_("All")), "total": category_tabs["all_count"]},
+                        *[
+                            {
+                                "id": category["id"],
+                                "name": category["name"],
+                            }
+                            for category in category_tabs["categories"]
+                            if category["count"] > 0
+                        ],
+                    ],
+                }
+            )
+            return page
 
 
 def get_recent_chats_map(user_id, application_ids, limit=5):
@@ -204,15 +214,25 @@ class PortalHistoricalConversationSerializer(serializers.Serializer):
         name = serializers.CharField(
             required=False, allow_blank=True, label=_("Application Name"), help_text=_("Application name")
         )
+        category_id = serializers.CharField(
+            required=False,
+            allow_blank=True,
+            allow_null=True,
+            label=_("Portal category ID"),
+            help_text=_("Portal category ID"),
+        )
 
         def get_query_set(self, user_id, login_type, check_login_type=True):
             # 主表是应用：返回用户有权限访问的已发布门户应用
             queryset = on_portal_applications().filter(
                 id__in=self.get_authorized_application_ids(user_id, login_type, check_login_type)
             )
-            name = self.data.get("name")
+            name = self.validated_data.get("name")
             if name:
                 queryset = queryset.filter(name__icontains=name)
+            category_id = self.validated_data.get("category_id")
+            if category_id:
+                queryset = queryset.filter(portal_category_relations__category_id=category_id).distinct()
             return queryset.order_by("-create_time", "id")
 
         def page(self, current_page, page_size, user_id, login_type, check_login_type=True, with_valid=True):

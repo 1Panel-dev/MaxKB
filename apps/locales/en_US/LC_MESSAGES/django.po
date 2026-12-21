@@ -16832,3 +16832,7 @@ msgstr "Target portal category does not exist"
 #: apps/portal/views/category.py
 msgid "Unlink applications from a portal category"
 msgstr "Unlink applications from a portal category"
+
+#: apps/chat/serializers/portal.py
+msgid "All"
+msgstr "All"

@@ -16580,3 +16580,7 @@ msgstr "目標門戶分類不存在"
 #: apps/portal/views/category.py
 msgid "Unlink applications from a portal category"
 msgstr "取消門戶分類與智能體的關聯"
+
+#: apps/chat/serializers/portal.py
+msgid "All"
+msgstr "全部"

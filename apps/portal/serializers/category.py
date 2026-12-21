@@ -48,6 +48,7 @@ def get_category_associated_counts(category_ids=None, application_ids=None):
     return {
         str(row["portal_category_relations__category_id"]): row["count"]
         for row in queryset.values("portal_category_relations__category_id").annotate(count=Count("id"))
+        if row["portal_category_relations__category_id"] is not None
     }
 
 
