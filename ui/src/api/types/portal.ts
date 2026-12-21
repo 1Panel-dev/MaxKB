@@ -41,6 +41,17 @@ export interface PortalCategory {
   create_time: string
 }
 
+/** 门户分类关联智能体列表。 */
+export interface PortalCategoryApplication {
+  id: string
+  name: string
+  desc: string | null
+  workspace_id: string
+  workspace_name: string
+  nick_name: string
+  create_time: string
+}
+
 /** 创建门户分类。 */
 export interface PortalCategoryCreatePayload {
   names: string[]

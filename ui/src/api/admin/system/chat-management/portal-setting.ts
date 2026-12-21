@@ -1,6 +1,8 @@
+import type { ParamsPage, ResponsePage } from '../../core/types'
 import type {
   Dict,
   PortalCategory,
+  PortalCategoryApplication,
   PortalCategoryBatchDeletePayload,
   PortalCategoryCreatePayload,
   PortalCategoryCreateResult,
@@ -11,6 +13,10 @@ import type {
   PortalSettingPayload,
 } from '@/api/types'
 import { del, get, post, put } from '../../core/request'
+
+interface PortalCategoryApplicationsPayload {
+  application_ids: string[]
+}
 
 /** 获取门户基本信息与访问配置。 */
 const getPortalSetting = () => get<PortalSetting>('/portal')
@@ -43,6 +49,22 @@ const putBatchDeletePortalCategories = (categoryIds: string[]) =>
 /** 保存门户分类排序。 */
 const putPortalCategorySort = (payload: PortalCategorySortPayload) => put<PortalCategorySortPayload, boolean>('/portal/category/sort', payload)
 
+/** 获取分类已关联智能体。 */
+const getLinkedPortalCategoryApplicationsPage = (categoryId: string, page: ParamsPage, query?: Dict<unknown>) =>
+  get<ResponsePage<PortalCategoryApplication>>(`/portal/category/${categoryId}/applications/link/${page.currentPage}/${page.pageSize}`, query)
+
+/** 获取分类未关联智能体。 */
+const getUnlinkedPortalCategoryApplicationsPage = (categoryId: string, page: ParamsPage, query?: Dict<unknown>) =>
+  get<ResponsePage<PortalCategoryApplication>>(`/portal/category/${categoryId}/applications/unlink/${page.currentPage}/${page.pageSize}`, query)
+
+/** 关联分类智能体。 */
+const postLinkPortalCategoryApplications = (categoryId: string, applicationIds: string[]) =>
+  post<PortalCategoryApplicationsPayload, boolean>(`/portal/category/${categoryId}/applications/link`, { application_ids: applicationIds })
+
+/** 取消关联分类智能体。 */
+const postUnlinkPortalCategoryApplications = (categoryId: string, applicationIds: string[]) =>
+  post<PortalCategoryApplicationsPayload, boolean>(`/portal/category/${categoryId}/applications/unlink`, { application_ids: applicationIds })
+
 export default {
   getPortalSetting,
   putPortalSetting,
@@ -53,4 +75,8 @@ export default {
   deletePortalCategory,
   putBatchDeletePortalCategories,
   putPortalCategorySort,
+  getLinkedPortalCategoryApplicationsPage,
+  getUnlinkedPortalCategoryApplicationsPage,
+  postLinkPortalCategoryApplications,
+  postUnlinkPortalCategoryApplications,
 }
