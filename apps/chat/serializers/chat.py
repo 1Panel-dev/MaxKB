@@ -45,7 +45,7 @@ from application.workflow.i_node import Signal
 from application.workflow.message.aggregator import AggregationManager
 from application.workflow.message.struct.failure_content import FailureContent
 from application.workflow.file_access import root_context
-from application.workflow.message_queue import get_message_queue
+from application.workflow.message_queue import DEFAULT_TTL, get_message_queue
 from application.workflow import run_owner
 from application.workflow.nodes import get_start_node
 from application.workflow.nodes.start_node.start_node import get_default_global_variable
@@ -793,8 +793,9 @@ def interrupt_chat_record(chat_record_id: str) -> bool:
 
 # consume 桥接队列的上限：满了会反压 pump 线程，防止慢客户端把消息全堆进内存
 _BRIDGE_MAXSIZE = 1000
-# 消费上限（秒），与桥接 get 的超时保持一致的量级
-_CONSUME_TIMEOUT = 300
+# 续传的空闲上限（秒）：距上一条消息超过该时长才放弃等待，收到消息即重新计时。
+# 运行是否存活由 RunOwnerWatch 判断，这里只是兜底；不超过队列 TTL，队列过期后再等也读不到新消息
+_CONSUME_TIMEOUT = DEFAULT_TTL
 
 
 class _ResumeStopped(Exception):
