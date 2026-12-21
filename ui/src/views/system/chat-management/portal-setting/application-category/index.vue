@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, onActivated, ref } from 'vue'
+import { computed, nextTick, onActivated, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PortalCategory } from '@/api/types'
 import type { SortableChange } from '@/utils/use-sortable'
+import type { TableColumnCtx } from 'element-plus'
 import PortalSettingApi from '@/api/admin/system/chat-management/portal-setting'
+import AssociatedApplicationDrawer from './AssociatedApplicationDrawer.vue'
 import ButtonCreatePortalCategory from './components/ButtonCreatePortalCategory.vue'
 import { MsgConfirm, MsgSuccess } from '@/utils/message'
+import { datetimeFormat } from '@/utils/time'
 import { perm } from '@/permission'
 
 defineOptions({ name: 'PortalApplicationCategory' })
@@ -18,6 +21,8 @@ const loading = ref(false)
 const operationLoading = ref(false)
 const searchText = ref('')
 const categories = ref<PortalCategory[]>([])
+const associatedApplicationDrawerRef = ref<InstanceType<typeof AssociatedApplicationDrawer>>()
+const associatedApplicationDrawerMounted = ref(false)
 const selectedCategories = ref<PortalCategory[]>([])
 const categoryTableRef = ref<{ clearSelection: () => void }>()
 const filteredCategories = computed(() => {
@@ -53,8 +58,14 @@ function loadCategories() {
     })
 }
 
-function handleOpenAssociatedApplications() {
-  // TODO：关联抽屉待实现 xinxinwu
+function handleOpenAssociatedApplications(category: PortalCategory) {
+  associatedApplicationDrawerMounted.value = true
+  nextTick(() => associatedApplicationDrawerRef.value?.open(category))
+}
+
+function handleCategoryRowClick(category: PortalCategory, column: TableColumnCtx<PortalCategory> | null) {
+  if (column?.property !== 'name') return
+  handleOpenAssociatedApplications(category)
 }
 
 function handleSaveCategory(category: PortalCategory, name: string): Promise<string> {
@@ -163,21 +174,25 @@ onActivated(() => loadCategories())
       :empty-text="searchText.trim() ? t('common.empty.search') : t('portal.applicationCategory.empty', { max: MAX_CATEGORY_COUNT })"
       @selection-change="handleSelectionChange"
       @row-sort-change="handleCategorySort"
+      @row-click="handleCategoryRowClick"
     >
       <el-table-column type="selection" width="40" />
       <el-table-column prop="name" :label="t('portal.applicationCategory.categoryName')" min-width="160">
-        <template #default="{ row }: { row: PortalCategory }">
-          <!-- 快捷编辑分类 -->
-          <MkEditName v-model="row.name" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
+        <template #default="{ row }">
+          <!-- 点击名称查看关联智能体，编辑按钮修改分类名称 -->
+          <MkEditName v-model="row.name" class="cursor-pointer" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
         </template>
       </el-table-column>
-      <el-table-column prop="associated_count" :label="t('portal.applicationCategory.relatedApplications')" min-width="240">
+      <el-table-column prop="associated_count" :label="t('portal.applicationCategory.relatedApplications')">
         <template #default="{ row }">
           <!-- 查看分类关联智能体 -->
-          <el-button type="primary" link class="mk-link" @click="handleOpenAssociatedApplications">
+          <el-button type="primary" link class="mk-link" @click="handleOpenAssociatedApplications(row)">
             {{ row.associated_count }}
           </el-button>
         </template>
+      </el-table-column>
+      <el-table-column prop="create_time" :label="t('common.labels.createTime')">
+        <template #default="{ row }">{{ datetimeFormat(row.create_time) }}</template>
       </el-table-column>
       <el-table-column :label="t('common.labels.operation')" width="100" fixed="right">
         <template #default="{ row }">
@@ -196,5 +211,11 @@ onActivated(() => loadCategories())
         </el-button>
       </template>
     </MkTable>
+    <AssociatedApplicationDrawer
+      v-if="associatedApplicationDrawerMounted"
+      ref="associatedApplicationDrawerRef"
+      @refresh="loadCategories"
+      @closed="associatedApplicationDrawerMounted = false"
+    />
   </div>
 </template>

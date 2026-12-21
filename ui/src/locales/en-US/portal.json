@@ -5,6 +5,8 @@
     "title": "Agent categories",
     "categoryName": "Category",
     "relatedApplications": "Related agents",
+    "unrelatedApplications": "Unrelated agents",
+    "associationTitle": "Category: {name}",
     "createCategory": "Create category",
     "batchPlaceholder": "Enter categories, one per line, up to 20 categories in total",
     "createSuccess": "Created {count} categories successfully | Created {count} category successfully | Created {count} categories successfully",

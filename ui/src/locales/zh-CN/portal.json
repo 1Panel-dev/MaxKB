@@ -5,6 +5,8 @@
     "title": "智能体分类",
     "categoryName": "分类",
     "relatedApplications": "已关联智能体",
+    "unrelatedApplications": "未关联智能体",
+    "associationTitle": "分类：{name}",
     "createCategory": "创建分类",
     "batchPlaceholder": "请输入分类，一行一个，限制最多20个分类",
     "createSuccess": "创建成功 {count} 条",

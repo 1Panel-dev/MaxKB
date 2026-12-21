@@ -162,8 +162,13 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 POST 提交 `{ names: string[] }`，返回 `created_count`、`skipped_count`；名称去首尾空格且长度为 1–64。
 PUT `/portal/category/{id}` 提交 `{ name }`，DELETE 同路径删除分类；两者返回 boolean。
 PUT `/portal/category/sort` 提交 `category_id`、`target_category_id`、`position: 'before' | 'after'`，返回 boolean。
-分类总数上限要求为 20；当前后台仅限制单次创建数量，总量校验仍待后台补齐。
+分类总数上限为 20，由后台校验。
 批量删除 PUT `/portal/category/batch_delete`，提交 `{ id_list: string[] }`，返回 boolean；ID 数组非空，最多 20 项。
+
+分类智能体 GET `/portal/category/{id}/applications/{link|unlink}/{current_page}/{page_size}` 查询已关联／未关联列表，
+返回 `ResponsePage<PortalCategoryApplication>`；仅包含已发布且已上架的智能体，筛选传 `name`、`create_user`（用户 ID）、`workspace_ids`（ID 数组的 JSON 字符串）。
+POST `/portal/category/{id}/applications/{link|unlink}` 关联／取消关联，单个与批量共用 `{ application_ids: string[] }`，
+最多 100 个 ID，返回 boolean；关联不改变上架状态。
 
 ### 当前账号语言
 
