@@ -33,6 +33,7 @@ class AccessTokenEditSerializer(serializers.Serializer):
     )
     show_source = serializers.BooleanField(required=False, label=_("Whether to display knowledge sources"))
     show_exec = serializers.BooleanField(required=False, label=_("Display execution details"))
+    show_login_button = serializers.BooleanField(required=False, label=_("Show login button"))
     enable_api_key = serializers.BooleanField(required=False, label=_("Enable API key"))
     authentication = serializers.BooleanField(default=False, label="Do you need authentication")
 
@@ -63,7 +64,15 @@ class AccessTokenSerializer(serializers.Serializer):
         if validated_data.get("access_token_reset"):
             application_access_token.access_token = hashlib.md5(str(uuid.uuid7()).encode()).hexdigest()[8:24]
 
-        for field in ("access_num", "white_active", "white_list", "show_source", "show_exec", "enable_api_key"):
+        for field in (
+            "access_num",
+            "white_active",
+            "white_list",
+            "show_source",
+            "show_exec",
+            "show_login_button",
+            "enable_api_key",
+        ):
             value = validated_data.get(field)
             if value is not None:
                 setattr(application_access_token, field, value)
@@ -127,6 +136,7 @@ class AccessTokenSerializer(serializers.Serializer):
             "white_list": application_access_token.white_list,
             "show_source": application_access_token.show_source,
             "show_exec": application_access_token.show_exec,
+            "show_login_button": application_access_token.show_login_button,
             "enable_api_key": application_access_token.enable_api_key,
             **other,
         }

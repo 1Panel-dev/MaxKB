@@ -7,6 +7,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 from application.models import Application, ApplicationAccessToken, ApplicationFolder
+from application.serializers.application_access_token import AccessTokenSerializer
 from chat.serializers.chat_authentication import ChatAuthProfileSerializer
 from chat.views.v3.chat import (
     AnonymousAuthentication,
@@ -136,7 +137,7 @@ class BaseAuthViewTest(SimpleTestCase):
 
 class ChatUserAccessTokenSourceTest(TestCase):
     def setUp(self):
-        self.folder = ApplicationFolder.objects.create(id="default", name="Default")
+        self.folder = ApplicationFolder.objects.create(id="chat-auth", name="Chat auth")
         self.application = Application.objects.create(name="OIDC application", folder=self.folder)
         ApplicationAccessToken.objects.create(
             application=self.application,
@@ -201,6 +202,24 @@ class ChatUserAccessTokenSourceTest(TestCase):
 
         with self.assertRaises(AppApiException):
             ChatUserAccessTokenSerializer.create_token_and_cache("application-access-token", self.user)
+
+    def test_login_button_visibility_is_independent_of_authentication(self):
+        access = AccessTokenSerializer(data={"application_id": self.application.id})
+        self.assertFalse(access.one()["show_login_button"])
+
+        config = access.edit({"authentication": False, "show_login_button": True})
+        self.assertTrue(config["show_login_button"])
+        with (
+            patch("chat.serializers.chat_authentication.DatabaseModelManage.get_model", return_value=None),
+            patch("chat.serializers.chat_authentication.get_key_pair_by_sql", return_value={"key": "rsa-key"}),
+        ):
+            profile = ChatAuthProfileSerializer(data={"access_token": config["access_token"]}).profile()
+
+        self.assertFalse(profile["enable_auth"])
+        self.assertTrue(profile["meta"]["show_login_button"])
+        self.assertTrue(access.edit({"authentication": True})["authentication"])
+        self.assertTrue(access.edit({"authentication": False})["show_login_button"])
+        self.assertFalse(access.edit({"show_login_button": False})["show_login_button"])
 
     def test_auth_profile_returns_configured_default_login_method(self):
         ApplicationAccessToken.objects.filter(application=self.application).update(

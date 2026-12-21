@@ -110,6 +110,7 @@ class ChatAuthProfileSerializer(serializers.Serializer):
                 "application_name": application_access_token.application.name,
                 "application_id": str(application_access_token.application_id),
                 "is_publish": application_access_token.application.is_publish,
+                "show_login_button": application_access_token.show_login_button,
             },
         }
 

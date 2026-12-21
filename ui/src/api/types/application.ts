@@ -67,6 +67,7 @@ export interface ApplicationAccessToken extends Partial<ApplicationDisplaySettin
   white_active: boolean
   white_list: string[]
   authentication?: boolean
+  show_login_button?: boolean
   authentication_value?: ApplicationAuthenticationConfig | null
 }
 
@@ -80,6 +81,7 @@ export interface ApplicationAccessTokenPayload {
   white_active?: boolean
   white_list?: string[]
   authentication?: boolean
+  show_login_button?: boolean
   authentication_value?: ApplicationAuthenticationConfig
 }
 

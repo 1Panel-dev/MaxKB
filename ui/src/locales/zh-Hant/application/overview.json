@@ -19,6 +19,8 @@
       "perDay": "次/天",
       "authentication": "身份認證",
       "authenticationHint": "開啟後，僅允許授權的對話用戶登錄當前智能體",
+      "loginButton": "登錄按鈕",
+      "loginButtonHint": "開啟後，未登錄用戶可在對話側欄中主動登錄",
       "whitelist": "嵌入白名單",
       "whitelistPlaceholder": "請輸入允許嵌入第三方的源地址，一行一個，如："
     },

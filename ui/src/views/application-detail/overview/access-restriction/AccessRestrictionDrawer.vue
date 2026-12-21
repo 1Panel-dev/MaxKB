@@ -28,6 +28,7 @@ const form = reactive({
   authentication_value: {} as ApplicationAuthenticationConfig,
   access_num: 100,
   authentication: false,
+  show_login_button: false,
   white_active: false,
   white_list: '',
 })
@@ -61,6 +62,7 @@ function loadAccessRestriction() {
         authentication_value: cloneDeep(config.authentication_value ?? {}),
         access_num: config.access_num,
         authentication: config.authentication ?? false,
+        show_login_button: config.show_login_button ?? false,
         white_active: config.white_active,
         white_list: config.white_list?.join('\n') ?? '',
       })
@@ -102,6 +104,7 @@ function handleSave() {
       authentication: form.authentication,
       authentication_value: cloneDeep(form.authentication_value),
     }
+    if (!form.authentication) payload.show_login_button = form.show_login_button
     loading.value = true
     return resourceApi.application
       .putAccessToken(applicationId.value, payload)
@@ -156,6 +159,18 @@ onMounted(loadAccessRestriction)
           </template>
           <!-- 设置身份认证 -->
           <el-switch v-model="form.authentication" />
+        </el-form-item>
+        <el-form-item v-if="!form.authentication">
+          <template #label>
+            <span class="flex-align-center gap-1">
+              {{ t('application.overview.accessRestriction.loginButton') }}
+              <MkTooltip placement="right" :content="t('application.overview.accessRestriction.loginButtonHint')">
+                <MkIcon name="icon_info_outlined" class="text-N600!" />
+              </MkTooltip>
+            </span>
+          </template>
+          <!-- 设置匿名访问时是否显示登录按钮 -->
+          <el-switch v-model="form.show_login_button" />
         </el-form-item>
         <template v-if="(auth.isPE || auth.isEE) && form.authentication">
           <el-form-item :label="t('auth.loginSettings.method.label')" prop="authentication_value.login_value">
