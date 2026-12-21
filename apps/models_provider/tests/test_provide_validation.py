@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from common.exception.app_exception import BadRequest400
 from common.utils.rsa_util import rsa_long_encrypt
+from models_provider.constants.model_provider_constants import ModelProvideConstants
 from models_provider.models import Model
 from models_provider.views.provide import Provide
 
@@ -21,6 +22,37 @@ class ProvideParameterValidationTests(SimpleTestCase):
     def test_model_type_list_requires_provider(self):
         with self.assertRaises(BadRequest400):
             Provide.ModelTypeList().get(request_with_params())
+
+    def test_provider_list_filters_without_instantiating_providers(self):
+        with patch.object(
+            type(ModelProvideConstants),
+            "__getitem__",
+            side_effect=AssertionError("provider implementations should not be loaded"),
+        ):
+            response = Provide().get(request_with_params(model_type="EMBEDDING"))
+
+        providers = json.loads(response.content)["data"]
+        self.assertEqual(
+            [
+                "model_azure_provider",
+                "model_qianfan_provider",
+                "model_ollama_provider",
+                "model_openai_provider",
+                "model_docker_ai_provider",
+                "model_xf_provider",
+                "model_gemini_provider",
+                "model_volcanic_engine_provider",
+                "model_tencent_provider",
+                "model_aws_bedrock_provider",
+                "model_local_provider",
+                "model_xinference_provider",
+                "model_vllm_provider",
+                "aliyun_bai_lian_model_provider",
+                "model_siliconCloud_provider",
+                "model_regolo_provider",
+            ],
+            [provider["provider"] for provider in providers],
+        )
 
     def test_model_params_form_requires_all_query_parameters(self):
         request = request_with_params(provider="model_openai_provider", model_type="LLM")

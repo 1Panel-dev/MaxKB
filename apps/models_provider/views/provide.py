@@ -2,23 +2,18 @@
 
 
 from common import result
-from common.auth.authentication import get_is_permissions
-from common.auth.constants.permission_constants import PermissionConstants
-from common.auth.constants.role_constants import RoleConstants
 from common.result import ResultStringSerializer
 from common.auth import TokenAuth
-from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from models_provider.api.provide import ProvideApi
 from models_provider.constants.model_provider_constants import ModelProvideConstants
-from models_provider.models import Model
 from models_provider.serializers.model_serializer import get_default_model_params_setting
 from models_provider.tools import cache_base_model_list, get_cached_base_model_list, restore_model_credential
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
-from common.exception.app_exception import AppUnauthorizedFailed, BadRequest400
+from common.exception.app_exception import BadRequest400
 
 
 def _require_query_params(query_params, names):
@@ -81,20 +76,7 @@ class Provide(APIView):
     def get(self, request: Request):
         model_type = request.query_params.get("model_type")
         if model_type:
-            providers = []
-            for key in ModelProvideConstants.__members__:
-                if (
-                    len(
-                        [
-                            item
-                            for item in ModelProvideConstants[key].get_model_type_list()
-                            if item["value"] == model_type
-                        ]
-                    )
-                    > 0
-                ):
-                    providers.append(ModelProvideConstants[key].get_model_provide_info().to_dict())
-            return result.success(providers)
+            return result.success(ModelProvideConstants.get_provider_info_list(model_type))
         return result.success(ModelProvideConstants.get_provider_info_list())
 
     class ModelTypeList(APIView):
