@@ -742,7 +742,10 @@ def build_workflow(application):
     ## 未查询到知识库ai 回复
     data["nodes"][10]["properties"]["node_data"]["model_id"] = model_id
     data["nodes"][10]["properties"]["node_data"]["model_params_setting"] = model_params_setting
-    data["nodes"][10]["properties"]["node_data"]["prompt"] = model_setting.get("no_references_prompt").replace(
+    no_references_prompt = model_setting.get("no_references_prompt")
+    if no_references_prompt is None:
+        no_references_prompt = "{question}"
+    data["nodes"][10]["properties"]["node_data"]["prompt"] = no_references_prompt.replace(
         "{question}", "{{开始.question}}"
     )
     data["nodes"][10]["properties"]["node_data"]["system"] = system_prompt
