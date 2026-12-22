@@ -9,6 +9,7 @@ import type { ShapeItem } from '@/workflow-canvas/types'
 import type { BaseNodeModel, GraphModel } from '@logicflow/core'
 import AppEdge from '@/workflow-canvas/core/edge/index'
 import LoopEdge from '@/workflow-canvas/core/edge/loop-edge'
+import { useCanvasHistory } from '@/workflow-canvas/core/history'
 import { initDefaultShortcut } from '@/workflow-canvas/core/shortcut'
 import { disconnectByFlow } from '@/workflow-canvas/core/teleport'
 import { KnowledgeWorkFlowInstance, WorkFlowInstance } from '@/workflow-canvas/core/validate'
@@ -29,12 +30,14 @@ const modelParamsForm = inject<(modelId: string) => unknown>('getModelParamsForm
 
 const containerRef = useTemplateRef<HTMLDivElement>('containerRef')
 const lf = shallowRef<LogicFlow | null>(null)
+const { historyEvents, startHistory } = useCanvasHistory(lf)
 
 const nodeModules = import.meta.glob<{ default: LogicFlow.RegisterConfig }>('../*/index.ts', { eager: true })
 
 function nestedStartDrag(shapeItem: ShapeItem, event?: PointerEvent) {
   const lfInstance = lf.value
   if (!lfInstance) return
+  startHistory()
   if (shapeItem.type) {
     lfInstance.dnd.startDrag({ type: shapeItem.type as string, properties: cloneDeep(shapeItem.properties ?? {}) })
     if (event) {
@@ -90,6 +93,7 @@ const validate = () => {
 }
 
 const loopLayout = () => {
+  startHistory()
   const extension = lf.value?.extension as { dagre?: { layout?: () => unknown } } | undefined
   return extension?.dagre?.layout?.()
 }
@@ -106,6 +110,7 @@ const renderGraphData = (data?: LogicFlow.GraphConfigData) => {
     adjustNodePosition: true,
     background: { background: '#f5f6f7' },
     grid: { size: 20, type: 'dot', config: { color: '#DEE0E3', thickness: 1 } },
+    history: false,
     keyboard: { enabled: true },
     isSilentMode: resourceScope === 'workspace-shared',
     container,
@@ -200,7 +205,10 @@ onMounted(() => {
   set(model, 'validate', validate)
   set(model, 'loopLayout', loopLayout)
   // 供工作流 AI 生成按循环节点 id 定位循环体画布
-  set(model, 'getLoopLogicFlow', () => lf.value)
+  set(model, 'getLoopLogicFlow', () => {
+    startHistory()
+    return lf.value
+  })
 })
 
 onUnmounted(() => {
@@ -217,6 +225,7 @@ onUnmounted(() => {
     <div
       ref="containerRef"
       class="h-full w-full"
+      v-bind="historyEvents"
       @wheel.stop
       @mousedown.stop
       @click.stop

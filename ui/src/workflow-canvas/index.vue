@@ -10,6 +10,7 @@ import type { ShapeItem } from '@/workflow-canvas/types'
 import type { GraphModel } from '@logicflow/core'
 import AppEdge from '@/workflow-canvas/core/edge/index'
 import LoopEdge from '@/workflow-canvas/core/edge/loop-edge'
+import { useCanvasHistory } from '@/workflow-canvas/core/history'
 import { initDefaultShortcut } from '@/workflow-canvas/core/shortcut'
 import { disconnectAll, disconnectByFlow, getTeleport } from '@/workflow-canvas/core/teleport'
 import { validateWorkflow } from '@/workflow-canvas/core/validate'
@@ -42,6 +43,7 @@ const nodeModules = import.meta.glob<{ default: LogicFlow.RegisterConfig }>('./n
 
 const TeleportContainer = getTeleport()
 const lf = shallowRef<LogicFlow>()
+const { historyEvents, startHistory } = useCanvasHistory(lf)
 const containerRef = useTemplateRef<HTMLDivElement>('containerRef')
 const flowId = ref('')
 
@@ -71,6 +73,7 @@ function renderGraphData(data: LogicFlow.GraphConfigData = props.data ?? {}) {
     adjustNodePosition: true,
     background: { background: '#f5f6f7' },
     grid: { size: 20, type: 'dot', config: { color: '#DEE0E3', thickness: 1 } },
+    history: false,
     keyboard: { enabled: true },
     isSilentMode: isReadOnly,
     container,
@@ -166,6 +169,7 @@ function validate() {
 
 function onmousedown(shapeItem: ShapeItem, event?: PointerEvent) {
   if (!lf.value) return
+  startHistory()
 
   if (shapeItem.type) {
     lf.value.dnd.startDrag({ type: shapeItem.type, properties: cloneDeep(shapeItem.properties ?? {}) })
@@ -186,6 +190,7 @@ function onmousedown(shapeItem: ShapeItem, event?: PointerEvent) {
 
 function addNode(shapeItem: ShapeItem) {
   if (!lf.value) return
+  startHistory()
   lf.value.clearSelectElements()
   const containerRect = lf.value.container.getBoundingClientRect()
   const { canvasOverlayPosition } = lf.value.getPointByClient(
@@ -204,6 +209,7 @@ function addNode(shapeItem: ShapeItem) {
 }
 
 function clearGraphData() {
+  startHistory()
   lf.value?.clearData()
 }
 
@@ -220,6 +226,7 @@ onBeforeUnmount(() => {
 })
 
 function getLogicFlow() {
+  startHistory()
   return lf.value
 }
 
@@ -227,7 +234,7 @@ defineExpose({ onmousedown, validate, getGraphData, addNode, clearGraphData, ren
 </script>
 
 <template>
-  <div class="relative h-full w-full">
+  <div class="relative h-full w-full" v-bind="historyEvents">
     <div id="graph" ref="containerRef" class="h-full w-full" />
     <!-- 辅助工具栏 -->
     <TeleportContainer :flow-id="flowId" />

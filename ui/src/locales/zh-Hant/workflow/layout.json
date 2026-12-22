@@ -1,6 +1,8 @@
 {
   "layout": {
     "noResults": "無結果",
+    "undo": "復原",
+    "redo": "重做",
     "zoomOut": "縮小",
     "zoomIn": "放大",
     "fitView": "適應",
