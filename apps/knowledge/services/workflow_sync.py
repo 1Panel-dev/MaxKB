@@ -11,7 +11,6 @@ from knowledge.models import (
     Document,
     DocumentResourceType,
     DocumentTag,
-    Embedding,
     File,
     FileSourceType,
     Knowledge,
@@ -28,6 +27,7 @@ from knowledge.services.incremental_sync import IncrementalDocumentSync, prepare
 from knowledge.services.paragraph_assets import defer_visual_assets, sync_paragraph_assets
 from knowledge.services.paragraph_files import bind_paragraph_image_files
 from knowledge.services.workflow_sync_source import DOCUMENT_IDENTITY_FIELDS
+from knowledge.task.embedding import delete_embedding_by_document_list, delete_embedding_by_paragraph_ids
 from knowledge.models.knowledge_action import KnowledgeAction, State
 from ops import celery_app
 
@@ -76,7 +76,7 @@ def _delete_workflow_documents(document_ids) -> list[str]:
         return []
     paragraph_ids = list(QuerySet(Paragraph).filter(document_id__in=existing_ids).values_list("id", flat=True))
     _delete_problems_and_mappings(paragraph_ids)
-    QuerySet(Embedding).filter(document_id__in=existing_ids).delete()
+    delete_embedding_by_document_list(existing_ids)
     QuerySet(Paragraph).filter(id__in=paragraph_ids).delete()
     for knowledge_id, owned_ids in by_knowledge.items():
         release_document_files(owned_ids, knowledge_id=knowledge_id)
@@ -254,7 +254,7 @@ def merge_workflow_incremental_snapshot(
                 assets = sync_paragraph_assets(changed_paragraphs, old_document.visual_strategy_hash)
                 defer_visual_assets(assets, new_document.doc_strategy)
                 if result.disabled_ids:
-                    QuerySet(Embedding).filter(paragraph_id__in=result.disabled_ids).delete()
+                    delete_embedding_by_paragraph_ids(result.disabled_ids)
 
                 old_document.name = new_document.name
                 old_document.meta = {**(old_document.meta or {}), **(new_document.meta or {})}

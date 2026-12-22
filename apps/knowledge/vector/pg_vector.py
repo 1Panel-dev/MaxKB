@@ -30,10 +30,8 @@ from maxkb.conf import PROJECT_DIR
 
 
 class PGVector(BaseVectorStore):
-    def delete_by_source_ids(self, source_ids: List[str], source_type: str):
-        if len(source_ids) == 0:
-            return
-        QuerySet(Embedding).filter(source_id__in=source_ids, source_type=source_type).delete()
+    def _delete_by_filter(self, filter_kwargs: Dict):
+        Embedding.objects.filter(**filter_kwargs).delete()
 
     def update_by_source_ids(self, source_ids: List[str], instance: Dict):
         QuerySet(Embedding).filter(source_id__in=source_ids).update(**instance)
@@ -50,8 +48,11 @@ class PGVector(BaseVectorStore):
         sql = f"SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'embedding' AND indexname = 'embedding_hnsw_idx_{knowledge_id}'"
         index = sql_execute(sql, [])
         if not index:
-            sql = f"SELECT vector_dims(embedding) AS dims FROM embedding WHERE knowledge_id = '{knowledge_id}' LIMIT 1"
-            result = sql_execute(sql, [])
+            sql = (
+                "SELECT vector_dims(embedding) AS dims FROM embedding "
+                "WHERE knowledge_id = %s AND embedding IS NOT NULL LIMIT 1"
+            )
+            result = sql_execute(sql, [knowledge_id])
             if len(result) == 0:
                 return
             dims = result[0]["dims"]
@@ -135,8 +136,12 @@ class PGVector(BaseVectorStore):
             for index in range(0, len(texts))
         ]
         if not is_the_task_interrupted():
-            QuerySet(Embedding).bulk_create(embedding_list) if len(embedding_list) > 0 else None
+            self.save_embeddings(embedding_list)
         return True
+
+    def save_embeddings(self, rows: list[Embedding]) -> None:
+        if rows:
+            Embedding.objects.bulk_create(rows)
 
     def hit_test(
         self,

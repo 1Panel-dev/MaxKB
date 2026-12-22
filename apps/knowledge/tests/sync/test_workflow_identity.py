@@ -202,9 +202,9 @@ class WorkflowDocumentIdentityTests(SimpleTestCase):
         filter_authorized_ids.assert_called_once()
         tool_filter.assert_called_once_with(id__in=[], is_active=True)
 
-    @patch("knowledge.services.paragraph_assets.Embedding.objects.bulk_create")
+    @patch("knowledge.services.paragraph_assets.VectorStore.get_embedding_vector")
     @patch("knowledge.services.paragraph_assets.ParagraphAsset.objects.select_related")
-    def test_text_only_embedding_model_indexes_image_description(self, select_related, bulk_create):
+    def test_text_only_embedding_model_indexes_image_description(self, select_related, get_store):
         asset = MagicMock(spec=ParagraphAsset)
         asset.id = "00000000-0000-0000-0000-000000000001"
         asset.knowledge_id = "00000000-0000-0000-0000-000000000002"
@@ -225,13 +225,13 @@ class WorkflowDocumentIdentityTests(SimpleTestCase):
         self.assertEqual(count, 2)
         embedding_model.embed_documents.assert_called_once_with(["chart\nrevenue 100\nan upward trend", "chart"])
         embedding_model.embed_images.assert_not_called()
-        row = bulk_create.call_args.args[0][0]
+        row = get_store.return_value.save_embeddings.call_args.args[0][0]
         self.assertEqual(row.meta["unit_type"], "text")
         self.assertEqual(row.meta["content_type"], "image_description")
 
-    @patch("knowledge.services.paragraph_assets.Embedding.objects.bulk_create")
+    @patch("knowledge.services.paragraph_assets.VectorStore.get_embedding_vector")
     @patch("knowledge.services.paragraph_assets.ParagraphAsset.objects.select_related")
-    def test_rejects_incomplete_image_embedding_result(self, select_related, bulk_create):
+    def test_rejects_incomplete_image_embedding_result(self, select_related, get_store):
         asset = MagicMock(spec=ParagraphAsset)
         asset.id = "00000000-0000-0000-0000-000000000001"
         asset.knowledge_id = "00000000-0000-0000-0000-000000000002"
@@ -252,4 +252,4 @@ class WorkflowDocumentIdentityTests(SimpleTestCase):
         with self.assertRaises(AppApiException):
             embed_paragraph_assets([asset.paragraph_id], embedding_model)
 
-        bulk_create.assert_not_called()
+        get_store.return_value.save_embeddings.assert_not_called()
