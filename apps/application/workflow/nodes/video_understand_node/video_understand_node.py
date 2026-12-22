@@ -88,14 +88,11 @@ class VideoUnderstandNode(INode):
         model_setting = node_params.get("model_setting")
 
         workflow_type = self.get_workflow_type()
+        workspace_id = workflow_params.get("workspace_id")
         if workflow_type in (WorkflowType.KNOWLEDGE, WorkflowType.TOOL):
             history_chat_record = []
-            chat_id = None
-            workspace_id = workflow_params.get("workspace_id")
         else:
             history_chat_record = workflow_params.get("history_chat_record", [])
-            chat_id = workflow_params.get("chat_id")
-            workspace_id = workflow_params.get("workspace_id")
 
         if model_setting is None:
             model_setting = {

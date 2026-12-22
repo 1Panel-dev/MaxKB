@@ -6,41 +6,37 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from django.test import SimpleTestCase
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 
-from application.workflow.common import CancelledException, WorkflowType
+from application.workflow.common import CancelledException, Node, Workflow, WorkflowType, get_node_parameters
 from application.workflow.message.aggregator import AggregationManager
 from application.workflow.message.struct.text_content import TextContent
 from application.workflow.message.struct.tool_content import ToolContent
 from application.workflow.nodes.ai_chat_node import agent as agent_module
 from application.workflow.nodes.ai_chat_node.ai_chat_node import AIChatNode
 from application.workflow.status import Status
+from application.workflow.workflow_manage import WorkflowManage
+from common.config.tokenizer_manage_config import TokenizerManage
 
 
 class AIChatToolOutputTests(SimpleTestCase):
     def test_cancelled_agent_persists_partial_answer_and_token_counts(self):
-        node = self._new_node(mock_final_context=False)
-        node.async_runner.cancel_event.is_set.return_value = True
+        node = self._new_node()
         error = CancelledException()
 
-        module = "application.workflow.nodes.ai_chat_node.ai_chat_node"
-        with (
-            patch(f"{module}.count_local_tokens", return_value=(4, 2)) as count_local_tokens,
-            self.assertRaises(CancelledException) as raised,
-        ):
-            self._run_messages(
-                [AIMessageChunk(content="partial answer")],
-                node=node,
-                complete_error=error,
-            )
+        def emit(on_next):
+            on_next(AIMessageChunk(content="partial answer"))
+            node.cancel()
+
+        with self.assertRaises(CancelledException) as raised:
+            self._run_messages(node=node, emit=emit, complete_error=error)
 
         self.assertIs(raised.exception, error)
         self.assertEqual((node.data["message_tokens"], node.data["answer_tokens"]), (4, 2))
         self.assertEqual(node.data["reasoning_content"], "")
-        self.assertEqual(node.write_context.call_args.args, ("answer", "partial answer"))
-        count_local_tokens.assert_called_once_with([], "partial answer")
+        self.assertEqual(node.get_context("answer"), "partial answer")
 
     def test_model_content_blocks_and_complete_tool_calls_preserve_answer_and_history(self):
         for message_type in (AIMessage, AIMessageChunk):
@@ -58,30 +54,35 @@ class AIChatToolOutputTests(SimpleTestCase):
                     [message, ToolMessage(content="晴", tool_call_id="call_city", name="lookup")]
                 )
                 self.assertEqual("".join(item.content for item in output if isinstance(item, TextContent)), "你好")
-                self.assertEqual(node._write_final_context.call_args.args[3], "你好")
+                self.assertEqual(node.get_context("answer"), "你好")
                 cards = [item for item in output if isinstance(item, ToolContent)]
                 self.assertEqual(len(cards), 2)
                 self.assertEqual(json.loads(cards[0].arguments), {"city": "上海"})
                 self.assertEqual(cards[1].content, "晴")
                 self.assertEqual(message.model_dump(), before)
 
-    def _new_node(self, *, mock_final_context=True):
-        node = AIChatNode.__new__(AIChatNode)
-        node.async_runner = MagicMock()
-        node.get_workflow_parameters = MagicMock(return_value={"application_id": "application"})
-        node.get_node_id = MagicMock(return_value="ai")
-        node.get_node_name = MagicMock(return_value="AI")
-        node._check_cancelled = MagicMock()
-        node.write = MagicMock()
-        if mock_final_context:
-            node._write_final_context = MagicMock()
-        else:
-            node.data = {}
-            node.write_context = MagicMock()
-        return node
+    def _new_node(self, *, enabled=True):
+        params = {
+            "model_id": "model",
+            "model_params_setting": {},
+            "system": "system",
+            "prompt": "question",
+            "is_result": True,
+            "mcp_servers": '{"test": {"transport": "streamable_http", "url": "https://example.invalid/mcp"}}',
+            "mcp_output_enable": enabled,
+        }
+        node = Node("ai", AIChatNode.type, 0, 0, {"stepName": "AI", "node_data": params})
+        manager = WorkflowManage(
+            Workflow([node], []),
+            {"application_id": "application", "chat_id": "chat", "workspace_id": "workspace"},
+            WorkflowType.APPLICATION,
+            MagicMock(),
+            lambda _, manager: AIChatNode(node, manager, get_node_parameters),
+        )
+        return manager.start_node
 
     def _run_messages(self, messages=(), *, enabled=True, emit=None, node=None, complete_error=None):
-        node = node or self._new_node()
+        node = node or self._new_node(enabled=enabled)
 
         def run_agent(_model, _system, _messages, _servers, callback, *_args, **_kwargs):
             if emit:
@@ -93,32 +94,13 @@ class AIChatToolOutputTests(SimpleTestCase):
 
         module = "application.workflow.nodes.ai_chat_node.ai_chat_node"
         with (
-            patch(f"{module}.get_tool_tools", return_value=[]),
-            patch(f"{module}.get_application_tools", return_value=[]),
-            patch(f"{module}.get_mcp_servers", return_value={}),
-            patch(f"{module}.ToolExecutor"),
-            patch(f"{module}.create_agent", side_effect=run_agent),
+            patch(f"{module}.get_model_instance_by_model_workspace_id"),
+            patch(f"{module}.create_agent", side_effect=run_agent) as create_agent,
+            patch.object(TokenizerManage, "get_tokenizer", return_value=SimpleNamespace(encode=str.split)),
         ):
-            handled = node._handle_mcp(
-                mcp_source="custom",
-                mcp_servers="{}",
-                mcp_tool_id=None,
-                mcp_tool_ids=[],
-                tool_ids=[],
-                application_ids=[],
-                skill_tool_ids=["skill"],
-                mcp_output_enable=enabled,
-                chat_model=MagicMock(),
-                system_prompt=SystemMessage(content="system"),
-                message_list=[],
-                question=HumanMessage(content="question"),
-                chat_id="chat",
-                workspace_id="workspace",
-                workflow_type=WorkflowType.APPLICATION,
-                is_result=True,
-            )
-        self.assertTrue(handled)
-        return node, [call.args[0] for call in node.write.call_args_list]
+            node.execute()
+        create_agent.assert_called_once()
+        return node, [call.args[1] for call in node.workflow_manage.call_back.on_next.call_args_list]
 
     def _display(self, content):
         message = ToolMessage(content=content, tool_call_id="call_tool", name="tool")
@@ -129,7 +111,7 @@ class AIChatToolOutputTests(SimpleTestCase):
         self.assertEqual(cards[0].status, Status.SUCCESS)
         self.assertIsInstance(cards[0].content, str)
         self.assertEqual(message.model_dump(), before)
-        self.assertEqual(node._write_final_context.call_args.args[3], "")
+        self.assertEqual(node.get_context("answer"), "")
         return cards[0]
 
     def test_plain_text_and_json_results_remain_strings_in_cards(self):
@@ -301,7 +283,7 @@ class AIChatToolOutputTests(SimpleTestCase):
         for enabled in (True, False):
             with self.subTest(enabled=enabled):
                 node, output = self._run_messages(enabled=enabled, emit=emit)
-                self.assertEqual(node._write_final_context.call_args.args[3], ordinary.content + "; done")
+                self.assertEqual(node.get_context("answer"), ordinary.content + "; done")
                 self.assertEqual("".join(item.content for item in output), ordinary.content + "; done")
                 self.assertFalse(any(isinstance(item, ToolContent) for item in output))
 
@@ -370,19 +352,24 @@ class AIChatToolOutputTests(SimpleTestCase):
                 node, output = self._run_messages(
                     [
                         AIMessageChunk(
+                            id="first",
                             content="before ",
                             tool_call_chunks=[{"name": "tool", "args": "{}", "id": "call_tool", "index": 0}],
+                            usage_metadata={"input_tokens": 7, "output_tokens": 3, "total_tokens": 10},
                         ),
                         message,
-                        AIMessageChunk(content="after"),
+                        AIMessageChunk(
+                            id="second",
+                            content="after",
+                            usage_metadata={"input_tokens": 12, "output_tokens": 2, "total_tokens": 14},
+                        ),
                     ],
                     enabled=False,
                 )
-                self.assertFalse(any(isinstance(item, ToolContent) for item in output))
-                self.assertEqual(
-                    "".join(item.content for item in output if isinstance(item, TextContent)), "before after"
-                )
-                self.assertEqual(node._write_final_context.call_args.args[3], "before after")
+                self.assertTrue(all(isinstance(item, TextContent) for item in output))
+                self.assertEqual("".join(item.content for item in output), "before after")
+                self.assertEqual(node.get_context("answer"), "before after")
+                self.assertEqual((node.data["message_tokens"], node.data["answer_tokens"]), (19, 5))
                 self.assertEqual(message.model_dump(), before)
 
     def test_stream_display_does_not_change_subsequent_graph_state(self):
