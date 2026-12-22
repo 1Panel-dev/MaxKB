@@ -10,6 +10,7 @@
 """
 
 from collections import defaultdict
+from copy import copy
 from functools import partial
 from typing import Dict, List
 
@@ -234,42 +235,58 @@ class MilvusVector(BaseVectorStore):
             return True
         texts = [normalize_for_embedding(row.get("text")) for row in text_list]
         vectors = embedding.embed_documents(texts)
-        kid = text_list[0].get("knowledge_id")
-        dim = len(vectors[0]) if vectors else 0
-        self._ensure_collection(kid, dim)
-        terms = list(QuerySet(Termbase).filter(knowledge_id=kid).values_list("content", flat=True))
-        embedding_objs = []
-        records = []
-        for index, row in enumerate(text_list):
-            eid = str(uuid.uuid7())
-            # PG 元数据 + tsvector（不写 embedding 向量列，向量交由 Milvus）
-            embedding_objs.append(
-                Embedding(
-                    id=eid,
-                    document_id=row.get("document_id"),
-                    paragraph_id=row.get("paragraph_id"),
-                    knowledge_id=row.get("knowledge_id"),
-                    is_active=row.get("is_active", True),
-                    source_id=row.get("source_id"),
-                    source_type=row.get("source_type"),
-                    search_vector=SearchVector(Value(to_ts_vector(texts[index], user_words=terms)), config="simple"),
-                )
+        if len(vectors) != len(texts):
+            raise AppApiException(500, _("The embedding model returned an incomplete result"))
+        terms = {
+            kid: list(QuerySet(Termbase).filter(knowledge_id=kid).values_list("content", flat=True))
+            for kid in {row["knowledge_id"] for row in text_list}
+        }
+        rows = [
+            Embedding(
+                id=str(uuid.uuid7()),
+                document_id=row.get("document_id"),
+                paragraph_id=row.get("paragraph_id"),
+                knowledge_id=row["knowledge_id"],
+                is_active=row.get("is_active", True),
+                source_id=row.get("source_id"),
+                source_type=row.get("source_type"),
+                embedding=[float(x) for x in vector],
+                search_vector=SearchVector(
+                    Value(to_ts_vector(text, user_words=terms[row["knowledge_id"]])), config="simple"
+                ),
             )
-            records.append(
+            for row, text, vector in zip(text_list, texts, vectors)
+        ]
+        if not is_the_task_interrupted():
+            self.save_embeddings(rows)
+        return True
+
+    def save_embeddings(self, rows: list[Embedding]) -> None:
+        if not rows:
+            return
+        metadata = []
+        by_knowledge = defaultdict(list)
+        for row in rows:
+            # Keep the full-text fields and image metadata in PG, keyed by the Milvus primary key.
+            pg_row = copy(row)
+            pg_row.embedding = None
+            metadata.append(pg_row)
+            by_knowledge[str(row.knowledge_id)].append(
                 {
-                    "id": eid,
-                    "embedding": [float(x) for x in vectors[index]],
-                    "document_id": str(row.get("document_id") or ""),
-                    "paragraph_id": str(row.get("paragraph_id") or ""),
-                    "is_active": bool(row.get("is_active", True)),
-                    "source_id": str(row.get("source_id") or ""),
-                    "source_type": int(row.get("source_type")),
+                    "id": str(row.id),
+                    "embedding": row.embedding,
+                    "document_id": str(row.document_id or ""),
+                    "paragraph_id": str(row.paragraph_id or ""),
+                    "is_active": bool(row.is_active),
+                    "source_id": str(row.source_id or ""),
+                    "source_type": int(row.source_type),
                 }
             )
-        if not is_the_task_interrupted():
-            QuerySet(Embedding).bulk_create(embedding_objs) if embedding_objs else None
-            self._upsert_records(kid, records)
-        return True
+        # Failed upserts must not publish searchable metadata without the corresponding vector.
+        with transaction.atomic():
+            Embedding.objects.bulk_create(metadata)
+            for kid, records in by_knowledge.items():
+                self._upsert_records(kid, records)
 
     def _upsert_records(self, knowledge_id: str, records: List[Dict]):
         if not records:
@@ -298,7 +315,8 @@ class MilvusVector(BaseVectorStore):
             for r in matched:
                 by_kid[str(r["knowledge_id"])].append(str(r["id"]))
             for kid, ids in by_kid.items():
-                self._delete_ids(kid, ids)
+                # Image edits and workflow snapshots can roll back after removing their PG rows.
+                transaction.on_commit(partial(self._delete_ids, kid, ids))
         QuerySet(Embedding).filter(**filter_kwargs).delete()
 
     def delete_by_knowledge_id(self, knowledge_id: str):
@@ -322,9 +340,6 @@ class MilvusVector(BaseVectorStore):
 
     def delete_by_source_id(self, source_id: str, source_type: str):
         self._delete_by_filter({"source_id": source_id, "source_type": source_type})
-
-    def delete_by_source_ids(self, source_ids: List[str], source_type: str):
-        self._delete_by_filter({"source_id__in": source_ids, "source_type": source_type})
 
     def delete_by_paragraph_id(self, paragraph_id: str):
         self._delete_by_filter({"paragraph_id": paragraph_id})

@@ -11,14 +11,16 @@ import json
 import re
 import threading
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from functools import reduce
 from typing import Dict, List
+from uuid import UUID
 
 from common.chunk import text_to_chunk
 from common.utils.common import sub_array
 from models_provider.base_model_provider import MaxKBBaseEmbeddingModel
 
-from knowledge.models import SearchMode, SourceType
+from knowledge.models import Embedding, SearchMode, SourceType
 
 lock = threading.Lock()
 
@@ -205,6 +207,10 @@ class BaseVectorStore(ABC):
     def _batch_save(self, text_list: List[Dict], embedding: MaxKBBaseEmbeddingModel, is_the_task_interrupted):
         pass
 
+    @abstractmethod
+    def save_embeddings(self, rows: list[Embedding]) -> None:
+        """Persist already encoded units with their source metadata and full-text fields."""
+
     def search(
         self,
         query_text,
@@ -300,8 +306,18 @@ class BaseVectorStore(ABC):
     def delete_by_source_id(self, source_id: str, source_type: str):
         pass
 
+    def delete_by_source_ids(
+        self, source_ids: Collection[str], source_type: SourceType, *, paragraph_id: str | UUID | None = None
+    ) -> None:
+        if not source_ids:
+            return
+        filters = {"source_id__in": source_ids, "source_type": source_type}
+        if paragraph_id is not None:
+            filters["paragraph_id"] = paragraph_id
+        self._delete_by_filter(filters)
+
     @abstractmethod
-    def delete_by_source_ids(self, source_ids: List[str], source_type: str):
+    def _delete_by_filter(self, filter_kwargs: Dict):
         pass
 
     @abstractmethod

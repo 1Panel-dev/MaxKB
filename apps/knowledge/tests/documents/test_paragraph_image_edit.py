@@ -20,6 +20,7 @@ from knowledge.models import (
 from knowledge.serializers.paragraph import ParagraphSerializers
 from knowledge.services.document_strategy import normalize_document_strategy, strategy_hashes
 from knowledge.services.paragraph_assets import process_visual_assets, sync_edited_paragraph_assets
+from knowledge.vector.pg_vector import PGVector
 
 
 class ParagraphImageEditTests(SimpleTestCase):
@@ -75,7 +76,8 @@ class ParagraphImageEditTests(SimpleTestCase):
         asset_objects.select_for_update.return_value.select_related.return_value.filter.return_value.order_by.return_value = self.assets
         self.file_objects = self.enterContext(patch("knowledge.services.paragraph_assets.File.objects"))
         self.file_objects.filter.side_effect = self.file_query
-        self.embedding_objects = self.enterContext(patch("knowledge.services.paragraph_assets.Embedding.objects"))
+        self.enterContext(patch("knowledge.services.paragraph_assets.VectorStore.instance", PGVector()))
+        self.embedding_objects = self.enterContext(patch("knowledge.vector.pg_vector.Embedding.objects"))
         paragraphs = self.enterContext(patch("knowledge.services.paragraph_assets.Paragraph.objects"))
         paragraphs.select_for_update.return_value.filter.return_value.first.return_value = self.paragraph
 

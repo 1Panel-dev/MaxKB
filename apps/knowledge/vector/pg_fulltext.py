@@ -60,7 +60,7 @@ def pg_vector_recall(
     PG 向量召回（双查兜底）：按 query_embedding 在 PG embedding 列做最近邻检索，
     返回 PG 向量命中及 source_id、source_type、meta，供图片展示与召回统计使用。
 
-    Milvus 模式下新增文本向量的 PG embedding 列为 NULL；历史文本及图片向量仍在 PG，
+    Milvus 模式下新增文本和图片向量的 PG embedding 列为 NULL；历史文本及图片向量仍在 PG，
     由此统一召回，再与 Milvus 命中按段落合并。
     """
     if not knowledge_id_list:

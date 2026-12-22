@@ -316,6 +316,8 @@ class MilvusWriteHTTPTests(SimpleTestCase):
             patch("common.event.listener_manage.native_search", return_value=data),
             patch("common.event.listener_manage.QuerySet") as listener_query,
             patch("knowledge.vector.milvus_vector.QuerySet") as vector_query,
+            patch("knowledge.vector.milvus_vector.Embedding.objects"),
+            patch("knowledge.vector.milvus_vector.transaction.atomic"),
             patch.object(ListenerManagement, "update_status") as update_status,
             patch("common.event.listener_manage.maxkb_logger") as logger,
         ):

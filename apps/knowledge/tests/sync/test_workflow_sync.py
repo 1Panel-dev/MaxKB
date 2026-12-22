@@ -288,7 +288,9 @@ class WorkflowSnapshotIsolationTests(SimpleTestCase):
     def test_changed_snapshot_embeds_stable_paragraphs_after_commit(
         self, merger, _atomic, assets, defer_assets, _copy, on_commit, send_task
     ):
-        merger.return_value.merge.return_value = SimpleNamespace(reembed_ids=["stable-paragraph"], disabled_ids=[])
+        merger.return_value.merge.return_value = SimpleNamespace(
+            reembed_ids=["stable-paragraph"], disabled_ids=["removed-paragraph"]
+        )
         changed_assets, legacy_assets = [MagicMock()], [MagicMock()]
         assets.side_effect = [changed_assets, legacy_assets]
         self.documents[4].meta["token"] = "old"
@@ -305,9 +307,11 @@ class WorkflowSnapshotIsolationTests(SimpleTestCase):
                 "knowledge.services.workflow_sync.QuerySet",
                 side_effect=lambda model: knowledge_query if model is Knowledge else self.query(model),
             ),
+            patch("knowledge.services.workflow_sync.delete_embedding_by_paragraph_ids") as delete_embeddings,
             patch("knowledge.services.workflow_sync._delete_workflow_documents", side_effect=self.delete),
         ):
             stats = merge_workflow_incremental_snapshot.__wrapped__(self.sync_log, self.source)
+        delete_embeddings.assert_called_once_with(["removed-paragraph"])
         self.assertEqual(stats["synced_count"], 1)
         self.assertNotIn("new", {document.id for document in self.documents})
         self.assertIn("old", {document.id for document in self.documents})
@@ -604,7 +608,9 @@ class WorkflowSourceFileCleanupTests(TestCase):
         )
         Document.objects.filter(pk=removed.pk).update(meta={"source_file_id": str(foreign.id)})
 
-        _delete_workflow_documents([removed.id])
+        with patch("knowledge.services.workflow_sync.delete_embedding_by_document_list") as delete_embeddings:
+            _delete_workflow_documents([removed.id])
+        delete_embeddings.assert_called_once_with([str(removed.id)])
 
         self.assertFalse(Document.objects.filter(pk=removed.pk).exists())
         self.assertTrue(File.objects.filter(pk=shared.pk, source_id=str(retained.id)).exists())

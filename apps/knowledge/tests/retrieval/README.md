@@ -6,6 +6,23 @@
 python apps/manage.py test knowledge.tests.retrieval
 ```
 
+## 图片向量存储与历史数据
+
+原图向量、图片描述向量（标题、OCR 文字和描述拼接后生成）以及符合条件的独立标题向量，均通过
+`VectorStore.get_embedding_vector().save_embeddings()` 写入，沿用正文的后端选择。
+环境变量 `MAXKB_VECTOR_STORE_NAME` 显式指定的后端优先。未指定时，配置
+`MAXKB_MILVUS_URI` 使用 Milvus，否则使用 pgvector。
+
+- Milvus 模式下，图片和正文写入所属知识库的同一个 collection。PG 的 `embedding` 表保留同 ID 的来源、
+  图片元数据和全文检索字段，新增记录的 `embedding` 列为 NULL。图片识别文本和分段正文仍在 PG。
+- 启用 Milvus 不会批量迁移已有向量。向量和混合检索会合并 Milvus 命中与 PG 非空历史向量，
+  按分段去重。重新向量化会用当前后端重建相应分段的正文和图片向量。
+- 切回 pgvector 后，只能直接检索 PG 中的非空向量。需要在 PG 检索仅存于 Milvus 的向量时，
+  重新向量化对应分段。两种模式的关键词检索都使用 PG 全文检索字段。
+
+`test_milvus_consistency.MilvusLiveConsistencyTests` 使用独立的 `MILVUS_LIVE_TEST_URL` 和 PG 测试库，
+验证图片与正文重建、新旧图片共同召回、关键词命中及按图片删除。配置要求见下方一致性回归说明。
+
 ## 图片标题向量
 
 `test_image_caption_embedding` 覆盖图片标题与完整描述分别入库、文件名及重复标题不增加向量、
@@ -74,8 +91,9 @@ PostgreSQL 查询与模型推理使用测试替身，不连接真实数据库或
 避免加载失败后的重试被存在性缓存跳过。
 
 这些测试验证客户端与本地 HTTP 契约，不验证真实 Milvus 的索引与检索效果。
-异常上抛不提供 PostgreSQL 与 Milvus 的分布式事务：此前成功的批次和已写入的 PG 元数据可能保留；
-已有段落重新向量化流程会先清理该段落的旧向量，再重新写入。
+一次 `save_embeddings()` 中的 Milvus 写入失败会回滚本次 PG 元数据。此前成功的批次会保留。
+PG 与 Milvus 之间没有分布式事务，部分成功的远端写入可能残留，检索时会通过 PG 校验过滤。
+重新向量化会先清理该段落的旧向量，再重新写入。
 
 ## PR #7445 一致性回归（2026-10-26）
 

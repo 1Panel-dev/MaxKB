@@ -214,7 +214,9 @@ class PendingVisualEmbeddingTests(SimpleTestCase):
         )
         self.assets = []
         self.query.return_value.filter.return_value.order_by.return_value = self.assets
-        self.bulk_create = self.enterContext(patch("knowledge.services.paragraph_assets.Embedding.objects.bulk_create"))
+        self.store = self.enterContext(
+            patch("knowledge.services.paragraph_assets.VectorStore.get_embedding_vector")
+        ).return_value
         self.write_description = self.enterContext(
             patch("knowledge.services.paragraph_assets._write_asset_description")
         )
@@ -254,7 +256,7 @@ class PendingVisualEmbeddingTests(SimpleTestCase):
         self.embedding_model.embed_documents.assert_called_once_with(["chart\nrevenue 100\nrecognized chart", "chart"])
         self.assertEqual(asset.process_status, AssetProcessStatus.SUCCESS)
         self.write_description.assert_called_once_with(asset)
-        self.assertEqual(self.bulk_create.call_args.args[0][0].source_id, str(asset.id))
+        self.assertEqual(self.store.save_embeddings.call_args.args[0][0].source_id, str(asset.id))
 
     def test_reembedding_completed_images_does_not_call_visual_model_again(self):
         self.asset()

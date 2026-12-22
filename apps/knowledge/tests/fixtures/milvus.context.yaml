@@ -1,0 +1,28 @@
+purpose:
+  stands_in_for: Milvus REST v2 单机写入接口。模拟器的用法和早期验证见 milvus.context.md。
+  unblocks: 验证正文和图片共享写入路径的错误处理。检索和历史兼容性另用真实 Milvus 验证。
+assumptions:
+  - id: image-collection
+    status: supported
+    claim: 同维度的原图、图片描述和标题向量可使用正文已有的 Milvus 集合结构。
+    reason: 在独立的 Milvus 2.6.25 实例按主键读回了三类图片向量和源图片 ID。
+    verification: >-
+      2026-12-22，image-vectors 版本使用 PG17、pgvector 和合成二维向量。
+      新旧图片在向量及混合检索中共同命中。重建旧分段后，正文和图片均可在同一集合中读回。
+      未验证真实模型的排序质量或集群故障恢复。
+    source: ../retrieval/test_milvus_consistency.py#MilvusLiveConsistencyTests
+    updated_at: "2026-12-22"
+  - id: rejected-upsert
+    status: supported
+    claim: 共享写入路径会将模拟器返回的非零 upsert 业务码作为错误上抛。
+    reason: 模拟器收到了 upsert 请求，向量化任务状态从开始变为失败。
+    verification: >-
+      2026-12-22，image-vectors 版本复用仓库的 milvus/default.js 注入拒绝写入响应。
+      另在真实 PG 上模拟图片写入异常，确认本批元数据回滚。未验证远端已部分写入时的清理。
+    source: ../retrieval/test_milvus_write.py#test_paragraph_embedding_failure_is_not_reported_as_success, ../retrieval/test_milvus_consistency.py#test_rejected_image_write_rolls_back_pg_metadata
+    updated_at: "2026-12-22"
+fingerprints:
+  - id: image-vectors
+    date: "2026-12-22"
+    commit: "08347505cdf27d397ebfdac3850afcb6c998b805 (社区版，含未提交的图片向量改动)"
+    cli: "Postman 1.74.0"

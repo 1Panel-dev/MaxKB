@@ -5,17 +5,22 @@ from unittest import skipUnless
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+from common.config.embedding_config import VectorStore
 from common.exception.app_exception import AppApiException
 from django.test import SimpleTestCase
+from maxkb.const import CONFIG
 from models_provider.impl.aliyun_bai_lian_model_provider.model.embedding import AliyunBaiLianEmbedding
 from models_provider.tests.image_helpers import image_data_url
 
 from knowledge.models import AssetProcessStatus, File, Paragraph, ParagraphAsset, SourceType
 from knowledge.services.paragraph_assets import embed_paragraph_assets
+from knowledge.vector.milvus_vector import MilvusVector
 
 
 class ImageCaptionEmbeddingTests(SimpleTestCase):
     def setUp(self):
+        self.enterContext(patch.dict(CONFIG, VECTOR_STORE_NAME="", MILVUS_URI=""))
+        self.enterContext(patch.object(VectorStore, "instance", None))
         self.assets = []
         query = self.enterContext(patch("knowledge.services.paragraph_assets.ParagraphAsset.objects.select_related"))
         query.return_value.filter.return_value.order_by.return_value = self.assets
@@ -126,6 +131,54 @@ class ImageCaptionEmbeddingTests(SimpleTestCase):
         image_rows = [row for row in self.bulk_create.call_args.args[0] if row.meta["unit_type"] == "image"]
         self.assertEqual([row.source_id for row in image_rows], [str(asset.id) for asset in self.assets])
         self.assertEqual([row.embedding for row in image_rows], [[0.3, 0.4], [0.5, 0.6]])
+
+    def test_milvus_routes_all_image_units_by_knowledge_and_keeps_pg_metadata(self):
+        CONFIG["MILVUS_URI"] = "http://milvus.invalid"
+        first = self.asset(ocr_text="OCR")
+        second = self.asset(caption="", description="")
+        self.model.supports_image_embedding.return_value = True
+        self.model.embed_images.return_value = [[0.3, 0.4], [0.5, 0.6]]
+        with (
+            patch("knowledge.services.paragraph_assets._image_data_url", return_value="image"),
+            patch("knowledge.vector.milvus_vector.transaction.atomic"),
+            patch.object(MilvusVector, "_upsert_records") as upsert,
+        ):
+            self.assertEqual(self.embed(), 4)
+
+        self.assertEqual(upsert.call_count, 2)
+        records = {kid: batch for (kid, batch), _ in upsert.call_args_list}
+        rows = self.bulk_create.call_args.args[0]
+        self.assertEqual(len(rows), 4)
+        self.assertTrue(all(row.embedding is None for row in rows))
+        self.assertEqual(
+            [row.meta.get("content_type") for row in rows], ["image_description", "image_caption", None, None]
+        )
+        self.assertTrue(all(row.search_vector != "" for row in rows[:2]))
+        self.assertEqual([row.search_vector for row in rows[2:]], ["", ""])
+        for asset in (first, second):
+            batch = records[str(asset.knowledge_id)]
+            self.assertEqual([r["id"] for r in batch], [str(row.id) for row in rows if row.source_id == str(asset.id)])
+            for record in batch:
+                self.assertEqual(record["source_type"], SourceType.IMAGE.value)
+                self.assertEqual(record["source_id"], str(asset.id))
+                self.assertEqual(record["paragraph_id"], str(asset.paragraph_id))
+                self.assertEqual(record["document_id"], str(asset.document_id))
+                self.assertFalse(record["is_active"])
+        full_text = f"{first.caption}\n{first.ocr_text}\n{first.description}"
+        self.model.embed_documents.assert_called_once_with([full_text, first.caption])
+        self.assertEqual(
+            [r["embedding"] for r in records[str(first.knowledge_id)]],
+            [[len(full_text), 1.0], [len(first.caption), 1.0], [0.3, 0.4]],
+        )
+        self.assertEqual(records[str(second.knowledge_id)][0]["embedding"], [0.5, 0.6])
+
+    def test_explicit_pg_overrides_milvus_uri_for_image_vectors(self):
+        CONFIG.update(VECTOR_STORE_NAME="pg_vector", MILVUS_URI="http://milvus.invalid")
+        self.asset()
+        with patch.object(MilvusVector, "_post") as post:
+            self.assertEqual(self.embed(), 2)
+        post.assert_not_called()
+        self.assertTrue(all(row.embedding for row in self.bulk_create.call_args.args[0]))
 
     def test_empty_assets_do_not_call_the_text_model(self):
         self.asset(caption="", description="")

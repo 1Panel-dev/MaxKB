@@ -10,7 +10,7 @@ from typing import Callable, Dict, Iterable, List, Optional
 
 import uuid_utils.compat as uuid
 from common.chunk import text_to_chunk
-from common.config.embedding_config import ModelManage
+from common.config.embedding_config import ModelManage, VectorStore
 from common.exception.app_exception import AppApiException
 from common.utils.common import sub_array
 from common.utils.rsa_util import rsa_long_decrypt
@@ -304,9 +304,9 @@ def sync_edited_paragraph_assets(paragraph: Paragraph) -> None:
     assets = sync_paragraph_assets([paragraph], visual_hash)
     removed_ids = previous_assets.keys() - {str(asset.id) for asset in assets}
     if removed_ids:
-        Embedding.objects.filter(
-            paragraph_id=paragraph.id, source_type=SourceType.IMAGE, source_id__in=removed_ids
-        ).delete()
+        VectorStore.get_embedding_vector().delete_by_source_ids(
+            removed_ids, SourceType.IMAGE, paragraph_id=paragraph.id
+        )
         # Only unlink assets removed by this edit; the files may still be used elsewhere.
         ParagraphAsset.objects.filter(paragraph_id=paragraph.id, id__in=removed_ids).delete()
     pending_assets = []
@@ -733,5 +733,5 @@ def embed_paragraph_assets(paragraph_ids: Iterable[str], embedding_model) -> int
             )
 
     if rows:
-        Embedding.objects.bulk_create(rows)
+        VectorStore.get_embedding_vector().save_embeddings(rows)
     return len(rows)
