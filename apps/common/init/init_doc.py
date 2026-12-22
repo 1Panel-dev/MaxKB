@@ -66,7 +66,14 @@ def init_chat_doc(system_urlpatterns, chat_urlpatterns):
     chat_path = CONFIG.get_chat_path()[1:]
     v3_patterns = build_curated_patterns(
         chat_urlpatterns,
-        ["v3_chat", "v3_open", "v3_profile", "v3_portal_application", "v3_portal_historical_conversation"],
+        [
+            "v3_chat",
+            "v3_open",
+            "v3_profile",
+            "v3_portal_application",
+            "v3_portal_application_category",
+            "v3_portal_historical_conversation",
+        ],
     )
     v2_patterns = build_curated_patterns(chat_urlpatterns, ["chat", "open", "profile", "anonymous"])
     system_urlpatterns += [

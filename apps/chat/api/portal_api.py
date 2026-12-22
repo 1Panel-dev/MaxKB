@@ -88,6 +88,11 @@ class PortalAPI(APIMixin):
         def get_response():
             return DefaultResultSerializer
 
+    class ApplicationCategory(APIMixin):
+        @staticmethod
+        def get_response():
+            return DefaultResultSerializer
+
     class Login(APIMixin):
         @staticmethod
         def get_request():

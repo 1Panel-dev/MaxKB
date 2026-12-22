@@ -49,6 +49,7 @@ v3=[
     path('chat_user/current/language', v3_views.ChatUserLanguageView.as_view(), name='v3_chat_user_language'),
     path('chat_user/current/reset_password', v3_views.ResetCurrentUserPasswordView.as_view(), name='v3_reset_password_current'),
     path('api_key', v3_views.ChatUserApiKeyView.as_view()),
+    path('portal/application/category', v3_views.PortalApplicationCategoryView.as_view(), name='v3_portal_application_category'),
     path('portal/application/<int:current_page>/<int:page_size>', v3_views.PortalApplicationView.as_view(), name='v3_portal_application'),
     path('portal/chat/<int:current_page>/<int:page_size>', v3_views.PortalHistoricalConversationView.as_view(), name='v3_portal_historical_conversation'),
     path('portal/chat/<str:application_id>/<int:current_page>/<int:page_size>', v3_views.PortalConversationQueryView.as_view(), name='v3_portal_conversation_query'),
