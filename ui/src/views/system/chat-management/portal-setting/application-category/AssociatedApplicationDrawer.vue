@@ -8,6 +8,7 @@ import SystemWorkspaceApi from '@/api/admin/system/workspace'
 import { useStore } from '@/stores/admin'
 import { MsgSuccess } from '@/utils/message'
 import { datetimeFormat } from '@/utils/time'
+import perm from '@/permission'
 
 defineOptions({ name: 'AssociatedApplicationDrawer' })
 const { t } = useI18n({ useScope: 'global' })
@@ -139,7 +140,7 @@ defineExpose({ open })
       </el-tabs>
       <div class="flex-between gap-3">
         <!-- 批量关联或取消关联智能体 -->
-        <el-button plain :disabled="!selectedApplications.length" @click="handleBatchLinkApplications">
+        <el-button plain :disabled="!selectedApplications.length || !perm.system.portal.application_category_edit()" @click="handleBatchLinkApplications">
           <MkIcon :name="activeTab === 'linked' ? 'icon_unlink_outlined' : 'icon_link-record_outlined'" />
           <span>{{ activeTab === 'linked' ? t('common.actions.unrelate') : t('common.actions.relate') }}</span>
         </el-button>
@@ -188,6 +189,7 @@ defineExpose({ open })
           <template #default="{ row }: { row: PortalCategoryApplication }">
             <!-- 关联或取消关联当前智能体 -->
             <MkAction
+              v-if="perm.system.portal.application_category_edit()"
               display="button"
               :label="activeTab === 'linked' ? t('common.actions.unrelate') : t('common.actions.relate')"
               :icon="activeTab === 'linked' ? 'icon_unlink_outlined' : 'icon_link-record_outlined'"

@@ -267,7 +267,7 @@ export const systemRoutes: RouteRecordRaw = {
           path: 'portal-setting',
           name: 'system-portal-setting',
           component: () => import('@/views/system/chat-management/portal-setting/index.vue'),
-          meta: { title: 'portal.title', order: 40, permission: perm.system.portal.read, next: 'system-settings' },
+          meta: { title: 'portal.title', order: 40, permission: () => perm.system.portal.read() || perm.system.portal.application_category_read(), next: 'system-settings' },
         },
       ],
     },

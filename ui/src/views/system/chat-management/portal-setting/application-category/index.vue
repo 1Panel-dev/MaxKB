@@ -29,9 +29,9 @@ const filteredCategories = computed(() => {
   const keyword = searchText.value.trim().toLowerCase()
   return keyword ? categories.value.filter((category) => category.name.toLowerCase().includes(keyword)) : categories.value
 })
-const canEditPortal = computed(() => perm.system.portal.edit())
+const canCreateCategory = computed(() => perm.system.portal.application_category_create())
 const createDisabled = computed(
-  () => !canEditPortal.value || loading.value || operationLoading.value || categories.value.length >= MAX_CATEGORY_COUNT,
+  () => !canCreateCategory.value || loading.value || operationLoading.value || categories.value.length >= MAX_CATEGORY_COUNT,
 )
 
 function clearSelection() {
@@ -180,7 +180,7 @@ onActivated(() => loadCategories())
       <el-table-column prop="name" :label="t('portal.applicationCategory.categoryName')" min-width="160">
         <template #default="{ row }">
           <!-- 点击名称查看关联智能体，编辑按钮修改分类名称 -->
-          <MkEditName v-model="row.name" class="cursor-pointer" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
+          <MkEditName v-if="perm.system.portal.application_category_edit()" v-model="row.name" class="cursor-pointer" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
         </template>
       </el-table-column>
       <el-table-column prop="associated_count" :label="t('portal.applicationCategory.relatedApplications')">
@@ -197,7 +197,7 @@ onActivated(() => loadCategories())
       <el-table-column :label="t('common.labels.operation')" width="100" fixed="right">
         <template #default="{ row }">
           <!-- 删除分类 -->
-          <MkTooltip :content="t('common.actions.delete')" placement="top">
+          <MkTooltip v-if="perm.system.portal.application_category_delete()" :content="t('common.actions.delete')" placement="top">
             <el-button type="primary" text :disabled="operationLoading" @click="handleDeleteCategory(row)">
               <MkIcon name="icon_delete-trash_outlined" />
             </el-button>
@@ -206,7 +206,7 @@ onActivated(() => loadCategories())
       </el-table-column>
       <template #footer-batch-actions>
         <!-- 批量删除分类 -->
-        <el-button type="danger" plain :disabled="loading || operationLoading" @click="handleBatchDeleteCategories">
+        <el-button v-if="perm.system.portal.application_category_delete()" type="danger" plain :disabled="loading || operationLoading" @click="handleBatchDeleteCategories">
           {{ t('common.actions.delete') }}
         </el-button>
       </template>
