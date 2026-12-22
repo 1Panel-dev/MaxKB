@@ -22,11 +22,17 @@ from openai import RateLimitError
 
 from application.workflow.backend import sandbox_shell
 from application.workflow.common import CancelledException
+from application.workflow.message.struct.content import NodeInfo
 from application.workflow.message.struct.reasoning_content import ReasoningContent
 from application.workflow.message.struct.text_content import TextContent
 from application.workflow.message.struct.tool_content import ToolContent
 from application.workflow.nodes.ai_chat_node import agent as agent_module
+from application.workflow.nodes.ai_chat_node.ai_chat_node import AIChatNode
+from application.workflow.nodes.image_understand_node.image_understand_node import ImageUnderstandNode
 from application.workflow.nodes.llm_node.llm_node import LLMNode
+from application.workflow.nodes.question_node.question_node import QuestionNode
+from application.workflow.nodes.video_understand_node.video_understand_node import VideoUnderstandNode
+from application.workflow.status import Status
 from models_provider.impl.anthropic_model_provider.model.llm import AnthropicChatModel
 from models_provider.impl.aws_bedrock_model_provider.model.image import BedrockVLModel
 from models_provider.impl.aws_bedrock_model_provider.model.llm import BedrockModel
@@ -60,6 +66,110 @@ def llm_node():
     context = {}
     node.write_context = MagicMock(side_effect=context.__setitem__)
     return node, context
+
+
+class WorkflowResponseTests(SimpleTestCase):
+    def make_node(self, node_class, show_reasoning=True):
+        node = node_class(SimpleNamespace(id="node", properties={}), MagicMock(), lambda _: {"is_result": True})
+        node.data["model_setting"] = {"reasoning_content_enable": show_reasoning}
+        if isinstance(node, AIChatNode):
+            node.display_setting.update(text=True, reasoning=show_reasoning)
+        return node
+
+    async def stream(self, node, chunks):
+        async def response():
+            for chunk in chunks:
+                yield chunk
+
+        if isinstance(node, AIChatNode):
+            await node._stream_response(response(), "reasoning", "text")
+        else:
+            info = NodeInfo("node", "name", Status.RUNNING)
+            await node._stream_response(response(), MagicMock(), [], "question", "reasoning", "text", info)
+        return [call.args[0] for call in node.workflow_manage.write.call_args_list]
+
+    async def test_stream_sends_short_text_and_reasoning_once_and_saves_the_same_values(self):
+        chunks = [
+            AIMessageChunk(
+                content=[{"type": "thinking", "thinking": "A"}, {"type": "text", "text": "你好"}],
+                response_metadata={"model_provider": "google_genai"},
+            ),
+            AIMessageChunk(content=[], usage_metadata={"input_tokens": 2, "output_tokens": 1, "total_tokens": 3}),
+        ]
+        for cls in (AIChatNode, ImageUnderstandNode, VideoUnderstandNode):
+            with self.subTest(node=cls):
+                node = self.make_node(cls)
+                output = await self.stream(node, chunks)
+                self.assertEqual(
+                    [(type(item), item.content, item.status) for item in output],
+                    [
+                        (ReasoningContent, "A", Status.RUNNING),
+                        (ReasoningContent, "", Status.SUCCESS),
+                        (TextContent, "你好", Status.RUNNING),
+                    ],
+                )
+                node.workflow_manage.write_context.assert_called_once_with("node", "answer", "你好", False)
+                self.assertEqual(node.data["reasoning_content"], "A")
+                if isinstance(node, AIChatNode):
+                    self.assertEqual(node.token_ledger.summarize(), (2, 1))
+
+    async def test_hidden_reasoning_and_raw_blocks_never_reach_answer(self):
+        chunks = [
+            AIMessageChunk(content=["<thi", {"type": "text", "text": "nk>A"}]),
+            AIMessageChunk(content=[{"type": "reasoning", "reasoning": "B"}, "C</think>answer"]),
+            AIMessageChunk(content="!"),
+        ]
+        for cls in (AIChatNode, ImageUnderstandNode, VideoUnderstandNode):
+            with self.subTest(node=cls):
+                node = self.make_node(cls, show_reasoning=False)
+                output = await self.stream(node, chunks)
+                self.assertTrue(all(isinstance(item, TextContent) for item in output))
+                self.assertEqual("".join(item.content for item in output), "answer!")
+                node.workflow_manage.write_context.assert_called_once_with("node", "answer", "answer!", False)
+                self.assertEqual(node.data["reasoning_content"], "ABC")
+
+    async def test_question_node_uses_only_text_for_output_context_and_token_count(self):
+        async def response():
+            yield AIMessageChunk(content=[{"type": "thinking", "thinking": "思考"}])
+            yield AIMessageChunk(content=["优化", {"type": "text", "text": "问题"}])
+            yield AIMessageChunk(content=[])
+
+        node = self.make_node(QuestionNode)
+        model = MagicMock()
+        await node._stream_response(response(), model, [])
+        node.workflow_manage.write.assert_called_once()
+        self.assertEqual(node.workflow_manage.write.call_args.args[0].content, "优化问题")
+        node.workflow_manage.write_context.assert_called_once_with("node", "answer", "优化问题", False)
+        model.get_num_tokens.assert_called_once_with("优化问题")
+
+    async def test_interrupted_stream_saves_partial_answer_and_closes_response(self):
+        async def response():
+            try:
+                yield AIMessageChunk(content=[{"type": "text", "text": "partial answer"}])
+                yield AIMessageChunk(content="cancelled")
+            finally:
+                closed.set()
+
+        node = self.make_node(AIChatNode)
+        closed = Event()
+        node._check_cancelled = MagicMock(side_effect=[None, CancelledException()])
+        with self.assertRaises(CancelledException):
+            await node._stream_response(response(), "reasoning", "text")
+        node.workflow_manage.write_context.assert_called_once_with("node", "answer", "partial answer", False)
+        self.assertTrue(closed.is_set())
+
+    def test_invoke_preserves_response_metadata_priority_and_short_answer(self):
+        for metadata, expected in (({}, "block"), ({"reasoning_content": "metadata"}, "metadata")):
+            with self.subTest(metadata=metadata):
+                node = self.make_node(AIChatNode)
+                response = AIMessage(
+                    content=[{"type": "thinking", "thinking": "block"}, {"type": "text", "text": "OK"}],
+                    response_metadata=metadata,
+                )
+                node._invoke_response(response, "text")
+                node.workflow_manage.write_context.assert_called_once_with("node", "answer", "OK", False)
+                self.assertEqual(node.data["reasoning_content"], expected)
+                self.assertEqual(node.workflow_manage.write.call_args.args[0].content, "OK")
 
 
 class LangChainMessageCompatibilityTests(SimpleTestCase):
@@ -210,6 +320,32 @@ class LangChainMessageCompatibilityTests(SimpleTestCase):
         output = [call.args[0] for call in node.write.call_args_list]
         self.assertEqual("".join(item.content for item in output if isinstance(item, TextContent)), "你好")
         self.assertEqual([chunk.model_dump() for chunk in chunks], before)
+
+    async def test_gemini_thinking_reaches_llm_reasoning_only(self):
+        node, context = llm_node()
+        chunk = AIMessageChunk(
+            content=[
+                {"type": "thinking", "thinking": "思考", "signature": "signature", "index": 0},
+                {"type": "text", "text": "你好", "index": 1},
+            ],
+            response_metadata={"model_provider": "google_genai"},
+            usage_metadata={"input_tokens": 3, "output_tokens": 2, "total_tokens": 5},
+        )
+        before = chunk.model_dump()
+
+        async def stream(_messages):
+            yield chunk
+
+        model = MagicMock()
+        model.astream.side_effect = stream
+        await node._stream_response(model, model, [])
+        output = [call.args[0] for call in node.write.call_args_list]
+        self.assertEqual("".join(item.content for item in output if isinstance(item, TextContent)), "你好")
+        self.assertEqual("".join(item.content for item in output if isinstance(item, ReasoningContent)), "思考")
+        self.assertEqual(context["content"], "你好")
+        self.assertEqual(context["reasoning_content"], "思考")
+        self.assertEqual(context["reasoning_key"], "reasoning")
+        self.assertEqual(chunk.model_dump(), before)
 
     def test_shell_output_truncates_by_utf8_bytes_without_broken_characters(self):
         with TemporaryDirectory(prefix="maxkb-shell-compat-") as directory:

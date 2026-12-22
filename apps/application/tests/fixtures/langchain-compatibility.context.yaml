@@ -101,11 +101,15 @@ assumptions:
       without AttributeError. Synthetic AIMessage and AIMessageChunk content-block cases preserved text
       and exactly one tool call/result pair. Original message dumps stayed equal; thinking and image blocks
       were not appended to the answer text. These adapter gaps predated this upgrade.
+      On 2026-12-22 the workflow reasoning run passed 53 selected tests. The local fixtures received
+      19 requests with 17 successful responses and two expected rate limits. Separate offline Gemini
+      message tests checked reasoning order, short answers and input preservation without a live API call.
     source: >-
-      ../test_langchain_compatibility.py; ../test_ai_chat_tool_output.py;
+      ../test_langchain_compatibility.py, ../test_workflow_reasoning.py, ../../workflow/tools.py,
+      ../test_ai_chat_tool_output.py;
       ../../workflow/nodes/llm_node/llm_node.py; ../../workflow/nodes/ai_chat_node/ai_chat_node.py;
       langchain-core 1.6.13 and 1.7.1 language_models/chat_models.py:_streaming_disabled
-    updated_at: "2026-10-29"
+    updated_at: "2026-12-22"
   - id: agent-runtime-boundaries
     status: supported
     claim: The covered local Agent recursion limit and Shell backend boundary cases retain application error and output contracts with deepagents 0.7.32 and langgraph 1.2.18.
@@ -207,3 +211,7 @@ fingerprints:
     date: "2026-10-30"
     commit: "integration 0593b6bab139de60daab586d8bc997fbeafee262; community 1b1322d635f31266c4e0e2b9bda5fb8c468deb3f; xpack 1e2bc8a337397b049aed4c38a2dc27ef1079d79e; uncommitted dependency, test and documentation changes"
     cli: "Postman 1.74.0; Python 3.13.18; macOS arm64; langchain-core 1.7.3; certifi 2026.10.23; boto3/botocore 1.43.122; 51 tests passed"
+  - id: workflow-reasoning
+    date: "2026-12-22"
+    commit: "community 1495ae7e68f9b5a9f18797d8efd5ec8e5d317652 with local workflow reasoning changes"
+    cli: "Postman 1.74.0, Python 3.13.18, langchain-core 1.7.3, langchain-google-genai 4.4.2"

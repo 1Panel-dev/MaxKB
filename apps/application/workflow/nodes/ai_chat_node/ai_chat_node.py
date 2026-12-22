@@ -42,7 +42,7 @@ from application.workflow.nodes.ai_chat_node.tools import (
     get_tool_tools,
 )
 from application.workflow.status import Status
-from application.workflow.tools import Reasoning
+from application.workflow.tools import Reasoning, ReasoningStream
 from common.utils.common import guess_image_format
 from common.utils.logger import maxkb_logger
 from common.utils.messages_util import to_ai_message_list, to_human_message_list
@@ -470,123 +470,37 @@ class AIChatNode(INode):
         return HumanMessage(content=[*videos, *images, {"type": "text", "text": question_str}])
 
     async def _stream_response(self, response, reasoning_content_id, text_content_id):
-        reasoning_setting = {"reasoning_end": False, "is_reasoning": False}
-        answer = ""
-        reasoning_content = ""
+        node_info = NodeInfo(self.get_node_id(), self.get_node_name(), Status.RUNNING)
+        stream = ReasoningStream(
+            self.data.get("model_setting"), self.write, node_info, reasoning_content_id, text_content_id
+        )
+        usages = []
         try:
-            node_info = NodeInfo(self.get_node_id(), self.get_node_name(), Status.RUNNING)
-            model_setting = self.data.get("model_setting") or {}
-            reasoning = Reasoning(
-                model_setting.get("reasoning_content_start", "<think>"),
-                model_setting.get("reasoning_content_end", "</think>"),
-            )
-            response_reasoning_content = False
-            usages = []
-
             async for chunk in response:
                 self._check_cancelled()
                 if chunk.usage_metadata:
                     usages.append(chunk.usage_metadata)
-                reasoning_chunk = reasoning.get_reasoning_content(chunk)
-                content_chunk = reasoning_chunk.get("content")
-                if "reasoning_content" in chunk.additional_kwargs:
-                    response_reasoning_content = True
-                    reasoning_content_chunk = chunk.additional_kwargs.get("reasoning_content", "")
-                else:
-                    reasoning_content_chunk = reasoning_chunk.get("reasoning_content")
-                answer += content_chunk
-                if reasoning_content_chunk is None:
-                    reasoning_content_chunk = ""
-                reasoning_content += reasoning_content_chunk
-
-                if content_chunk:
-                    if not reasoning_setting.get("reasoning_end") and reasoning_setting.get("is_reasoning"):
-                        self.write(
-                            ReasoningContent(
-                                reasoning_content_id,
-                                "",
-                                Status.SUCCESS,
-                                node_info,
-                                Position(self.get_node_id()),
-                            )
-                        )
-                    self.write(
-                        TextContent(
-                            text_content_id,
-                            content_chunk,
-                            Status.RUNNING,
-                            node_info,
-                            Position(self.get_node_id()),
-                        )
-                    )
-                if reasoning_content_chunk:
-                    reasoning_setting["is_reasoning"] = True
-                    self.write(
-                        ReasoningContent(
-                            reasoning_content_id,
-                            reasoning_content_chunk,
-                            Status.RUNNING,
-                            node_info,
-                            Position(self.get_node_id()),
-                        )
-                    )
-
-            reasoning_content_end = reasoning.get_end_reasoning_content()
-            answer += reasoning_content_end.get("content")
-            reasoning_content_chunk = ""
-            if not response_reasoning_content:
-                reasoning_content_chunk = reasoning_content_end.get("reasoning_content")
-            if reasoning_content_end.get("content"):
-                if not reasoning_setting["reasoning_end"]:
-                    reasoning_setting["reasoning_end"] = True
-                self.write(
-                    TextContent(
-                        text_content_id,
-                        reasoning_content_end.get("content"),
-                        Status.RUNNING,
-                        node_info,
-                        Position(self.get_node_id()),
-                    )
-                )
-            if reasoning_content_chunk:
-                self.write(
-                    ReasoningContent(
-                        reasoning_content_id,
-                        reasoning_content_chunk,
-                        Status.RUNNING,
-                        node_info,
-                        Position(self.get_node_id()),
-                    )
-                )
+                stream.feed(chunk)
+            stream.finish()
             # 用量在全部回复之后写入，标志这次调用已完成
             for usage in usages:
                 self.write(UsageContent(text_content_id, usage, node_info, Position(self.get_node_id())))
 
         # 无论正常结束、抛异常还是被取消中断,都落盘已累积内容并关闭 LLM 流式响应底层连接
         finally:
-            self._write_final_context(answer, reasoning_content)
+            self._write_final_context(stream.parser.content, stream.parser.reasoning_content)
             with contextlib.suppress(Exception):
                 await response.aclose()
 
     def _invoke_response(self, response, text_content_id=None):
-        model_setting = self.data.get("model_setting") or {}
-        reasoning = Reasoning(
-            model_setting.get("reasoning_content_start", "<think>"),
-            model_setting.get("reasoning_content_end", "</think>"),
-        )
-        reasoning_result = reasoning.get_reasoning_content(response)
-        reasoning_result_end = reasoning.get_end_reasoning_content()
-        content = reasoning_result.get("content") + reasoning_result_end.get("content")
-        meta = {**response.response_metadata, **response.additional_kwargs}
-        if "reasoning_content" in meta:
-            reasoning_content = meta.get("reasoning_content", "") or ""
-        else:
-            reasoning_content = (reasoning_result.get("reasoning_content") or "") + (
-                reasoning_result_end.get("reasoning_content") or ""
-            )
-        self._write_final_context(content, reasoning_content)
+        reasoning = Reasoning.from_setting(self.data.get("model_setting"))
+        reasoning.get_reasoning_content(response)
+        reasoning.get_end_reasoning_content()
+        self._write_final_context(reasoning.content, reasoning.reasoning_content)
         node_info = NodeInfo(self.get_node_id(), self.get_node_name(), Status.SUCCESS)
-        self.write(TextContent(text_content_id, content, Status.SUCCESS, node_info, Position(self.get_node_id())))
+        self.write(
+            TextContent(text_content_id, reasoning.content, Status.SUCCESS, node_info, Position(self.get_node_id()))
+        )
         self.write(UsageContent(text_content_id, response.usage_metadata, node_info, Position(self.get_node_id())))
 
     def _write_final_context(self, answer, reasoning_content):
