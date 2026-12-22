@@ -32,6 +32,9 @@ export interface PortalCategoryOption {
   name: string
 }
 
+/** 门户智能体分页返回的分类，只有“全部”包含可用智能体总数。 */
+export type PortalApplicationCategory = PortalCategoryOption | { id: null; name: string; total: number }
+
 /** 门户分类列表。 */
 export interface PortalCategory {
   id: string
