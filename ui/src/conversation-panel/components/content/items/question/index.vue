@@ -10,6 +10,7 @@ import { useShowShare } from '../../../../view/index'
 import { useMessageInputStoreOptional } from '../../../message-input/index'
 import { MESSAGE_LIST_KEY, useMessageRecordId } from '../../../message-list/index'
 import { useShareLinkStoreOptional } from '../../../message-list/share/index'
+import { useOpenChatFile } from '../file/open-file'
 import QuestionEditor from './QuestionEditor.vue'
 import { copyText } from '@/utils/clipboard'
 import { downloadByURL } from '@/utils/common'
@@ -85,6 +86,15 @@ const attachmentGroups = computed(() =>
 )
 const imageSources = computed(() => attachments.value.filter((file) => file.field === 'image_list' && file.src).map((file) => file.src))
 
+const openChatFile = useOpenChatFile()
+
+// 快捷问题等传入的附件可能是外部地址：直接下载，不附带对话凭证请求外站
+function openAttachment(file: QuestionAttachment) {
+  if (!file.url) return
+  if (new URL(file.url, document.baseURI).origin === window.location.origin) openChatFile(file)
+  else downloadByURL(file.url, file.name)
+}
+
 function getAttachmentDescription(file: QuestionAttachment) {
   const extension = getFileExtension(file.name) || t('common.labels.file')
   return file.size == null ? extension : `${extension} – ${formatFileSize(file.size)}`
@@ -121,14 +131,14 @@ function getAttachmentDescription(file: QuestionAttachment) {
               <MkVideo v-else-if="file.field === 'video_list'" :src="file.src" :name="file.name">
                 <FileUploadCard :file="file" :description="getAttachmentDescription(file)" :show-remove="false" class="cursor-pointer rounded-lg!" />
               </MkVideo>
-              <!-- 下载文件 -->
+              <!-- 预览或下载文件 -->
               <FileUploadCard
                 v-else-if="file.field !== 'image_list'"
                 :file="file"
                 :description="getAttachmentDescription(file)"
                 :show-remove="false"
                 class="cursor-pointer rounded-lg!"
-                @click="file.src && downloadByURL(file.src, file.name)"
+                @click="openAttachment(file)"
               />
             </div>
           </template>
@@ -163,7 +173,7 @@ function getAttachmentDescription(file: QuestionAttachment) {
       </MkTooltip>
       <!-- 进入分享模式 -->
       <MkTooltip v-if="showShare" :content="t('chat.share.label')">
-        <el-button  text :disabled="!canShare" @click.stop.prevent="shareLink?.enterShare([messageRecordId])">
+        <el-button text :disabled="!canShare" @click.stop.prevent="shareLink?.enterShare([messageRecordId])">
           <MkIcon name="icon_share_outlined" />
         </el-button>
       </MkTooltip>

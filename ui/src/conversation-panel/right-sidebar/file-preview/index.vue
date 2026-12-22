@@ -56,7 +56,7 @@ onBeforeUnmount(() => fullscreen.unbind())
 </script>
 
 <template>
-  <!-- 右侧内容区:文件预览。数据来自回答中的文件内容点击写入 -->
+  <!-- 右侧内容区:文件预览。数据由点击提问附件或回答文件写入 -->
   <div class="file-preview-panel flex-column h-full">
     <div class="flex-between shrink-0 gap-2 px-6 py-4 border-b">
       <div class="flex-align-center min-w-0 gap-1">

@@ -17,7 +17,7 @@ const props = defineProps<{
 // 只读分享:主面板 + 右侧文件预览,无会话列表、输入框、执行详情和知识来源。
 // 不注入 MESSAGE_LIST_KEY,表单等内容项拿不到发送能力即自动只读。
 const sharePanel = createSharePanelStore({ shareId: () => props.shareId })
-// 右侧栏只用于预览回答中的文件,执行详情与知识来源入口在分享页不渲染
+// 右侧栏只用于预览提问和回答中的文件,执行详情与知识来源入口在分享页不渲染
 const rightSidebar = createRightSidebarStore()
 
 provide(SHARE_PANEL_KEY, sharePanel)

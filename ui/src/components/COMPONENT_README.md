@@ -1072,8 +1072,9 @@ Chat、Portal、Display 直接放置消息列表，以当前会话 ID 为 key；
 避免原生预览执行文件内脚本；pdf.js 在首次预览时按需加载，支持返回知识来源、全屏及按宽度重绘；
 预览区预留滚动条位置，重绘在后台完成后整体替换并保持滚动比例，不清空已显示页面。
 
-回答文件预览位于 `right-sidebar/file-preview/`，文件卡片按扩展名调用 `showFilePreview({ name, url })`，
-不支持的格式或无侧栏上下文时下载。支持 PDF、HTML、Markdown、文本、代码、CSV、XLSX、DOCX、PPTX；
+提问附件与回答文件的预览位于 `right-sidebar/file-preview/`，文件卡片统一通过 `content/items/file/open-file.ts` 的
+`useOpenChatFile()` 按扩展名调用 `showFilePreview({ name, url })`，不支持的格式或无侧栏上下文时下载；提问中的外部地址附件直接下载。
+支持 PDF、HTML、Markdown、文本、代码、CSV、XLSX、DOCX、PPTX；
 旧版 XLS、DOC、PPT 仅下载。新增格式同时登记 `index.ts` 扩展名与 `index.vue` 渲染组件。
 预览提供下载和全屏，加载使用当前视图的文件鉴权头，切换文件或卸载时取消旧请求。
 右侧栏 Store 为执行详情与知识来源提供 420px 宽度；文件预览默认取主区一半（420–960px），
