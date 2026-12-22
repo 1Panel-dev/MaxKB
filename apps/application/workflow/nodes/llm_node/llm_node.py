@@ -25,8 +25,9 @@ from application.workflow.message.struct.content import Content, NodeInfo, Posit
 from application.workflow.message.struct.reasoning_content import ReasoningContent
 from application.workflow.message.struct.text_content import TextContent
 from application.workflow.message.struct.tool_content import ToolContent
-from application.workflow.nodes.llm_node.message_converter import to_messages, to_reasoning_chunk
+from application.workflow.nodes.llm_node.message_converter import to_messages
 from application.workflow.status import Status
+from application.workflow.tools import to_reasoning_chunk
 from common.exception.app_exception import AppApiException
 from common.utils.count_tokens import count_local_tokens
 from common.utils.logger import maxkb_logger

@@ -186,12 +186,13 @@ class QuestionNode(INode):
         try:
             async for chunk in response:
                 self._check_cancelled()
-                answer += chunk.content
+                text = chunk.text
+                if not text:
+                    continue
+                answer += text
                 node_info = NodeInfo(self.get_node_id(), self.get_node_name(), Status.SUCCESS)
                 self.write(
-                    TextContent(
-                        self.get_node_id(), chunk.content, Status.SUCCESS, node_info, Position(self.get_node_id())
-                    )
+                    TextContent(self.get_node_id(), text, Status.SUCCESS, node_info, Position(self.get_node_id()))
                 )
         # 无论正常结束、抛异常还是被取消中断,都落盘已累积内容并关闭 LLM 流式响应底层连接
         finally:
