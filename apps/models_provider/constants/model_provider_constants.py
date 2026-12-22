@@ -244,4 +244,12 @@ ModelProvideConstants = (
         "minimax_icon_svg",
         ("LLM", "TTS", "TTI", "TTV", "ITV"),
     )
+    .register(
+        "model_imagineart_provider",
+        "imagineart_model_provider",
+        "ImagineArtModelProvider",
+        "ImagineArt",
+        "imagineart_icon_svg",
+        ("TTI", "TTV", "ITV"),
+    )
 )
