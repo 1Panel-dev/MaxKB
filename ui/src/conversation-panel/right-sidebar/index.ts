@@ -48,7 +48,7 @@ function writeFilePreviewWidth(width: number | null) {
 
 /**
  * 右侧栏 store：当前面板与右侧开合，组合各面板自己的 store。
- * 由 view 创建并 provide；消息底部点击「执行详情」「知识来源」、回答中点击可预览文件时写入对应面板数据并打开右侧。
+ * 由 view 创建并 provide；消息底部点击「执行详情」「知识来源」、提问或回答中点击可预览文件时写入对应面板数据并打开右侧。
  */
 export function createRightSidebarStore() {
   const panel = ref<RightSidebarPanel>(RIGHT_SIDEBAR_PANEL.EXECUTION_DETAIL)
@@ -96,7 +96,7 @@ export function createRightSidebarStore() {
     openPanel(RIGHT_SIDEBAR_PANEL.KNOWLEDGE_SOURCE)
   }
 
-  // 预览回答中的文件，支持的格式见 file-preview/index.ts
+  // 预览提问或回答中的文件，支持的格式见 file-preview/index.ts
   const showFilePreview = (file: PreviewFile) => {
     filePreview.setPreviewFile(file)
     openPanel(RIGHT_SIDEBAR_PANEL.FILE_PREVIEW)
