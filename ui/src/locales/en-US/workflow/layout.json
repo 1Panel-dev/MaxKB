@@ -1,6 +1,8 @@
 {
   "layout": {
     "noResults": "No results",
+    "undo": "Undo",
+    "redo": "Redo",
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
     "fitView": "Fit view",

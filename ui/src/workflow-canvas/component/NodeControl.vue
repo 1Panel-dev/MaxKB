@@ -32,7 +32,18 @@ function changeCursor(select: boolean) {
   if (canvas) canvas.style.cursor = select ? 'default' : 'grab'
 }
 
-// 缩放读数同时响应工具栏、滚轮及适应视口操作。
+// 工具栏与快捷键共用当前画布的撤销和重做记录。
+const canUndo = ref(false)
+const canRedo = ref(false)
+
+function handleHistory(action: 'undo' | 'redo') {
+  const { logicFlow } = props
+  logicFlow[action]()
+  // 工具栏在画布容器外，操作后恢复焦点以便继续使用快捷键。
+  logicFlow.container.focus({ preventScroll: true })
+}
+
+// 随画布实例切换，同步缩放、节点和历史状态。
 const scale = ref(1)
 const minScale = ref(0.2)
 const maxScale = ref(16)
@@ -48,8 +59,10 @@ watch(
       minScale.value = transform.MINI_SCALE_SIZE
       maxScale.value = transform.MAX_SCALE_SIZE
       hasNodes.value = logicFlow.graphModel.nodes.length > 0
+      canUndo.value = logicFlow.history.undoAble()
+      canRedo.value = logicFlow.history.redoAble()
     }
-    const events = 'graph:transform,graph:rendered,node:add,node:delete'
+    const events = 'graph:transform,graph:rendered,node:add,node:delete,history:change'
     syncCanvasState()
     changeCursor(false)
     logicFlow.on(events, syncCanvasState)
@@ -117,6 +130,23 @@ async function layout() {
       </el-button>
 
       <el-divider direction="vertical" class="mx-1!" />
+
+      <template v-if="!logicFlow.graphModel.editConfigModel.isSilentMode">
+        <MkTooltip :content="t('workflow.layout.undo')" placement="top">
+          <!-- 撤销画布操作 -->
+          <el-button text :disabled="!canUndo" @click="handleHistory('undo')">
+            <MkIcon name="icon_undo_outlined" :size="18" />
+          </el-button>
+        </MkTooltip>
+        <MkTooltip :content="t('workflow.layout.redo')" placement="top">
+          <!-- 重做画布操作 -->
+          <el-button text :disabled="!canRedo" @click="handleHistory('redo')">
+            <MkIcon name="icon_redo_outlined" :size="18" />
+          </el-button>
+        </MkTooltip>
+
+        <el-divider direction="vertical" class="mx-1!" />
+      </template>
 
       <MkTooltip :content="t('workflow.layout.zoomOut')" placement="top">
         <!-- 缩小画布 -->
