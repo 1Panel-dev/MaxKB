@@ -165,23 +165,25 @@ class PortalApplicationSerializer(serializers.Serializer):
                 queryset,
                 post_records_handler=lambda app: ApplicationResponseSerializer(app).data,
             )
-            category_tabs = get_portal_category_tabs(authorized_application_ids)
-            page.update(
-                {
-                    "categories": [
-                        {"id": None, "name": str(_("All")), "total": category_tabs["all_count"]},
-                        *[
-                            {
-                                "id": category["id"],
-                                "name": category["name"],
-                            }
-                            for category in category_tabs["categories"]
-                            if category["count"] > 0
-                        ],
-                    ],
-                }
-            )
             return page
+
+
+class PortalApplicationCategorySerializer(PortalApplicationAuthMixin, serializers.Serializer):
+    def list(self, user_id, login_type, check_login_type=True):
+        authorized_application_ids = self.get_authorized_application_ids(user_id, login_type, check_login_type)
+        category_tabs = get_portal_category_tabs(authorized_application_ids)
+        return [
+            {"id": None, "name": str(_("All")), "total": category_tabs["all_count"]},
+            *[
+                {
+                    "id": category["id"],
+                    "name": category["name"],
+                    "total": category["count"],
+                }
+                for category in category_tabs["categories"]
+                if category["count"] > 0
+            ],
+        ]
 
 
 def get_recent_chats_map(user_id, application_ids, limit=5):
