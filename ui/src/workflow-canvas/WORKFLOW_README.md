@@ -392,7 +392,7 @@ AI 对话、图片理解、视频理解及同类入口复用 `component/Thinking
 
 知识库检索在入口维护范围、参数摘要、问题与图片表单和关联数据；`component/SearchSetting.vue`
 封装参数按钮与弹窗，通过 `v-model` 编辑并遵循通用设置弹窗规则。范围引用加入节点表单，
-问题引用保留独立有效性检查；移除关联只清理明确取消的 ID，保留当前用户不可见的知识库。
+检索问题在表单中可选；移除关联只清理明确取消的 ID，保留当前用户不可见的知识库。
 检索模式协议复用 `KNOWLEDGE_SEARCH_MODE`；模式选项与说明复用知识库常量 `KNOWLEDGE_SEARCH_MODE_OPTIONS`，
 见 [常量文档](../constants/CONSTANT_README.md)。
 “检索图片”位于检索问题下方，通过 `node_data.image_list` 保存可选的上游图片列表引用，

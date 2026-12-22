@@ -84,7 +84,7 @@ const settingRows = computed(() => {
   ]
 })
 
-// 检索范围由组件加入表单校验，检索问题保留原有引用有效性检查。
+// 检索范围由组件加入表单校验。
 async function validate() {
   return formRef.value?.validate().catch((error) => Promise.reject({ node: model, errMessage: error }))
 }
@@ -134,11 +134,7 @@ onMounted(() => {
           </div>
         </el-form-item>
         <!-- 检索问题 -->
-        <el-form-item
-          :label="t('workflow.searchQuestion.label')"
-          prop="question_reference_address"
-          :rules="{ required: true, message: t('workflow.searchQuestion.requiredMessage'), trigger: 'change' }"
-        >
+        <el-form-item :label="t('workflow.searchQuestion.label')" prop="question_reference_address">
           <NodeCascader
             ref="questionReferenceRef"
             v-model="formData.question_reference_address"
