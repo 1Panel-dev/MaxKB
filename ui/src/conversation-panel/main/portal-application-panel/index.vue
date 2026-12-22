@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PortalApplicationCards from '../../components/portal-application-cards/index.vue'
 import { usePortalApplications } from '../../components/portal-application-cards/use-portal-applications'
@@ -12,17 +11,18 @@ const { t } = useI18n({ useScope: 'global' })
 
 const { leftSideOpen, toggleLeftSide } = useConversationListStore()
 const {
+  scrollRef,
   applications,
   applicationCategories,
   applicationKeyword,
+  searchKeyword,
   selectedCategoryId,
-  isApplicationsLoading,
+  initialLoading,
   loadApplications,
+  refreshApplications,
   selectCategory,
   openApplication,
 } = usePortalApplications()
-
-onMounted(loadApplications)
 </script>
 
 <template>
@@ -42,7 +42,7 @@ onMounted(loadApplications)
       </template>
       <h4 class="min-w-0 flex-1 truncate">{{ t('application.title') }}</h4>
       <!-- 搜索智能体 -->
-      <MkSearchInput v-model="applicationKeyword" class="w-full! md:w-50!" @change="loadApplications" />
+      <MkSearchInput v-model="applicationKeyword" class="w-full! md:w-50!" @change="refreshApplications" />
     </header>
 
     <PortalApplicationCategories
@@ -53,14 +53,17 @@ onMounted(loadApplications)
     />
 
     <el-scrollbar class="min-h-0 flex-1 p-4 pt-0!">
-      <el-skeleton v-if="isApplicationsLoading" animated />
-      <MkEmpty
-        v-else-if="applications.length === 0"
-        :type="applicationKeyword ? 'search' : 'default'"
-        :description="applicationKeyword ? t('portal.noMatchingApplications') : t('portal.noAvailableApplications')"
-        class="mt-20"
-      />
-      <PortalApplicationCards v-else :applications="applications" @select="openApplication" />
+      <el-skeleton v-if="initialLoading" animated />
+      <MkInfiniteScroll ref="scrollRef" v-model="applications" :load="loadApplications" :class="{ invisible: initialLoading }">
+        <PortalApplicationCards :applications="applications" @select="openApplication" />
+        <template #empty>
+          <MkEmpty
+            :type="searchKeyword ? 'search' : 'default'"
+            :description="searchKeyword ? t('portal.noMatchingApplications') : t('portal.noAvailableApplications')"
+            class="mt-20"
+          />
+        </template>
+      </MkInfiniteScroll>
     </el-scrollbar>
   </main>
 </template>

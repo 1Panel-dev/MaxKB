@@ -1,80 +1,84 @@
 import { ref } from 'vue'
+import type { ParamsPage } from '@/api/chat/core/types'
 import type { ChatApplicationProfile, PortalApplicationCategory } from '@/api/types'
 import type { Ref } from 'vue'
 import { usePortalConversationListStore } from '../../left-sidebar/portal-conversation-list/index'
 
 // 全部智能体页和选择抽屉分别维护自己的分类、搜索词和查询结果。
 export function usePortalApplications(visible?: Ref<boolean>) {
-  const { fetchApplications, openApplication } = usePortalConversationListStore()
+  const { pageApplications, openApplication } = usePortalConversationListStore()
+  const scrollRef = ref<{ reset: () => Promise<void> }>()
   const applications = ref<ChatApplicationProfile[]>([])
   const applicationCategories = ref<PortalApplicationCategory[]>([])
   const selectedCategoryId = ref<string | null>(null)
   const applicationKeyword = ref('')
-  const isApplicationsLoading = ref(false)
+  const searchKeyword = ref('')
+  const initialLoading = ref(true)
   let displayedCategoryId: string | null = null
-  let reloadPending = false
 
-  const loadApplications = (): Promise<void> | void => {
-    if (visible?.value === false) return
-    // 快速切换分类时串行查询，当前请求结束后只补查最后的筛选条件。
-    if (isApplicationsLoading.value) {
-      reloadPending = true
-      return
-    }
-    isApplicationsLoading.value = true
-    const categoryId = selectedCategoryId.value
-    return fetchApplications(applicationKeyword.value, categoryId)
-      .then(({ records, categories }) => {
-        if (reloadPending || visible?.value === false) return
-        applicationCategories.value = categories ?? []
-        // 分类失效后清空旧卡片，避免重新查询“全部”失败时恢复已删除的分类。
-        if (categoryId && !applicationCategories.value.some((category) => category.id === categoryId)) {
-          selectedCategoryId.value = null
-          displayedCategoryId = null
-          applications.value = []
-          reloadPending = true
-          return
-        }
-        applications.value = records ?? []
-        displayedCategoryId = categoryId
-      })
-      .catch(() => {
-        // 切换失败时，分类选中态与保留的智能体卡片保持一致。
-        if (!reloadPending) selectedCategoryId.value = displayedCategoryId
-      })
-      .finally(() => {
-        isApplicationsLoading.value = false
-        if (reloadPending) {
-          reloadPending = false
-          return loadApplications()
-        }
-      })
+  // 翻页沿用已提交的搜索词，避免把正在输入的条件混入已有结果。
+  const refreshApplications = () => {
+    searchKeyword.value = applicationKeyword.value.trim()
+    return scrollRef.value?.reset()
   }
 
-  // 切换分类时保留名称搜索条件，重新加载智能体卡片。
   const selectCategory = (categoryId: string | null) => {
     if (selectedCategoryId.value === categoryId) return
     selectedCategoryId.value = categoryId
-    return loadApplications()
+    return refreshApplications()
   }
 
-  // 抽屉关闭后清空筛选和结果，下次打开重新查询全部智能体。
+  const loadApplications = ({ currentPage, pageSize }: ParamsPage) => {
+    const categoryId = selectedCategoryId.value
+    const keyword = searchKeyword.value
+    const isCurrentFilter = () => visible?.value !== false && categoryId === selectedCategoryId.value && keyword === searchKeyword.value
+    if (currentPage === 1) initialLoading.value = true
+    return pageApplications(currentPage, pageSize, keyword, categoryId)
+      .then((page) => {
+        if (!isCurrentFilter()) return page
+        applicationCategories.value = page.categories ?? []
+        // 分类失效时，即使正在翻页也要从“全部”的第一页重新查询。
+        if (categoryId && !applicationCategories.value.some((category) => category.id === categoryId)) {
+          displayedCategoryId = null
+          selectedCategoryId.value = null
+          void scrollRef.value?.reset()
+        } else {
+          displayedCategoryId = categoryId
+        }
+        return page
+      })
+      .catch((error) => {
+        // reset 已清空卡片，切换失败时重新加载上一次成功的分类。
+        if (currentPage === 1 && isCurrentFilter() && categoryId !== displayedCategoryId) {
+          selectedCategoryId.value = displayedCategoryId
+          void scrollRef.value?.reset()
+        }
+        throw error
+      })
+      .finally(() => {
+        if (currentPage === 1 && isCurrentFilter()) initialLoading.value = false
+      })
+  }
+
   const resetApplications = () => {
     applicationKeyword.value = ''
+    searchKeyword.value = ''
     selectedCategoryId.value = null
     displayedCategoryId = null
     applicationCategories.value = []
     applications.value = []
-    reloadPending = false
   }
 
   return {
+    scrollRef,
     applications,
     applicationCategories,
     applicationKeyword,
+    searchKeyword,
     selectedCategoryId,
-    isApplicationsLoading,
+    initialLoading,
     loadApplications,
+    refreshApplications,
     selectCategory,
     resetApplications,
     openApplication,
