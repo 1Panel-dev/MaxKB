@@ -40,7 +40,7 @@ export interface PortalConversationListDeps {
   openApplicationSelector: () => void
 }
 
-// 门户可访问的智能体数量有限，一次加载全部
+// 历史对话按智能体分组及清空时使用的分页大小。
 const APPLICATION_PAGE_SIZE = 100
 // 总数不超过 20 条时展示全部会话，分组查询需覆盖完整展示范围。
 const GROUP_CONVERSATION_LIMIT = 20
@@ -153,9 +153,6 @@ export function createPortalConversationListStore(deps: PortalConversationListDe
     await loadApplicationGroups()
   }
 
-  // 全部智能体页与选择抽屉共用查询，各自维护筛选条件和结果。
-  const fetchApplications = (keyword: string, categoryId?: string | null) => pageApplications(1, APPLICATION_PAGE_SIZE, keyword.trim(), categoryId)
-
   // 新建对话：进入当前智能体的新建对话地址，会话 ID 同步随之新建；没有当前智能体时选择智能体
   const newConversation = () => {
     if (currentApplicationId.value) deps.openApplication(currentApplicationId.value)
@@ -170,7 +167,7 @@ export function createPortalConversationListStore(deps: PortalConversationListDe
     toggleGroup,
     deleteGroupConversation,
     clearConversations,
-    fetchApplications,
+    pageApplications,
     currentApplicationId,
     isApplicationListActive: deps.isApplicationListActive,
     openApplication: deps.openApplication,
