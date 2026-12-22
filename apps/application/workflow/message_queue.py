@@ -122,7 +122,8 @@ class IMessageQueue(ABC):
         @param start_id:    起始消息ID，"0" 表示从头；语义为"返回 ID 严格大于 start_id 的消息"
         @param on_message:  回调 (message_id, message_data)
         @param on_done:     结束回调，保证有且只调用一次
-        @param timeout:     最长消费时间（秒）
+        @param timeout:     空闲上限（秒）：距上一条消息超过该时长仍无新消息才结束，收到消息即重新计时。
+                            长耗时节点期间可能长时间无消息，运行是否存活应由 should_stop 判断，这里只做兜底
         @param should_stop: 取消钩子，返回 True 则立即结束消费
         """
         pass
@@ -258,7 +259,7 @@ class InMemoryMessageQueue(IMessageQueue):
 
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    maxkb_logger.warning(f"MessageQueue consume timeout: {queue_id}")
+                    maxkb_logger.warning(f"MessageQueue consume idle timeout: {queue_id}")
                     break
 
                 batch, done = self._read_after(cursor, queue_id)
@@ -267,6 +268,7 @@ class InMemoryMessageQueue(IMessageQueue):
                         if on_message:
                             on_message(msg_id, msg_data)
                         cursor = parse_stream_id(msg_id)
+                    deadline = time.monotonic() + timeout
                     continue
                 if done:
                     break
@@ -465,7 +467,7 @@ class RedisStreamMessageQueue(IMessageQueue):
 
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    maxkb_logger.warning(f"MessageQueue consume timeout: {queue_id}")
+                    maxkb_logger.warning(f"MessageQueue consume idle timeout: {queue_id}")
                     break
 
                 try:
@@ -492,6 +494,7 @@ class RedisStreamMessageQueue(IMessageQueue):
                         last_id = self._emit(messages, on_message)
                         if last_id:
                             current_id = last_id
+                    deadline = time.monotonic() + timeout
                     continue
 
                 # 阻塞窗口内没有新消息，检查是否已结束
