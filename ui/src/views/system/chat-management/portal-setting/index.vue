@@ -13,7 +13,13 @@ interface PortalSettingTab {
 }
 
 const { t } = useI18n({ useScope: 'global' })
-const activeName = ref('setting')
+const activeName = ref(
+  perm.system.portal.read()
+    ? 'setting'
+    : perm.system.portal.application_category_read()
+      ? 'applicationCategory'
+      : ''
+)
 const portalSettingTabs = computed<PortalSettingTab[]>(() => {
   const tabs: PortalSettingTab[] = []
   if (perm.system.portal.read()) {
