@@ -2,20 +2,27 @@
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PortalApplicationCards from '../../components/portal-application-cards/index.vue'
+import { usePortalApplications } from '../../components/portal-application-cards/use-portal-applications'
+import PortalApplicationCategories from '../../components/portal-application-categories/index.vue'
 import { useConversationListStore } from '../../left-sidebar/conversation-list/index'
-import { usePortalConversationListStore } from '../../left-sidebar/portal-conversation-list/index'
 
 defineOptions({ name: 'PortalApplicationPanel' })
 
 const { t } = useI18n({ useScope: 'global' })
 
 const { leftSideOpen, toggleLeftSide } = useConversationListStore()
-const portalList = usePortalConversationListStore()
-const { applications, applicationKeyword, isApplicationsLoading, loadApplications, openApplication } = portalList
+const {
+  applications,
+  applicationCategories,
+  applicationKeyword,
+  selectedCategoryId,
+  isApplicationsLoading,
+  loadApplications,
+  selectCategory,
+  openApplication,
+} = usePortalApplications()
 
-onMounted(() => {
-  loadApplications()
-})
+onMounted(loadApplications)
 </script>
 
 <template>
@@ -35,13 +42,15 @@ onMounted(() => {
       </template>
       <h4 class="min-w-0 flex-1 truncate">{{ t('application.title') }}</h4>
       <!-- 搜索智能体 -->
-      <MkSearchInput
-        v-model="applicationKeyword"
-        class="w-full! md:w-50!"
-        :placeholder="t('common.placeholders.search')"
-        @change="loadApplications"
-      />
+      <MkSearchInput v-model="applicationKeyword" class="w-full! md:w-50!" @change="loadApplications" />
     </header>
+
+    <PortalApplicationCategories
+      class="mx-4"
+      :categories="applicationCategories"
+      :selected-category-id="selectedCategoryId"
+      @select="selectCategory"
+    />
 
     <el-scrollbar class="min-h-0 flex-1 p-4 pt-0!">
       <el-skeleton v-if="isApplicationsLoading" animated />

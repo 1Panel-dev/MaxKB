@@ -40,7 +40,7 @@ function usePortalChatRouting(): ChatConversationRouting {
 
 /**
  * portal 模式:复用 chat 模式的会话装配，左侧改为按智能体分组的门户历史对话，主区域可切换为全部智能体。
- * 当前智能体的会话仍由会话列表 Store 维护，门户侧栏 Store 只管理分组、全部智能体与跨智能体导航。
+ * 当前智能体的会话由会话列表 Store 维护，门户侧栏管理历史分组和导航，全部智能体面板维护筛选和列表。
  */
 export interface PortalConversationOptions {
   /** 打开选择智能体抽屉，抽屉由门户视图渲染。 */
@@ -60,7 +60,7 @@ export function createPortalConversation(options: PortalConversationOptions): Po
 
   const portalList = createPortalConversationListStore({
     pageApplicationConversations: (page, size) => PortalApi.getPortalConversationPage(page, size),
-    pageApplications: (page, size, name) => PortalApi.getPortalApplicationPage(page, size, name),
+    pageApplications: PortalApi.getPortalApplicationPage,
     pageGroupConversations: (applicationId, page, size) => ConversationApi.getPortalConversationPage(applicationId, page, size),
     removeConversation: (applicationId, chatId) => ConversationApi.deleteConversation(applicationId, chatId),
     currentApplicationId,
