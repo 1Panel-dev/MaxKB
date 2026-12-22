@@ -104,6 +104,9 @@ assumptions:
       On 2026-12-22 the workflow reasoning run passed 53 selected tests. The local fixtures received
       19 requests with 17 successful responses and two expected rate limits. Separate offline Gemini
       message tests checked reasoning order, short answers and input preservation without a live API call.
+      The workflow-tool-output rerun included all 21 AI chat tool tests. All 74 tests passed without skips,
+      with 17 successful HTTP responses and two expected 429s. Offline node tests verified that hidden tool
+      cards preserve both rounds of usage and that cancellation saves the partial answer and local counts.
     source: >-
       ../test_langchain_compatibility.py, ../test_workflow_reasoning.py, ../../workflow/tools.py,
       ../test_ai_chat_tool_output.py;
@@ -214,4 +217,8 @@ fingerprints:
   - id: workflow-reasoning
     date: "2026-12-22"
     commit: "community 1495ae7e68f9b5a9f18797d8efd5ec8e5d317652 with local workflow reasoning changes"
+    cli: "Postman 1.74.0, Python 3.13.18, langchain-core 1.7.3, langchain-google-genai 4.4.2"
+  - id: workflow-tool-output
+    date: "2026-12-22"
+    commit: "community 5e54c5020ae6d9d1f9ddabc0878b70ecc49b9409 with local tool output test and lint fixes"
     cli: "Postman 1.74.0, Python 3.13.18, langchain-core 1.7.3, langchain-google-genai 4.4.2"
