@@ -180,7 +180,14 @@ onActivated(() => loadCategories())
       <el-table-column prop="name" :label="t('portal.applicationCategory.categoryName')" min-width="160">
         <template #default="{ row }">
           <!-- 点击名称查看关联智能体，编辑按钮修改分类名称 -->
-          <MkEditName v-if="perm.system.portal.application_category_edit()" v-model="row.name" class="cursor-pointer" :maxlength="64" :save="(name) => handleSaveCategory(row, name)" :title="row.name" />
+          <MkEditName
+            v-if="perm.system.portal.application_category_edit()"
+            v-model="row.name"
+            class="cursor-pointer"
+            :maxlength="64"
+            :save="(name) => handleSaveCategory(row, name)"
+            :title="row.name"
+          />
         </template>
       </el-table-column>
       <el-table-column prop="associated_count" :label="t('portal.applicationCategory.relatedApplications')">
@@ -191,10 +198,10 @@ onActivated(() => loadCategories())
           </el-button>
         </template>
       </el-table-column>
-      <el-table-column prop="create_time" :label="t('common.labels.createTime')">
+      <el-table-column prop="create_time" :label="t('common.labels.createTime')" width="180">
         <template #default="{ row }">{{ datetimeFormat(row.create_time) }}</template>
       </el-table-column>
-      <el-table-column :label="t('common.labels.operation')" width="100" fixed="right">
+      <el-table-column :label="t('common.labels.operation')" width="80" fixed="right">
         <template #default="{ row }">
           <!-- 删除分类 -->
           <MkTooltip v-if="perm.system.portal.application_category_delete()" :content="t('common.actions.delete')" placement="top">
@@ -206,7 +213,13 @@ onActivated(() => loadCategories())
       </el-table-column>
       <template #footer-batch-actions>
         <!-- 批量删除分类 -->
-        <el-button v-if="perm.system.portal.application_category_delete()" type="danger" plain :disabled="loading || operationLoading" @click="handleBatchDeleteCategories">
+        <el-button
+          v-if="perm.system.portal.application_category_delete()"
+          type="danger"
+          plain
+          :disabled="loading || operationLoading"
+          @click="handleBatchDeleteCategories"
+        >
           {{ t('common.actions.delete') }}
         </el-button>
       </template>

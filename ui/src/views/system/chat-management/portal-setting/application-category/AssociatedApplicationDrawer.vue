@@ -140,7 +140,11 @@ defineExpose({ open })
       </el-tabs>
       <div class="flex-between gap-3">
         <!-- 批量关联或取消关联智能体 -->
-        <el-button plain :disabled="!selectedApplications.length || !perm.system.portal.application_category_edit()" @click="handleBatchLinkApplications">
+        <el-button
+          plain
+          :disabled="!selectedApplications.length || !perm.system.portal.application_category_edit()"
+          @click="handleBatchLinkApplications"
+        >
           <MkIcon :name="activeTab === 'linked' ? 'icon_unlink_outlined' : 'icon_link-record_outlined'" />
           <span>{{ activeTab === 'linked' ? t('common.actions.unrelate') : t('common.actions.relate') }}</span>
         </el-button>
@@ -185,7 +189,7 @@ defineExpose({ open })
         <el-table-column prop="create_time" :label="t('common.labels.createTime')" width="180">
           <template #default="{ row }: { row: PortalCategoryApplication }">{{ datetimeFormat(row.create_time) }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.labels.operation')" width="70" fixed="right">
+        <el-table-column :label="t('common.labels.operation')" width="80" fixed="right">
           <template #default="{ row }: { row: PortalCategoryApplication }">
             <!-- 关联或取消关联当前智能体 -->
             <MkAction
