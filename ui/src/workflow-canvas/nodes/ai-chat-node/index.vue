@@ -12,7 +12,7 @@ import PromptGenerate from '@/workflow-canvas/component/PromptGenerate.vue'
 import ThinkingSetting from '@/workflow-canvas/component/ThinkingSetting.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import NodeModelSelect from '@/workflow-canvas/component/node-model-select/index.vue'
-import { FILE_REFERENCE_EXAMPLE, START_NODE_REFERENCES } from '@/workflow-canvas/config/constants'
+import { FILE_REFERENCE_EXAMPLE, START_NODE_REFERENCES, defaultSearchSetting } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
 import { handleNodeWheel, isLastNode } from '@/workflow-canvas/core/utils'
 import { useWorkflowStore } from '@/workflow-canvas/store'
@@ -67,6 +67,9 @@ const defaultForm: AiChatNodeForm = {
   model_params_setting: {},
   model_setting: cloneDeep(defaultThinkingSetting),
   prompt: START_NODE_REFERENCES.question,
+  skill_knowledge_ids: [],
+  skill_knowledge_list: [],
+  skill_knowledge_setting: cloneDeep(defaultSearchSetting),
   skill_tool_ids: [],
   system: '',
   tool_ids: [],
@@ -79,7 +82,7 @@ function normalizeMcpServers(value: unknown) {
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
 
-// 旧数据可能带有回显快照，节点现在只保存资源 ID。
+// 工具和智能体仅保存 ID，知识库保留选中时的回显信息。
 type LegacyAiChatNodeForm = Partial<AiChatNodeForm> & {
   application_list?: unknown
   mcp_tool_id?: string
@@ -110,6 +113,9 @@ const normalizedForm = {
     reasoning_content_start: savedForm?.model_setting?.reasoning_content_start ?? defaultThinkingSetting.reasoning_content_start,
   },
   prompt: savedForm?.prompt ?? defaultForm.prompt,
+  skill_knowledge_ids: Array.isArray(savedForm?.skill_knowledge_ids) ? savedForm.skill_knowledge_ids : [],
+  skill_knowledge_list: Array.isArray(savedForm?.skill_knowledge_list) ? savedForm.skill_knowledge_list : [],
+  skill_knowledge_setting: { ...defaultForm.skill_knowledge_setting, ...savedForm?.skill_knowledge_setting },
   skill_tool_ids: Array.isArray(savedForm?.skill_tool_ids) ? savedForm.skill_tool_ids : [],
   system: savedForm?.system ?? defaultForm.system,
   tool_ids: Array.isArray(savedForm?.tool_ids) ? savedForm.tool_ids : [],

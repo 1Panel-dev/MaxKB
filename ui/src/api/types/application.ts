@@ -1,7 +1,7 @@
 /** Workspace 智能体列表及其卡片共用的业务类型。 */
 
 import type { Dict } from './common'
-import type { KnowledgeItem } from './knowledge'
+import type { KnowledgeItem, KnowledgeSearchSetting, SkillKnowledge } from './knowledge'
 import type { DefaultModelSettingPayload } from './model'
 import type { WorkflowStoreTemplate } from './workflow-template'
 import type LogicFlow from '@logicflow/core'
@@ -191,6 +191,9 @@ export interface ApplicationFormPayload {
   application_enable?: boolean
   application_ids?: string[]
   skill_tool_ids?: string[]
+  skill_knowledge_ids?: string[]
+  skill_knowledge_list?: SkillKnowledge[]
+  skill_knowledge_setting?: KnowledgeSearchSetting
   mcp_output_enable?: boolean
   work_flow_template?: Record<string, unknown>
   long_term_enable?: boolean

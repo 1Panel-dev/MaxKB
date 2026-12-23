@@ -7,11 +7,11 @@ import type { KnowledgeItem } from '@/api/types'
 import type { NodeSearchScopeData } from '@/workflow-canvas/component/node-search-scope/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { FormInstance } from 'element-plus'
+import KnowledgeSearchSetting from '@/workflow-canvas/component/KnowledgeSearchSetting.vue'
 import NodeCascader from '@/workflow-canvas/component/node-cascader/index.vue'
 import NodeSearchScope from '@/workflow-canvas/component/node-search-scope/index.vue'
+import { defaultSearchSetting } from '@/workflow-canvas/config/constants'
 import NodeContainer from '@/workflow-canvas/core/node-container/index.vue'
-import SearchSetting from './component/SearchSetting.vue'
-import { defaultSearchSetting } from './constant.ts'
 import { KNOWLEDGE_SEARCH_MODE_OPTIONS } from '@/constants/knowledge'
 
 defineOptions({ name: 'WorkflowSearchKnowledgeNode' })
@@ -119,7 +119,8 @@ onMounted(() => {
           <template #label>
             <div class="flex-between">
               <span>{{ t('knowledge.retrieval.parameters') }}</span>
-              <SearchSetting v-model="formData.knowledge_setting" />
+              <!-- 设置知识库检索参数 -->
+              <KnowledgeSearchSetting v-model="formData.knowledge_setting" />
             </div>
           </template>
           <div class="mk-white-card w-full">
