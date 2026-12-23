@@ -18,6 +18,7 @@ export interface PortalApplicationGroup {
 // 由 Portal 入口注入本组件需要的接口与导航。
 export interface PortalConversationListDeps {
   pageApplicationConversations: (page: number, size: number) => Promise<{ records?: PortalApplicationConversations[] }>
+  getApplicationCategories: typeof PortalApi.getPortalApplicationCategories
   pageApplications: typeof PortalApi.getPortalApplicationPage
   /** 分页获取某个智能体的历史会话，展开分组时刷新。 */
   pageGroupConversations: (applicationId: string, page: number, size: number) => Promise<{ records?: Conversation[] } | null | undefined>
@@ -40,7 +41,7 @@ export interface PortalConversationListDeps {
   openApplicationSelector: () => void
 }
 
-// 历史对话按智能体分组及清空时使用的分页大小。
+// 门户智能体列表、选择抽屉、历史分组和清空对话共用的分页大小。
 const APPLICATION_PAGE_SIZE = 100
 // 总数不超过 20 条时展示全部会话，分组查询需覆盖完整展示范围。
 const GROUP_CONVERSATION_LIMIT = 20
@@ -153,6 +154,10 @@ export function createPortalConversationListStore(deps: PortalConversationListDe
     await loadApplicationGroups()
   }
 
+  // 全部智能体页与选择抽屉共用分页查询，滚动组件根据响应中的 size 判断是否继续加载。
+  const fetchApplications = (currentPage: number, keyword: string, categoryId: string | null) =>
+    pageApplications(currentPage, APPLICATION_PAGE_SIZE, keyword, categoryId)
+
   // 新建对话：进入当前智能体的新建对话地址，会话 ID 同步随之新建；没有当前智能体时选择智能体
   const newConversation = () => {
     if (currentApplicationId.value) deps.openApplication(currentApplicationId.value)
@@ -167,7 +172,8 @@ export function createPortalConversationListStore(deps: PortalConversationListDe
     toggleGroup,
     deleteGroupConversation,
     clearConversations,
-    pageApplications,
+    getApplicationCategories: deps.getApplicationCategories,
+    fetchApplications,
     currentApplicationId,
     isApplicationListActive: deps.isApplicationListActive,
     openApplication: deps.openApplication,
