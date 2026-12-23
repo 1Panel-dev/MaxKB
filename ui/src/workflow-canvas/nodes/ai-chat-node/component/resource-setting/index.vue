@@ -4,11 +4,13 @@ import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationResourceOption, ResourceSetting, ToolResourceOption } from '../../types'
-import type { ApplicationDetail, ToolItem } from '@/api/types'
+import type { ApplicationDetail, SkillKnowledge, ToolItem } from '@/api/types'
 import type { ResourceScope } from '@/router/admin/types'
 import { TOOL_TYPE } from '@/api/enums'
 import SelectApplicationDialog from '@/components/business/select-application-dialog/index.vue'
+import SelectKnowledgeDialog from '@/components/business/select-knowledge-dialog/index.vue'
 import SelectToolDialog from '@/components/business/select-tool-dialog/index.vue'
+import KnowledgeSearchSetting from '@/workflow-canvas/component/KnowledgeSearchSetting.vue'
 import McpSettingDialog from './McpSettingDialog.vue'
 import { isSystemSharedResource } from '@/utils/resource-context'
 
@@ -44,6 +46,7 @@ const route = useRoute()
 const toolDialogRef = useTemplateRef<InstanceType<typeof SelectToolDialog>>('toolDialogRef')
 const selectingSkills = ref(false)
 const applicationDialogRef = useTemplateRef<InstanceType<typeof SelectApplicationDialog>>('applicationDialogRef')
+const knowledgeDialogRef = useTemplateRef<InstanceType<typeof SelectKnowledgeDialog>>('knowledgeDialogRef')
 const excludedToolIds = computed(() => (typeof route.params.toolId === 'string' ? [route.params.toolId] : []))
 const excludedApplicationIds = computed(() => (typeof route.params.applicationId === 'string' ? [route.params.applicationId] : []))
 
@@ -58,7 +61,7 @@ function submitToolDialog(tools: (Partial<ToolItem> & { id: string })[]) {
   else submitTools(tools)
 }
 
-// 节点只保存执行所需 ID；弹窗返回的资源仅在本组件内用于回显，补足选项列表尚未包含的新选资源。
+// 工具和智能体只保存关联 ID，弹窗返回的资源用于补足选项列表尚未包含的新选资源。
 const pickedTools = ref<(Partial<ToolItem> & { id: string })[]>([])
 const pickedApplications = ref<(Partial<ApplicationDetail> & { id: string })[]>([])
 
@@ -104,6 +107,21 @@ const selectedApplications = computed(() =>
     return { ...application, id, icon: application?.icon, name: application?.name }
   }),
 )
+
+// 知识库直接使用随配置保存的关联信息，缺少详情时显示 ID。
+const selectedKnowledge = computed<SkillKnowledge[]>(() => {
+  const knowledgeById = new Map(props.setting.skill_knowledge_list.map((knowledge) => [knowledge.id, knowledge]))
+  return props.setting.skill_knowledge_ids.map((id) => knowledgeById.get(id) ?? { id })
+})
+function submitKnowledge(knowledge: SkillKnowledge[]) {
+  updateSetting({
+    skill_knowledge_ids: knowledge.map(({ id }) => id),
+    skill_knowledge_list: knowledge.map(({ id, name, type, embedding_model_id }) => ({ id, name, type, embedding_model_id })),
+  })
+}
+function removeKnowledge(knowledgeId: string) {
+  submitKnowledge(selectedKnowledge.value.filter(({ id }) => id !== knowledgeId))
+}
 
 function updateSetting(changes: Partial<ResourceSetting>) {
   emit('update', changes)
@@ -250,6 +268,43 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
         </template>
       </div>
     </MkCollapse>
+    <!-- 知识库 -->
+    <MkCollapse>
+      <template #label>
+        <div class="flex-between min-w-0 flex-1">
+          <span>
+            {{ t('knowledge.title') }}
+            <span v-if="selectedKnowledge.length">（{{ selectedKnowledge.length }}）</span>
+          </span>
+          <div class="flex-align-center">
+            <!-- 设置知识库检索参数 -->
+            <KnowledgeSearchSetting
+              :model-value="setting.skill_knowledge_setting"
+              @update:model-value="updateSetting({ skill_knowledge_setting: $event })"
+            />
+            <!-- 添加关联知识库 -->
+            <el-button v-if="canAddResources" text type="primary" @click.stop="knowledgeDialogRef?.open(selectedKnowledge)">
+              <MkIcon name="icon_add_outlined" />
+            </el-button>
+          </div>
+        </div>
+      </template>
+
+      <div v-if="selectedKnowledge.length" class="mt-2 mb-2 space-y-2">
+        <template v-for="knowledge in selectedKnowledge" :key="knowledge.id">
+          <el-card class="small" shadow="never">
+            <div class="flex-between">
+              <span class="flex-align-center min-w-0 gap-2">
+                <KnowledgeIcon :type="knowledge.type" :size="20" class="shrink-0 small" />
+                <span class="truncate" :title="knowledge.name || knowledge.id">{{ knowledge.name || knowledge.id }}</span>
+              </span>
+              <!-- 移除关联知识库 -->
+              <el-button text @click="removeKnowledge(knowledge.id)"><MkIcon name="icon_close_outlined" /></el-button>
+            </div>
+          </el-card>
+        </template>
+      </div>
+    </MkCollapse>
   </div>
 
   <SelectToolDialog
@@ -266,5 +321,6 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
     :excluded-ids="excludedApplicationIds"
     @submit="submitApplications"
   />
+  <SelectKnowledgeDialog v-if="canAddResources" ref="knowledgeDialogRef" @submit="submitKnowledge" />
   <McpSettingDialog v-if="canAddResources" ref="mcpDialogRef" @loaded="loadedMcpOptions = $event" @submit="updateSetting" />
 </template>

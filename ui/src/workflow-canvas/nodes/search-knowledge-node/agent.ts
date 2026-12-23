@@ -4,7 +4,7 @@ import { KNOWLEDGE_SEARCH_MODE } from '@/api/enums/knowledge'
 import { getNode, readNodeData, writeNodeProperties } from '@/workflow-canvas/ai-generate/tools/canvas'
 import { argReference, finishWithValidate, getKnowledgeListTool, loadKnowledge, useNodeAgent } from '@/workflow-canvas/ai-generate/tools/node'
 import { ErrorResult } from '@/workflow-canvas/ai-generate/tools/result'
-import { defaultSearchSetting } from './constant'
+import { defaultSearchSetting } from '@/workflow-canvas/config/constants'
 
 /** search-knowledge-node（知识库检索）的 AI 生成配置 */
 
@@ -13,7 +13,11 @@ const params: JsonObjectSchema = {
   properties: {
     question: { type: 'string', description: '检索问题，通常为用户问题或问题优化的 answer', 'x-bind': 'question_reference_address' },
     images: { type: 'array', description: '可选的检索图片，引用上传图片列表；需要支持图片向量化的模型', 'x-bind': 'image_list' },
-    scope: { type: 'array', description: '由上游决定检索范围时的知识库 / 文档 id 列表（search_scope_type=referencing 时必传）', 'x-bind': 'search_scope_reference' },
+    scope: {
+      type: 'array',
+      description: '由上游决定检索范围时的知识库 / 文档 id 列表（search_scope_type=referencing 时必传）',
+      'x-bind': 'search_scope_reference',
+    },
   },
   required: ['question'],
 }
@@ -21,9 +25,17 @@ const params: JsonObjectSchema = {
 const config: JsonObjectSchema = {
   type: 'object',
   properties: {
-    search_scope_type: { type: 'string', enum: ['custom', 'referencing'], description: '检索范围：custom 选定知识库（默认），referencing 由入参 scope 决定' },
+    search_scope_type: {
+      type: 'string',
+      enum: ['custom', 'referencing'],
+      description: '检索范围：custom 选定知识库（默认），referencing 由入参 scope 决定',
+    },
     knowledge_ids: { type: 'array', items: { type: 'string' }, description: 'search_scope_type=custom 时的知识库 id 列表' },
-    search_scope_source: { type: 'string', enum: ['knowledge', 'document'], description: 'search_scope_type=referencing 时入参 scope 是知识库 id 还是文档 id' },
+    search_scope_source: {
+      type: 'string',
+      enum: ['knowledge', 'document'],
+      description: 'search_scope_type=referencing 时入参 scope 是知识库 id 还是文档 id',
+    },
     top_n: { type: 'number', description: '返回分段数，默认 3' },
     similarity: { type: 'number', description: '相似度阈值 0-1，默认 0.6' },
     search_mode: { type: 'string', enum: Object.values(KNOWLEDGE_SEARCH_MODE), description: '检索方式' },
@@ -66,8 +78,7 @@ function useAgent(context: NodeAgentContext) {
           if (!node) return new ErrorResult(`节点不存在: ${context.nodeId}`)
           const nodeData = readNodeData<Record<string, unknown> & { knowledge_setting?: Record<string, unknown> }>(node)
           const referencing =
-            args.search_scope_type === 'referencing' ||
-            (args.search_scope_type === undefined && nodeData.search_scope_type === 'referencing')
+            args.search_scope_type === 'referencing' || (args.search_scope_type === undefined && nodeData.search_scope_type === 'referencing')
           const scope = argReference(context, 'scope')
           const ids = !referencing && Array.isArray(args.knowledge_ids) ? args.knowledge_ids.map(String) : []
           const knowledgeList = await loadKnowledge()

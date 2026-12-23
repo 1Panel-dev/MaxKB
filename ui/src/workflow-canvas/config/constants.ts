@@ -1,6 +1,15 @@
 import { computed, reactive } from 'vue'
+import type { KnowledgeSearchSetting } from '@/api/types'
+import { KNOWLEDGE_SEARCH_MODE } from '@/api/enums'
 import { WorkflowKind, WorkflowNodeType } from '@/workflow-canvas/types'
 import { t } from '@/locales'
+
+export const defaultSearchSetting: KnowledgeSearchSetting = {
+  top_n: 3,
+  similarity: 0.6,
+  max_paragraph_char_number: 5000,
+  search_mode: KNOWLEDGE_SEARCH_MODE.EMBEDDING,
+}
 
 // 比较符协议值保持固定，展示名称按当前语言读取。
 export const compareList = reactive([

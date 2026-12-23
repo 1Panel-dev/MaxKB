@@ -800,10 +800,15 @@ System 资源管理的修正内容及添加知识库弹窗查询 `getAllKnowledg
 后端按智能体所属工作空间返回全部文件夹中的知识库；无效智能体返回错误，不回退全系统列表。
 聊天记录与标注接口保留在同一 API 文件；日志详情通过 `LogConversation.chatLogApi` 接收当前范围 API，未传时默认使用 Workspace API。
 
+### 简易智能体设置
+
 简易智能体详情的 `model`、`stt_model`、`tts_model`、`long_term_model` 为模型 ID 响应别名，
 `knowledge_list` 为已关联知识库快照；保存映射到对应的 `*_model_id` 字段（主模型为 `model_id`）。
 语音及长期记忆模型的空 ID 使用 `null`，不提交空 UUID 字符串；简易设置不将详情的 `work_flow`
 回传，避免触发工作流配置提取。
+独立知识库设置使用 `knowledge_id_list` 和 `knowledge_setting`。技能区提交 `skill_knowledge_ids`、`skill_knowledge_list`
+和 `skill_knowledge_setting`。关联列表保留 `id`、`name`、`type` 和 `embedding_model_id`，供回显和向量模型筛选使用。
+技能区字段的持久化与回填需要后端支持。
 
 ### 智能体发布渠道
 
