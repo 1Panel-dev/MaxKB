@@ -28,7 +28,7 @@ from common.handle.impl.text.pdf_split_handle import PdfSplitHandle
 from common.handle.impl.text.text_split_handle import TextSplitHandle
 from common.handle.impl.text.xls_split_handle import XlsSplitHandle
 from common.handle.impl.text.xlsx_split_handle import XlsxSplitHandle
-from common.utils.common import parse_md_file_link, parse_md_image
+from common.utils.common import parse_md_file_link, parse_md_image, replace_link_path
 
 
 class FileBufferHandle:
@@ -96,7 +96,7 @@ def get_image_list(result_list: list, zip_files: Collection[str]):
             tokens = parse_md_image(content) + parse_md_file_link(content)
 
             def _update(c, old, new):
-                return c.replace(old, new)
+                return replace_link_path(c, old, new)
 
             refs, content = _collect_file_refs(tokens, result.get("name"), zip_files, content, _update)
             image_file_list.extend(refs)
@@ -109,7 +109,7 @@ def get_image_list_by_content(name: str, content: str, zip_files: Collection[str
     tokens = parse_md_image(content) + parse_md_file_link(content)
 
     def _update(c, old, new):
-        return c.replace(old, new)
+        return replace_link_path(c, old, new)
 
     file_list, content = _collect_file_refs(tokens, name, zip_files, content, _update)
     return file_list, content

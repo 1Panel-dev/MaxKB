@@ -438,6 +438,12 @@ def parse_md_file_link(content: str):
     return results
 
 
+def replace_link_path(content: str, old_path: str, new_path: str):
+    """Replace a markdown/HTML link target. Longer paths containing it (1.png in 11.png) are left alone."""
+    pattern = rf"""([("']\s*){re.escape(old_path)}(?=[\s)"'#?])"""
+    return re.sub(pattern, lambda match: match.group(1) + new_path, content)
+
+
 def bulk_create_in_batches(model, data, batch_size=1000):
     if len(data) == 0:
         return
