@@ -32,6 +32,10 @@ class OpenAIChatModel(MaxKBBaseModel, BaseChatOpenAI):
         streaming = model_kwargs.get("streaming", True)
         if "o1" in model_name:
             streaming = False
+        if model_name.startswith("gpt-6"):
+            # On Chat Completions, GPT-6 models only accept a non-default
+            # temperature and function tools with reasoning effort "none".
+            optional_params.setdefault("reasoning_effort", "none")
         chat_open_ai = OpenAIChatModel(
             model=model_name,
             openai_api_base=model_credential.get("api_base"),

@@ -38,20 +38,10 @@ openai_tts_model_credential = OpenAITTSModelCredential()
 openai_image_model_credential = OpenAIImageModelCredential()
 openai_tti_model_credential = OpenAITextToImageModelCredential()
 model_info_list = [
-    ModelInfo(
-        "gpt-3.5-turbo",
-        _("The latest gpt-3.5-turbo, updated with OpenAI adjustments"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4",
-        _("Latest gpt-4, updated with OpenAI adjustments"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
+    ModelInfo("gpt-6-luna", "", ModelTypeConst.LLM, openai_llm_model_credential, OpenAIChatModel),
+    ModelInfo("gpt-6.1-terra", "", ModelTypeConst.LLM, openai_llm_model_credential, OpenAIChatModel),
+    ModelInfo("gpt-6.2-sol", "", ModelTypeConst.LLM, openai_llm_model_credential, OpenAIChatModel),
+    ModelInfo("gpt-6.3-astra", "", ModelTypeConst.LLM, openai_llm_model_credential, OpenAIChatModel),
     ModelInfo(
         "gpt-4o",
         _("The latest GPT-4o, cheaper and faster than gpt-4-turbo, updated with OpenAI adjustments"),
@@ -62,69 +52,6 @@ model_info_list = [
     ModelInfo(
         "gpt-4o-mini",
         _("The latest gpt-4o-mini, cheaper and faster than gpt-4o, updated with OpenAI adjustments"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4-turbo",
-        _("The latest gpt-4-turbo, updated with OpenAI adjustments"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4-turbo-preview",
-        _("The latest gpt-4-turbo-preview, updated with OpenAI adjustments"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-3.5-turbo-0125",
-        _("gpt-3.5-turbo snapshot on January 25, 2024, supporting context length 16,385 tokens"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-3.5-turbo-1106",
-        _("gpt-3.5-turbo snapshot on November 6, 2023, supporting context length 16,385 tokens"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-3.5-turbo-0613",
-        _("[Legacy] gpt-3.5-turbo snapshot on June 13, 2023, will be deprecated on June 13, 2024"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4o-2024-05-13",
-        _("gpt-4o snapshot on May 13, 2024, supporting context length 128,000 tokens"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4-turbo-2024-04-09",
-        _("gpt-4-turbo snapshot on April 9, 2024, supporting context length 128,000 tokens"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4-0125-preview",
-        _("gpt-4-turbo snapshot on January 25, 2024, supporting context length 128,000 tokens"),
-        ModelTypeConst.LLM,
-        openai_llm_model_credential,
-        OpenAIChatModel,
-    ),
-    ModelInfo(
-        "gpt-4-1106-preview",
-        _("gpt-4-turbo snapshot on November 6, 2023, supporting context length 128,000 tokens"),
         ModelTypeConst.LLM,
         openai_llm_model_credential,
         OpenAIChatModel,
@@ -169,15 +96,7 @@ model_info_tti_list = [
 model_info_manage = (
     ModelInfoManage.builder()
     .append_model_info_list(model_info_list)
-    .append_default_model_info(
-        ModelInfo(
-            "gpt-3.5-turbo",
-            _("The latest gpt-3.5-turbo, updated with OpenAI adjustments"),
-            ModelTypeConst.LLM,
-            openai_llm_model_credential,
-            OpenAIChatModel,
-        )
-    )
+    .append_default_model_info(model_info_list[0])
     .append_model_info_list(model_info_embedding_list)
     .append_default_model_info(model_info_embedding_list[0])
     .append_model_info_list(model_info_image_list)
