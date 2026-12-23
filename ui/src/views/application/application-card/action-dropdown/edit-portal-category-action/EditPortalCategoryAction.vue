@@ -35,6 +35,7 @@ function handleEditPortalCategory(payload: ApplicationPortalCategoryPayload) {
     .then(() => {
       portalCategoryDialogRef.value?.close()
       MsgSuccess(t('common.messages.saveSuccess'))
+      loading.value = false
       emit('refresh')
     })
     .catch(() => {})
