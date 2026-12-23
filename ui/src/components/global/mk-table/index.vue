@@ -11,6 +11,7 @@ import { useSortable } from '@/utils/use-sortable'
 defineOptions({ name: 'MkTable', inheritAttrs: false })
 
 const DEFAULT_PAGE_SIZES = [10, 20, 50, 100]
+const EDITING_NAME_SELECTOR = '[data-mk-edit-name-editing]'
 
 interface PaginationConfig {
   currentPage: number
@@ -104,7 +105,7 @@ function handleColumnResizeStart(event: MouseEvent) {
 let nameEditingOnPointerDown = false
 
 function handlePointerDown(event: PointerEvent) {
-  const editor = document.activeElement instanceof HTMLElement ? document.activeElement.closest('[data-mk-edit-name-editing]') : null
+  const editor = document.activeElement instanceof HTMLElement ? document.activeElement.closest(EDITING_NAME_SELECTOR) : null
   nameEditingOnPointerDown = !!editor && event.currentTarget instanceof HTMLElement && event.currentTarget.contains(editor)
 }
 
@@ -171,6 +172,9 @@ useSortable(
   () => ({
     disabled: !canSortRows.value,
     draggable: '> tr.el-table__row',
+    // 按下时检查整个表体，失焦保存失败后仍保留编辑态，允许选中文字和正常失焦。
+    filter: (_event, _target, sortable) => !!sortable.el.querySelector(EDITING_NAME_SELECTOR),
+    preventOnFilter: false,
     onReorder: (change) => emit('row-sort-change', change),
   }),
 )
