@@ -137,6 +137,7 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
     messages: msgs.messages,
     truncateMessages: msgs.truncateFrom,
     streamLoading: msgs.streamLoading,
+    replacedMessage: msgs.replacedMessage,
     sendMessage: msgs.sendMessage,
     uploadFile: msgs.uploadFile,
     getUrlFile: (url) => FileApi.getUrlFile(getApplicationId(), url),

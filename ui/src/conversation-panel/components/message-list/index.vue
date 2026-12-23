@@ -22,16 +22,17 @@ const {
   streamLoading,
   streamingMessage,
   progressContent,
+  replacedMessage,
   hasMore,
   loadMore,
   onStreamProgress,
   sendMessage,
 } = useMessageListStore()
 const { isShared } = useConversationListStore()
-// 消息内容项（如表单）经此发起续跑；分享或回答生成中收回发送能力，内容项不可提交
+// 消息内容项（如表单）经此发起续跑；分享、回答生成中或由其他页面继续生成时收回发送能力，内容项不可提交
 provide(
   SEND_MESSAGE_KEY,
-  computed(() => (isShared.value || streamLoading.value ? null : sendMessage)),
+  computed(() => (isShared.value || streamLoading.value || replacedMessage.value ? null : sendMessage)),
 )
 const scrollRef = ref<InstanceType<typeof ReverseInfiniteScroll>>()
 
@@ -92,7 +93,7 @@ const showStreamLoading = computed(() => streamLoading.value && !hasRunningConte
           <!-- 助手消息结束后显示底部信息栏(知识来源/执行详情/tokens/耗时) -->
           <MessageFooter
             class="mt-3 mk-conversation-export-exclude"
-            v-if="!isShared && msg.role === 'ASSISTANT' && (msg.write_ed || msg.record) && !streamLoading"
+            v-if="!isShared && msg.role === 'ASSISTANT' && (msg.write_ed || msg.record) && !streamLoading && msg !== replacedMessage"
             :message="msg"
             @resize="scrollRef?.followBottom()"
           />

@@ -47,6 +47,7 @@ from application.workflow.message.struct.failure_content import FailureContent
 from application.workflow.file_access import root_context
 from application.workflow.message_queue import DEFAULT_TTL, get_message_queue
 from application.workflow import run_owner
+from application.workflow.resume_slot import ResumeSlot
 from application.workflow.nodes import get_start_node
 from application.workflow.nodes.start_node.start_node import get_default_global_variable
 from application.workflow.workflow_manage import WorkflowManage, CallBack
@@ -798,6 +799,10 @@ _BRIDGE_MAXSIZE = 1000
 _CONSUME_TIMEOUT = DEFAULT_TTL
 
 
+# 续传被更新的续传挤掉时断开前发送的帧：只发给被挤掉的连接，不写入消息队列；前端据此保持未完成状态，不自动重连
+_RESUME_REPLACED_FRAME = 'data: {"type": "REPLACED"}\n\n'
+
+
 class _ResumeStopped(Exception):
     """续传已停止（客户端断开），用于让 pump 线程从 consume 回调中跳出"""
 
@@ -816,7 +821,8 @@ class ResumeSerializers(serializers.Serializer):
         is_running = mq.exists(chat_record_id) and not mq.is_done(chat_record_id)
 
         if is_running:
-            generator = self._stream_from_queue(mq, chat_record_id, start_id)
+            slot = ResumeSlot(chat_record_id)
+            generator = self._stream_from_queue(mq, chat_record_id, start_id, slot)
         else:
             chat_record = ChatRecord.objects.filter(id=chat_record_id).first()
             if not chat_record:
@@ -853,10 +859,11 @@ class ResumeSerializers(serializers.Serializer):
         """
         return f"id: {msg_id}\ndata: {msg_data}\n\n"
 
-    def _stream_from_queue(self, mq, chat_record_id: str, start_id: str):
+    def _stream_from_queue(self, mq, chat_record_id: str, start_id: str, slot: ResumeSlot | None = None):
         """
         用后台线程跑阻塞式 consume，把回调桥接成 generator。
         复用 consume 已经处理好的 done 标记 / 尾部残留竞态，视图层不再重写收尾。
+        slot 保证同一记录只保留最新的续传，被挤掉的续传发送 REPLACED 后断开，不发 [DONE]：运行并没有结束。
         """
         bridge: thread_queue.Queue = thread_queue.Queue(maxsize=_BRIDGE_MAXSIZE)
         done_sentinel = object()
@@ -866,6 +873,9 @@ class ResumeSerializers(serializers.Serializer):
 
         def should_stop():
             if stop_event.is_set():  # 客户端断开时提前结束，省掉空转
+                return True
+            if slot is not None and slot.check_evicted():
+                maxkb_logger.info(f"ResumeStream replaced by a newer resume [{chat_record_id}]")
                 return True
             owner_watch.check()
             return False
@@ -904,6 +914,8 @@ class ResumeSerializers(serializers.Serializer):
                 # 判定中断时会在本线程查库写库；非请求线程的连接 Django 不会回收，这里主动关闭
                 connection.close()
 
+        if slot is not None:
+            slot.acquire()
         release_connection_before_wait()
         worker = threading.Thread(target=pump, name=f"resume-{chat_record_id}", daemon=True)
         worker.start()
@@ -920,9 +932,14 @@ class ResumeSerializers(serializers.Serializer):
                     break
                 msg_id, msg_data = item
                 yield self._sse(msg_id, msg_data)
-            yield "data: [DONE]\n\n"
+            if slot is not None and slot.evicted:
+                yield _RESUME_REPLACED_FRAME
+            else:
+                yield "data: [DONE]\n\n"
         finally:
             stop_event.set()
+            if slot is not None:
+                slot.release()
             try:
                 while True:
                     bridge.get_nowait()

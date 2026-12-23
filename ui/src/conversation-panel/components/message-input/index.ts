@@ -58,6 +58,8 @@ export interface MessageInputDeps {
   truncateMessages?: (chatRecordId: string) => Promise<void>
   /** 对话加载(回答生成中):只读,由 message-list 维护 */
   streamLoading: Readonly<Ref<boolean>>
+  /** 续传已被其他页面接管的回答:后端仍在生成,有值时禁止发送,由 message-list 维护 */
+  replacedMessage: Readonly<Ref<ChatMessage | null>>
   sendMessage: (opts: SendMessageOptions) => void
   uploadFile: (file: File, chatId: string, onProgress?: (percent: number) => void) => Promise<string>
   stop: () => void
@@ -80,7 +82,19 @@ const UPLOAD_PROGRESS_PENDING_MAX = 95
  * message-input 组件 store:本组件独有——输入内容 + 暂存文件 + 发送。
  */
 export function createMessageInputStore(deps: MessageInputDeps) {
-  const { conversations, getChatId, renameChat, composerResetSignal, messages, streamLoading, sendMessage, uploadFile, stop, appInfo } = deps
+  const {
+    conversations,
+    getChatId,
+    renameChat,
+    composerResetSignal,
+    messages,
+    streamLoading,
+    replacedMessage,
+    sendMessage,
+    uploadFile,
+    stop,
+    appInfo,
+  } = deps
   const disabled = computed(() => deps.disabled?.value ?? false)
   const userForm = createUserFormStore({ appInfo, apiInputEditable: deps.apiInputEditable ?? false, getRouteQuery: deps.getRouteQuery })
 
@@ -135,6 +149,7 @@ export function createMessageInputStore(deps: MessageInputDeps) {
   const placeholder = computed(() => {
     if (disabled.value) return t('portal.noAvailableApplications')
     if (transcribing.value) return t('chat.voice.transcribing')
+    if (replacedMessage.value) return t('chat.message.replyingOnOtherPage')
     return streamLoading.value ? t('chat.message.replying') : t('chat.message.inputPlaceholder')
   })
   // 附件上传完成前不能发送，否则消息中的附件没有地址
@@ -144,6 +159,7 @@ export function createMessageInputStore(deps: MessageInputDeps) {
       !disabled.value &&
       (question.value.trim().length > 0 || fileList.value.length > 0) &&
       !streamLoading.value &&
+      !replacedMessage.value &&
       !sending.value &&
       !transcribing.value &&
       !urlUploading.value &&
@@ -449,7 +465,7 @@ export function createMessageInputStore(deps: MessageInputDeps) {
    * 返回是否已提交，未提交时由调用方决定是否保留问题。
    */
   const sendQuestion = (content: string, options: QuestionOptions = {}): Promise<boolean> => {
-    if (disabled.value || streamLoading.value || sending.value || !content.trim()) return Promise.resolve(false)
+    if (disabled.value || streamLoading.value || replacedMessage.value || sending.value || !content.trim()) return Promise.resolve(false)
     // 校验与截断期间占用发送状态，避免连续触发时重复提交
     sending.value = true
     return userForm

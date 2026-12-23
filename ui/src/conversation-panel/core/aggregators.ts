@@ -6,7 +6,7 @@ interface ContentAggregator {
   (previous: Partial<ChatContent> | undefined, chunk: Partial<ChatContent>): ChatContent
 }
 
-// 流式分片聚合:按 id+type 把分片累积成一条内容项(TEXT/REASONING/FAILURE/TOOL/FORM/PROGRESS/GROUP/HTML/FILE)。
+// 流式分片聚合:按 id+type 把分片累积成一条内容项(TEXT/REASONING/FAILURE/TOOL/FORM/PROGRESS/GROUP/HTML/FILE/REPLACED)。
 // GROUP 为通用分组容器,分片以嵌套 children 携带组内内容,组内同样按 id+type 合并(可再嵌套 GROUP)。
 const TEXT = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
   return {
@@ -143,6 +143,15 @@ const FILE = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
     extra: chunk.extra ?? prev.extra,
   }
 }
+
+// 续传被其他页面接管的状态提示，没有正文
+const REPLACED = (prev: Partial<ChatContent> = {}, chunk: Partial<ChatContent>) => {
+  return {
+    type: 'REPLACED',
+    id: chunk.id ?? prev.id,
+  }
+}
+
 export const aggregators = {
   TEXT,
   REASONING,
@@ -154,4 +163,5 @@ export const aggregators = {
   HTML,
   FILE,
   ECHARTS,
+  REPLACED,
 } as Record<string, ContentAggregator>
