@@ -44,6 +44,7 @@ function handlePortalUp(payload: ApplicationPortalCategoryPayload) {
     .putApplicationPortalUp(props.application.id, payload)
     .then(() => {
       portalCategoryDialogRef.value?.close()
+      loading.value = false
       emit('refresh')
       MsgSuccess(t('application.portal.upSuccess'))
     })
@@ -62,6 +63,7 @@ function handlePortalDown() {
       if (loading.value || !props.application.is_portal || !canPortalDown.value) return
       loading.value = true
       return props.api.putApplicationPortalDown(props.application.id).then(() => {
+        loading.value = false
         emit('refresh')
         MsgSuccess(t('application.portal.downSuccess'))
       })
