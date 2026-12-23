@@ -303,6 +303,8 @@ Element Plus 的 `v-infinite-scroll`。组件通过 `v-model` 管理已经加载
 `row-click(row, column, event)` 由组件统一转发，保持 Element Plus 的参数。
 与 `MkEditName` 配合时，组件在按下阶段识别当前表格内正在编辑的名称输入框；
 点击空白使名称失焦保存的同一次点击不发出 `row-click`，下一次正常点击继续转发。
+表体内任一名称处于编辑态时，整表暂停行拖拽，输入框仍可选中文字。
+触发失焦的同一次按下不会启动拖拽；校验或保存失败时继续暂停，退出编辑后恢复。
 不阻止失焦、勾选和按钮交互，业务页面无需绑定 `pointerdown` 或维护编辑判断。
 
 `body-prepend` 在表头下、数据行前插入独立操作区，仅支持默认的 table-layout="fixed"。
@@ -538,7 +540,7 @@ Dialog、Drawer、Popover、嵌套区域等其他大、小表格均禁止开启�
 名称占位使用 `common.name.placeholder`，空名称提示在保存时读取 `common.name.requiredMessage`。
 保存期间输入框只读，失败保留草稿，接口错误由请求层提示，允许重新聚焦后修改、重试或取消。
 名称展示区域保留父级点击行为，编辑按钮和输入区域阻止点击冒泡。
-编辑期间根节点自动设置内部标记 `data-mk-edit-name-editing`，供 `MkTable` 识别编辑焦点；
+编辑期间根节点自动设置内部标记 `data-mk-edit-name-editing`，供 `MkTable` 识别编辑状态和焦点；
 退出编辑时移除，调用方无需传入标记或编辑状态。
 
 通过表格列的默认插槽使用，行 key 为资源 ID；该列不启用 `show-overflow-tooltip`，避免编辑时叠加提示。单元格可用宽度控制组件宽度，业务图标在编辑态隐藏。
