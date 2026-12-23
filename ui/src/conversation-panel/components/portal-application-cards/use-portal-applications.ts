@@ -1,12 +1,12 @@
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { ParamsPage } from '@/api/chat/core/types'
 import type { ChatApplicationProfile, PortalApplicationCategory } from '@/api/types'
 import type { Ref } from 'vue'
 import { usePortalConversationListStore } from '../../left-sidebar/portal-conversation-list/index'
 
 // 全部智能体页和选择抽屉分别维护自己的分类、搜索词和查询结果。
-export function usePortalApplications(visible?: Ref<boolean>) {
-  const { pageApplications, openApplication } = usePortalConversationListStore()
+export function usePortalApplications(visible: Ref<boolean> = ref(true)) {
+  const { fetchApplications, getApplicationCategories, openApplication } = usePortalConversationListStore()
   const scrollRef = ref<{ reset: () => Promise<void> }>()
   const applications = ref<ChatApplicationProfile[]>([])
   const applicationCategories = ref<PortalApplicationCategory[]>([])
@@ -15,6 +15,30 @@ export function usePortalApplications(visible?: Ref<boolean>) {
   const searchKeyword = ref('')
   const initialLoading = ref(true)
   let displayedCategoryId: string | null = null
+
+  // 进入全部智能体页或打开选择抽屉时，独立加载分类，不阻塞首屏卡片。
+  const loadApplicationCategories = () =>
+    getApplicationCategories()
+      .then((categories) => {
+        if (!visible.value) return
+        applicationCategories.value = categories
+        if (selectedCategoryId.value && !categories.some((category) => category.id === selectedCategoryId.value)) {
+          displayedCategoryId = null
+          selectedCategoryId.value = null
+          void scrollRef.value?.reset()
+        }
+      })
+      .catch(() => {
+        // 分类查询失败时保留已有分类，智能体列表仍可使用。
+      })
+
+  watch(
+    visible,
+    (isVisible) => {
+      if (isVisible) void loadApplicationCategories()
+    },
+    { immediate: true },
+  )
 
   // 翻页沿用已提交的搜索词，避免把正在输入的条件混入已有结果。
   const refreshApplications = () => {
@@ -28,23 +52,17 @@ export function usePortalApplications(visible?: Ref<boolean>) {
     return refreshApplications()
   }
 
-  const loadApplications = ({ currentPage, pageSize }: ParamsPage) => {
+  const loadApplications = ({ currentPage }: ParamsPage) => {
     const categoryId = selectedCategoryId.value
     const keyword = searchKeyword.value
-    const isCurrentFilter = () => visible?.value !== false && categoryId === selectedCategoryId.value && keyword === searchKeyword.value
+    const isCurrentFilter = () => visible.value && categoryId === selectedCategoryId.value && keyword === searchKeyword.value
     if (currentPage === 1) initialLoading.value = true
-    return pageApplications(currentPage, pageSize, keyword, categoryId)
+    return fetchApplications(currentPage, keyword, categoryId)
       .then((page) => {
         if (!isCurrentFilter()) return page
-        applicationCategories.value = page.categories ?? []
-        // 分类失效时，即使正在翻页也要从“全部”的第一页重新查询。
-        if (categoryId && !applicationCategories.value.some((category) => category.id === categoryId)) {
-          displayedCategoryId = null
-          selectedCategoryId.value = null
-          void scrollRef.value?.reset()
-        } else {
-          displayedCategoryId = categoryId
-        }
+        displayedCategoryId = categoryId
+        // 结果为空时复查分类，只有分类确实失效才回到“全部”。
+        if (categoryId && page.total === 0) return loadApplicationCategories().then(() => page)
         return page
       })
       .catch((error) => {

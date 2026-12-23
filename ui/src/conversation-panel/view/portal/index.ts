@@ -60,6 +60,7 @@ export function createPortalConversation(options: PortalConversationOptions): Po
 
   const portalList = createPortalConversationListStore({
     pageApplicationConversations: (page, size) => PortalApi.getPortalConversationPage(page, size),
+    getApplicationCategories: PortalApi.getPortalApplicationCategories,
     pageApplications: PortalApi.getPortalApplicationPage,
     pageGroupConversations: (applicationId, page, size) => ConversationApi.getPortalConversationPage(applicationId, page, size),
     removeConversation: (applicationId, chatId) => ConversationApi.deleteConversation(applicationId, chatId),
