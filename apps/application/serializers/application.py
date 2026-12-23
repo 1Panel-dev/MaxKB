@@ -63,6 +63,19 @@ from application.workflow.backend.sandbox_mcp import SandboxMCPBackend
 from maxkb.conf import PROJECT_DIR
 from maxkb.const import CONFIG
 from models_provider.tools import get_model_instance_by_model_workspace_id, workspace_models
+from portal.serializers.application import (
+    ApplicationBatchPortalCategorySerializer,
+    ApplicationBatchPortalSerializer,
+    ApplicationPortalCategorySerializer,
+    ApplicationPortalUpSerializer,
+    append_category_ids,
+    batch_portal_operate,
+    edit_portal_categories,
+    get_application_category_ids,
+    portal_down,
+    portal_up,
+    validate_portal_categories,
+)
 from rest_framework import serializers, status
 from rest_framework.utils.formatting import lazy_format
 from system_manage.models import AuthTargetType, WorkspaceUserResourcePermission, WorkspaceUserGroupResourcePermission
@@ -705,6 +718,9 @@ class ApplicationListResponse(serializers.Serializer):
     is_portal = serializers.BooleanField(
         required=True, label=_("Whether to publish on portal"), help_text=_("Whether to publish on portal")
     )
+    category_ids = serializers.ListField(
+        child=serializers.CharField(), required=True, label=_("Portal category IDs"), help_text=_("Portal category IDs")
+    )
     type = serializers.CharField(required=True, label=_("Application type"), help_text=_("Application type"))
     resource_type = serializers.CharField(required=True, label=_("Resource type"), help_text=_("Resource type"))
     user_id = serializers.CharField(required=True, label=_("Affiliation user"), help_text=_("Affiliation user"))
@@ -799,7 +815,7 @@ class Query(serializers.Serializer):
         req_dict.is_valid(raise_exception=True)
         workspace_manage = is_workspace_manage_permission_read(user_id, workspace_id, "APPLICATION:READ")
         is_x_pack_ee = self.is_x_pack_ee()
-        return native_search(
+        applications = native_search(
             self.get_query_set(req_dict.data, workspace_manage, is_x_pack_ee),
             select_string=get_file_content(
                 os.path.join(
@@ -813,6 +829,7 @@ class Query(serializers.Serializer):
                 )
             ),
         )
+        return append_category_ids(applications)
 
     def page(self, current_page: int, page_size: int, instance: Dict):
         self.is_valid(raise_exception=True)
@@ -839,6 +856,7 @@ class Query(serializers.Serializer):
             ),
         )
 
+        append_category_ids(result["records"])
         return ResourceMappingSerializer().get_resource_count(result)
 
 
@@ -1505,37 +1523,36 @@ class ApplicationOperateSerializer(serializers.Serializer):
         )
         return self.one(with_valid=False)
 
-    @transaction.atomic
-    def portal_up(self, with_valid=True):
+    def portal_up(self, instance=None, with_valid=True):
         """上架到门户：仅已发布的应用可上架，调用方需具备门户上架权限。"""
         if with_valid:
             self.is_valid()
-        workspace_id = self.data.get("workspace_id")
-        application = (
-            QuerySet(Application).filter(id=self.data.get("application_id"), workspace_id=workspace_id).first()
+        payload = ApplicationPortalUpSerializer(data=instance or {})
+        payload.is_valid(raise_exception=True)
+        portal_up(
+            self.data.get("application_id"), self.data.get("workspace_id"), payload.validated_data.get("category_ids")
         )
-        if not application:
-            raise AppApiException(500, _("Application id does not exist"))
-        if not application.is_publish:
-            raise AppApiException(500, _("Only published applications can be published to Portal"))
-        application.is_portal = True
-        application.save()
         return self.one(with_valid=False)
 
-    @transaction.atomic
     def portal_down(self, with_valid=True):
-        """从门户下架，调用方需具备门户下架权限。"""
+        """从门户下架并清空分类关联，调用方需具备门户下架权限。"""
         if with_valid:
             self.is_valid()
-        workspace_id = self.data.get("workspace_id")
-        application = (
-            QuerySet(Application).filter(id=self.data.get("application_id"), workspace_id=workspace_id).first()
-        )
-        if not application:
-            raise AppApiException(500, _("Application id does not exist"))
-        application.is_portal = False
-        application.save()
+        portal_down(self.data.get("application_id"), self.data.get("workspace_id"))
         return self.one(with_valid=False)
+
+    def edit_portal_category(self, instance: Dict, with_valid=True):
+        """全量覆盖上架分类，返回保存后的分类。"""
+        if with_valid:
+            self.is_valid()
+        payload = ApplicationPortalCategorySerializer(data=instance)
+        payload.is_valid(raise_exception=True)
+        category_ids = payload.validated_data["category_ids"]
+        edit_portal_categories(self.data.get("application_id"), self.data.get("workspace_id"), category_ids)
+        categories = sorted(
+            validate_portal_categories(category_ids), key=lambda item: (item.sort_order, item.create_time, item.id)
+        )
+        return [{"id": str(category.id), "name": category.name} for category in categories]
 
     @staticmethod
     def update_work_flow_model(instance):
@@ -1822,6 +1839,7 @@ class ApplicationOperateSerializer(serializers.Serializer):
             **ApplicationSerializerModel(application).data,
             "knowledge_id_list": knowledge_id_list,
             "knowledge_list": knowledge_list,
+            "category_ids": get_application_category_ids([application_id])[str(application_id)],
         }
 
     @staticmethod
@@ -2066,6 +2084,46 @@ class ApplicationBatchOperateSerializer(serializers.Serializer):
             file_clean_time=file_clean_time,
         )
         return True
+
+    def _batch_portal(self, instance, get_permitted_ids, serializer_class, operate):
+        """无权限的智能体计入失败；get_permitted_ids 在参数校验通过后才执行。"""
+        self.is_valid(raise_exception=True)
+        payload = serializer_class(data=instance)
+        payload.is_valid(raise_exception=True)
+        id_list = payload.validated_data["id_list"]
+        category_ids = payload.validated_data.get("category_ids")
+        validate_portal_categories(category_ids or [])
+        permitted_ids = get_permitted_ids(id_list)
+        result_count = batch_portal_operate(permitted_ids, lambda application_id: operate(application_id, category_ids))
+        result_count["failed_count"] += len(id_list) - len(permitted_ids)
+        return result_count
+
+    def batch_portal_up(self, instance: Dict, get_permitted_ids):
+        workspace_id = self.initial_data.get("workspace_id")
+        return self._batch_portal(
+            instance,
+            get_permitted_ids,
+            ApplicationBatchPortalCategorySerializer,
+            lambda application_id, category_ids: portal_up(application_id, workspace_id, category_ids),
+        )
+
+    def batch_portal_down(self, instance: Dict, get_permitted_ids):
+        workspace_id = self.initial_data.get("workspace_id")
+        return self._batch_portal(
+            instance,
+            get_permitted_ids,
+            ApplicationBatchPortalSerializer,
+            lambda application_id, category_ids: portal_down(application_id, workspace_id),
+        )
+
+    def batch_portal_category(self, instance: Dict, get_permitted_ids):
+        workspace_id = self.initial_data.get("workspace_id")
+        return self._batch_portal(
+            instance,
+            get_permitted_ids,
+            ApplicationBatchPortalCategorySerializer,
+            lambda application_id, category_ids: edit_portal_categories(application_id, workspace_id, category_ids),
+        )
 
 
 class BatchCleanTimeSerializer(BatchSerializer):

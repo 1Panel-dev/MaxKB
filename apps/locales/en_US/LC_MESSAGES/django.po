@@ -16836,3 +16836,24 @@ msgstr "Unlink applications from a portal category"
 #: apps/chat/serializers/portal.py
 msgid "All"
 msgstr "All"
+
+msgid "Modify application portal categories"
+msgstr "Modify application portal categories"
+
+msgid "Batch publish applications to Portal"
+msgstr "Batch publish applications to Portal"
+
+msgid "Batch unpublish applications from Portal"
+msgstr "Batch unpublish applications from Portal"
+
+msgid "Batch modify application portal categories"
+msgstr "Batch modify application portal categories"
+
+msgid "Portal category IDs"
+msgstr "Portal category IDs"
+
+msgid "Success count"
+msgstr "Success count"
+
+msgid "Failed count"
+msgstr "Failed count"

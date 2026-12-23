@@ -28,6 +28,7 @@ from application.api.application_api import (
     SpeechToTextAPI,
     PlayDemoTextAPI,
     ApplicationBatchOperateAPI,
+    ApplicationPortalAPI,
 )
 from application.models import Application
 from application.serializers.application import (
@@ -60,6 +61,28 @@ def get_application_operation_object_batch(application_id_list):
             "application_list": [{"name": app.name} for app in application_model_list],
         }
     return {}
+
+
+def get_portal_permitted_ids(request, id_list, workspace_id, permission):
+    return check_batch_permissions(
+        request,
+        id_list,
+        "application_id",
+        (
+            permission.get_workspace_application_permission(),
+            permission.get_workspace_permission_workspace_manage_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        ),
+        workspace_id=workspace_id,
+    )
+
+
+def get_portal_operation_object_batch(request, workspace_id):
+    """审计日志只记录当前工作空间内的智能体。"""
+    application_ids = Application.objects.filter(
+        id__in=request.data.get("id_list") or [], workspace_id=workspace_id
+    ).values_list("id", flat=True)
+    return get_application_operation_object_batch(list(application_ids))
 
 
 class ApplicationAPI(APIView):
@@ -395,7 +418,7 @@ class ApplicationAPI(APIView):
             summary=_("Publishing an application to Portal"),
             operation_id=_("Publishing an application to Portal"),  # type: ignore
             parameters=ApplicationOperateAPI.get_parameters(),
-            request=None,
+            request=ApplicationPortalAPI.get_up_request(),
             responses=result.DefaultResultSerializer,
             tags=[_("Application")],  # type: ignore
         )
@@ -417,7 +440,41 @@ class ApplicationAPI(APIView):
                         "user_id": request.user.id,
                         "workspace_id": workspace_id,
                     }
-                ).portal_up()
+                ).portal_up(request.data)
+            )
+
+    class PortalCategory(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            methods=["PUT"],
+            description=_("Modify application portal categories"),
+            summary=_("Modify application portal categories"),
+            operation_id=_("Modify application portal categories"),  # type: ignore
+            parameters=ApplicationOperateAPI.get_parameters(),
+            request=ApplicationPortalAPI.get_category_request(),
+            responses=result.DefaultResultSerializer,
+            tags=[_("Application")],  # type: ignore
+        )
+        @has_permissions(
+            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_application_permission(),
+            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission_workspace_manage_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
+        @log(
+            menu="Application",
+            operate="Modify application portal categories",
+            get_operation_object=lambda r, k: get_application_operation_object(k.get("application_id")),
+        )
+        def put(self, request: Request, workspace_id: str, application_id: str):
+            return result.success(
+                ApplicationOperateSerializer(
+                    data={
+                        "application_id": application_id,
+                        "user_id": request.user.id,
+                        "workspace_id": workspace_id,
+                    }
+                ).edit_portal_category(request.data)
             )
 
     class PortalDown(APIView):
@@ -612,6 +669,111 @@ class ApplicationAPI(APIView):
                 )
 
             return result.success(inner(self, request, workspace_id=workspace_id))
+
+    class BatchPortalUp(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            methods=["PUT"],
+            description=_("Batch publish applications to Portal"),
+            summary=_("Batch publish applications to Portal"),
+            operation_id=_("Batch publish applications to Portal"),  # type: ignore
+            parameters=ApplicationBatchOperateAPI.get_parameters(),
+            request=ApplicationPortalAPI.get_batch_category_request(),
+            responses=ApplicationPortalAPI.get_batch_response(),
+            tags=[_("Application")],  # type: ignore
+        )
+        @has_permissions(
+            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission(),
+            RoleConstants.USER.get_workspace_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
+        @log(
+            menu="Application",
+            operate="Batch publish applications to Portal",
+            get_operation_object=lambda r, k: get_portal_operation_object_batch(r, k.get("workspace_id")),
+        )
+        def put(self, request: Request, workspace_id: str):
+            return result.success(
+                ApplicationBatchOperateSerializer(
+                    data={"workspace_id": workspace_id, "user_id": request.user.id}
+                ).batch_portal_up(
+                    request.data,
+                    lambda id_list: get_portal_permitted_ids(
+                        request, id_list, workspace_id, PermissionConstants.APPLICATION_PORTAL_UP
+                    ),
+                )
+            )
+
+    class BatchPortalDown(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            methods=["PUT"],
+            description=_("Batch unpublish applications from Portal"),
+            summary=_("Batch unpublish applications from Portal"),
+            operation_id=_("Batch unpublish applications from Portal"),  # type: ignore
+            parameters=ApplicationBatchOperateAPI.get_parameters(),
+            request=ApplicationPortalAPI.get_batch_request(),
+            responses=ApplicationPortalAPI.get_batch_response(),
+            tags=[_("Application")],  # type: ignore
+        )
+        @has_permissions(
+            PermissionConstants.APPLICATION_PORTAL_DOWN.get_workspace_permission(),
+            RoleConstants.USER.get_workspace_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
+        @log(
+            menu="Application",
+            operate="Batch unpublish applications from Portal",
+            get_operation_object=lambda r, k: get_portal_operation_object_batch(r, k.get("workspace_id")),
+        )
+        def put(self, request: Request, workspace_id: str):
+            return result.success(
+                ApplicationBatchOperateSerializer(
+                    data={"workspace_id": workspace_id, "user_id": request.user.id}
+                ).batch_portal_down(
+                    request.data,
+                    lambda id_list: get_portal_permitted_ids(
+                        request, id_list, workspace_id, PermissionConstants.APPLICATION_PORTAL_DOWN
+                    ),
+                )
+            )
+
+    class BatchPortalCategory(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            methods=["PUT"],
+            description=_("Batch modify application portal categories"),
+            summary=_("Batch modify application portal categories"),
+            operation_id=_("Batch modify application portal categories"),  # type: ignore
+            parameters=ApplicationBatchOperateAPI.get_parameters(),
+            request=ApplicationPortalAPI.get_batch_category_request(),
+            responses=ApplicationPortalAPI.get_batch_response(),
+            tags=[_("Application")],  # type: ignore
+        )
+        @has_permissions(
+            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission(),
+            RoleConstants.USER.get_workspace_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
+        @log(
+            menu="Application",
+            operate="Batch modify application portal categories",
+            get_operation_object=lambda r, k: get_portal_operation_object_batch(r, k.get("workspace_id")),
+        )
+        def put(self, request: Request, workspace_id: str):
+            return result.success(
+                ApplicationBatchOperateSerializer(
+                    data={"workspace_id": workspace_id, "user_id": request.user.id}
+                ).batch_portal_category(
+                    request.data,
+                    lambda id_list: get_portal_permitted_ids(
+                        request, id_list, workspace_id, PermissionConstants.APPLICATION_PORTAL_UP
+                    ),
+                )
+            )
 
 
 class McpServers(APIView):
