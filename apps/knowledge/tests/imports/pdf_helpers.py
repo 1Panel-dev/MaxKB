@@ -15,7 +15,7 @@ from pypdf.generic import (
 )
 
 
-def content_pdf(pages, *, bookmarks=(), links=(), image=False, password=None):
+def content_pdf(pages, *, bookmarks=(), links=(), image_pages=(), invalid_image_pages=(), password=None):
     """Each page contains (text, y, font_size) lines; bookmarks contain (title, page, top)."""
     writer = PdfWriter()
     characters = sorted({char for lines in pages for text, _y, _size in lines for char in text})
@@ -67,13 +67,13 @@ def content_pdf(pages, *, bookmarks=(), links=(), image=False, password=None):
         commands = [
             f"BT /F1 {size} Tf 1 0 0 1 72 {y} Tm <{text.encode('utf-16-be').hex()}> Tj ET" for text, y, size in lines
         ]
-        if image and index == 0:
+        if index in image_pages or index in invalid_image_pages:
             bitmap = DecodedStreamObject()
             bitmap.update(
                 {
                     NameObject("/Type"): NameObject("/XObject"),
                     NameObject("/Subtype"): NameObject("/Image"),
-                    NameObject("/Width"): NumberObject(2),
+                    NameObject("/Width"): NumberObject(0 if index in invalid_image_pages else 2),
                     NameObject("/Height"): NumberObject(2),
                     NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
                     NameObject("/BitsPerComponent"): NumberObject(8),

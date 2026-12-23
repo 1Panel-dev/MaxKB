@@ -16,9 +16,10 @@ uv run python apps/manage.py test knowledge.tests.imports.test_pdf_document_impo
   knowledge.tests.imports.test_zip_document_import --noinput
 ```
 
-These 14 tests passed with pypdf 6.19.0 and 6.21.4 on 2026-10-29. They exercise the real
-PDF parser with synthetic compressed Unicode text, font-size headings, positioned bookmarks,
-internal links, embedded image pixels, AES-encrypted files, blank/malformed documents and ZIP imports.
+These tests exercise the real PDF parser with synthetic compressed Unicode text, font-size headings,
+positioned bookmarks, internal links, embedded image pixels, AES-encrypted files, blank/malformed
+documents and ZIP imports. With pypdf 7.4.2, reading an image's name or data can trigger decoding.
+If an image fails to decode, the importer skips it and keeps the document text and later images.
 The existing behavior for password-protected files remains an empty import result; password input
 is not supported by this parser. Temporary-file cleanup and bounded ZIP reads are also checked.
 The tests require no database or external service. They do not cover every customer PDF, font,

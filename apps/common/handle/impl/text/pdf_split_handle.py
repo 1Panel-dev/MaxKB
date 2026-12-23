@@ -142,11 +142,13 @@ class PdfSplitHandle(BaseSplitHandle):
             for image_index in range(PdfSplitHandle.get_page_image_count(page)):
                 try:
                     image = page.images[image_index]
+                    # pypdf 在首次读取名称或数据时才解码图片。
+                    image_name, image_data = image.name, image.data
                 except Exception as e:
                     maxkb_logger.warning(f"File: {file.name}, Page: {page_num + 1}, Image: {image_index}, error: {e}")
                     continue
                 image_id = uuid.uuid7()
-                image_list.append(File(id=image_id, file_name=image.name, meta={"debug": False, "content": image.data}))
+                image_list.append(File(id=image_id, file_name=image_name, meta={"debug": False, "content": image_data}))
                 content += f"![image](./oss/file/{image_id})\n\n"
 
             content = content.replace("\0", "")

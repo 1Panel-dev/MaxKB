@@ -52,7 +52,7 @@ class PdfDocumentImportTests(SimpleTestCase):
         self.assertEqual(paragraphs, [{"title": "目标章节", "content": "链接正文。"}])
 
     def test_embedded_image_keeps_pixels_and_saved_file_reference(self):
-        paragraphs, save_image = self.parse(content_pdf([[("图片正文。", 720, 12)]], image=True))
+        paragraphs, save_image = self.parse(content_pdf([[("图片正文。", 720, 12)]], image_pages=(0,)))
         save_image.assert_called_once()
         files = save_image.call_args.args[0]
         self.assertEqual(len(files), 1)
@@ -63,6 +63,22 @@ class PdfDocumentImportTests(SimpleTestCase):
             self.assertEqual(bitmap.size, (2, 2))
             self.assertEqual(bitmap.convert("RGB").getpixel((0, 0)), (255, 0, 0))
             self.assertEqual(bitmap.convert("RGB").getpixel((1, 1)), (255, 255, 255))
+
+    def test_invalid_image_keeps_text_and_later_images(self):
+        content = content_pdf(
+            [[("第一页正文。", 720, 12)], [("第二页正文。", 720, 12)]],
+            invalid_image_pages=(0,),
+            image_pages=(1,),
+        )
+        with self.assertLogs("max_kb", level="WARNING"):
+            paragraphs, save_image = self.parse(content)
+        text = "".join(p["content"] for p in paragraphs)
+        self.assertIn("第一页正文。", text)
+        self.assertIn("第二页正文。", text)
+        save_image.assert_called_once()
+        files = save_image.call_args.args[0]
+        self.assertEqual(len(files), 1)
+        self.assertIn(f"![image](./oss/file/{files[0].id})", text)
 
     def test_empty_password_encrypted_document_remains_readable(self):
         paragraphs, _save_image = self.parse(content_pdf([[("加密正文。", 720, 12)]], password=""))
