@@ -63,7 +63,7 @@ docker run -d --name=maxkb --restart=always -p 8080:8080 -v C:/maxkb:/opt/maxkb 
   </tr>
   <tr>
     <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/94cc3f5f-51f4-42c1-947f-506f4bfac6ef" alt="MaxKB Demo3"   /></td>
-    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/4e98fc92-e365-4445-b46b-9b321701e01b" alt="MaxKB Demo4"   /></td>
+    <td style="padding: 5px;background-color:#fff;"><img src= "https://github.com/user-attachments/assets/4d58cc57-6028-4fcd-b878-01f71373451c" alt="MaxKB Demo4"   /></td>
   </tr>
 </table>
 
