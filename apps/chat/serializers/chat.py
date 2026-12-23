@@ -259,6 +259,8 @@ class ChatSerializers(serializers.Serializer):
 
     def get_defaults_record(self, question):
         """构造一条占位 ChatRecord 的字段（workflow 完成后由 update_chat_record 回填）。"""
+        # 前端按 type 渲染提问；MCP、OpenAI 兼容接口、触发器等入口不带 type，落库时统一补上
+        question = {**(question if isinstance(question, dict) else {"content": question or ""}), "type": "QUESTION"}
         return {
             "chat_id": self.data.get("chat_id"),
             "problem_text": "",
