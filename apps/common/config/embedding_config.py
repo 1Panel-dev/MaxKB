@@ -17,7 +17,7 @@ locks = {}
 
 
 class ModelManage:
-    cache = MemCache("model", {})
+    cache = MemCache("model_instances", {})
     up_clear_time = time.time()
 
     @staticmethod
@@ -33,23 +33,26 @@ class ModelManage:
         return lock
 
     @staticmethod
-    def get_model(_id, get_model):
-        model_instance = ModelManage.cache.get(_id)
-        if model_instance is None:
-            lock = ModelManage._get_lock(_id)
-            with lock:
-                model_instance = ModelManage.cache.get(_id)
-                if model_instance is None:
-                    model_instance = get_model(_id)
-                    ModelManage.cache.set(_id, model_instance, timeout=60 * 60 * 8)
-        else:
-            if model_instance.is_cache_model():
-                ModelManage.cache.touch(_id, timeout=60 * 60 * 8)
-            else:
-                model_instance = get_model(_id)
-                ModelManage.cache.set(_id, model_instance, timeout=60 * 60 * 8)
+    def get_model(_id, get_model, *, config_key=None):
+        # Keep one slot and lock per model so parameter variations cannot grow the lock table.
         ModelManage.clear_timeout_cache()
-        return model_instance
+        timeout = 60 * 60 * 8
+        cached = ModelManage.cache.get(_id)
+        if cached is not None and cached[0] == config_key:
+            # Remember the provider's opt-out without retaining a client or its credentials.
+            instance = cached[1]
+            if instance is None:
+                return get_model(_id)
+            ModelManage.cache.touch(_id, timeout=timeout)
+            return instance
+
+        with ModelManage._get_lock(_id):
+            cached_key, instance = ModelManage.cache.get(_id, (None, None))
+            if instance is None or cached_key != config_key:
+                instance = get_model(_id)
+                cached_instance = instance if instance.is_cache_model() else None
+                ModelManage.cache.set(_id, (config_key, cached_instance), timeout=timeout)
+            return instance
 
     @staticmethod
     def clear_timeout_cache():

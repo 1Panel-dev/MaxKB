@@ -3,6 +3,7 @@
 import json
 import time
 
+import httpx
 import requests
 
 from abc import ABC, abstractmethod
@@ -412,6 +413,67 @@ class IModelProvider(ABC):
         raise AppApiException(500, _("The current platform does not support downloading models"))
 
 
+def is_endpoint_credential_field(field):
+    field_name = str(field).lower()
+    return field_name in {"base", "domain", "endpoint", "host", "url"} or field_name.endswith(
+        ("_base", "_domain", "_endpoint", "_host", "_url")
+    )
+
+
+# Connection settings and SDK option containers must never come from a model parameter form.
+_RESERVED_MODEL_PARAMS = {
+    "model_id",
+    "model_type",
+    "model_name",
+    "provider",
+    "use_local",
+    "streaming",
+    "show_ref_label",
+    "stream",
+    "credential",
+    "model_credential",
+    "credentials",
+    "api_key",
+    "apikey",
+    "api_version",
+    "access_key",
+    "access_key_id",
+    "secret",
+    "secretkey",
+    "secretid",
+    "token",
+    "authorization",
+    "auth",
+    "password",
+    "organization",
+    "openai_organization",
+    "azure_deployment",
+    "deployment_name",
+    "region_name",
+    "client",
+    "client_options",
+    "client_kwargs",
+    "http_options",
+    "model_kwargs",
+    "headers",
+    "default_query",
+    "proxy",
+    "proxies",
+    "transport",
+}
+_RESERVED_MODEL_PARAM_SUFFIXES = (
+    "_api_key",
+    "_access_key",
+    "_key_id",
+    "_secret",
+    "_token",
+    "_headers",
+    "_proxy",
+    "_client",
+    "_client_kwargs",
+)
+
+
 class MaxKBBaseModel(ABC):
     @staticmethod
     @abstractmethod
@@ -426,8 +488,20 @@ class MaxKBBaseModel(ABC):
     def filter_optional_params(model_kwargs):
         optional_params = {}
         for key, value in model_kwargs.items():
-            if key not in ["model_id", "use_local", "streaming", "show_ref_label", "stream"]:
+            # Provider code can inject an HTTP transport. JSON model settings cannot supply a client object.
+            if key == "http_client" and isinstance(value, httpx.Client):
                 optional_params[key] = value
+                continue
+            if not isinstance(key, str):
+                continue
+            name = key.lower()
+            if (
+                is_endpoint_credential_field(name)
+                or name in _RESERVED_MODEL_PARAMS
+                or name.endswith(_RESERVED_MODEL_PARAM_SUFFIXES)
+            ):
+                continue
+            optional_params[key] = value
         return optional_params
 
 

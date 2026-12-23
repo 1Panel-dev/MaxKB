@@ -458,12 +458,9 @@ class KnowledgeSerializer(serializers.Serializer):
         def generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-                GenerateRelatedSerializer(data=instance).is_valid(raise_exception=True)
+            data = GenerateRelatedSerializer(data=instance).for_workspace(self.data["workspace_id"])
             knowledge_id = self.data.get("knowledge_id")
-            model_id = instance.get("model_id")
-            prompt = instance.get("prompt")
-            model_params_setting = instance.get("model_params_setting")
-            state_list = instance.get("state_list")
+            state_list = data["state_list"]
             ListenerManagement.update_status(
                 QuerySet(Document).filter(knowledge_id=knowledge_id), TaskType.GENERATE_PROBLEM, State.PENDING
             )
@@ -480,7 +477,9 @@ class KnowledgeSerializer(serializers.Serializer):
             )
             ListenerManagement.get_aggregation_document_status_by_knowledge_id(knowledge_id)()
             try:
-                generate_related_by_knowledge_id.delay(knowledge_id, model_id, model_params_setting, prompt, state_list)
+                generate_related_by_knowledge_id.delay(
+                    knowledge_id, data["model_id"], data["model_params_setting"], data["prompt"], state_list
+                )
             except AlreadyQueued:
                 raise AppApiException(500, _("Failed to send the vectorization task, please try again later!"))
 

@@ -75,6 +75,7 @@ from knowledge.serializers.common import (
     MetaSerializer,
     ProblemParagraphManage,
     ProblemParagraphObject,
+    RelatedQuestionsConfigSerializer,
     get_embedding_model_id_by_knowledge_id,
     update_document_char_length,
     write_image,
@@ -344,11 +345,9 @@ class DocumentBatchRefreshSerializer(serializers.Serializer):
     )
 
 
-class DocumentBatchGenerateRelatedSerializer(serializers.Serializer):
-    document_id_list = serializers.ListField(required=True, label=_("document id list"))
-    model_id = serializers.UUIDField(required=True, label=_("model id"))
-    prompt = serializers.CharField(required=True, label=_("prompt"))
-    state_list = serializers.ListField(required=True, label=_("state list"))
+class DocumentBatchGenerateRelatedSerializer(RelatedQuestionsConfigSerializer):
+    document_id_list = serializers.ListField(required=True, child=serializers.UUIDField(), label=_("document id list"))
+    state_list = serializers.ListField(required=True, child=serializers.CharField(), label=_("state list"))
     resource_type = serializers.ChoiceField(
         required=False, default=DocumentResourceType.DOCUMENT, choices=DocumentResourceType.choices
     )
@@ -2078,8 +2077,9 @@ class DocumentSerializers(serializers.Serializer):
         def batch_generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            document_id_list = [str(document_id) for document_id in instance.get("document_id_list") or []]
-            resource_type = instance.get("resource_type") or DocumentResourceType.DOCUMENT
+            data = DocumentBatchGenerateRelatedSerializer(data=instance).for_workspace(self.data["workspace_id"])
+            document_id_list = [str(document_id) for document_id in data["document_id_list"]]
+            resource_type = data["resource_type"]
             valid_ids = {
                 str(document_id)
                 for document_id in QuerySet(Document)
@@ -2092,10 +2092,7 @@ class DocumentSerializers(serializers.Serializer):
             }
             if valid_ids != set(document_id_list):
                 raise AppApiException(500, _("Document does not belong to the requested resource type"))
-            model_id = instance.get("model_id")
-            prompt = instance.get("prompt")
-            model_params_setting = instance.get("model_params_setting")
-            state_list = instance.get("state_list")
+            state_list = data["state_list"]
             ListenerManagement.update_status(
                 QuerySet(Document).filter(id__in=document_id_list), TaskType.GENERATE_PROBLEM, State.PENDING
             )
@@ -2117,9 +2114,9 @@ class DocumentSerializers(serializers.Serializer):
                 for document_id in document_id_list:
                     generate_related_by_document_id.delay(
                         document_id,
-                        model_id,
-                        model_params_setting,
-                        prompt,
+                        data["model_id"],
+                        data["model_params_setting"],
+                        data["prompt"],
                         state_list,
                         knowledge_id=self.data["knowledge_id"],
                     )

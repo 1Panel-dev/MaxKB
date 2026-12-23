@@ -6,20 +6,19 @@ from django.db.models.functions import Reverse, Substr
 from django.utils.translation import gettext_lazy as _
 from langchain_core.messages import HumanMessage
 
-from common.config.embedding_config import ModelManage
 from common.event.listener_manage import ListenerManagement
 from common.utils.logger import maxkb_logger
 from common.utils.page_utils import page, page_desc
 from knowledge.models import Paragraph, Document, Status, TaskType, State
 from knowledge.services.problem_service import save_problem
-from models_provider.models import Model
-from models_provider.tools import get_model
+from models_provider.tools import get_llm_model_by_id, get_model_instance
 from ops import celery_app
 
 
-def get_llm_model(model_id, model_params_setting=None):
-    model = QuerySet(Model).filter(id=model_id).first()
-    return ModelManage.get_model(model_id, lambda _id: get_model(model, **(model_params_setting or {})))
+def get_llm_model(model_id, workspace_id, model_params_setting=None):
+    # Recheck queued jobs against the current workspace grant and model form.
+    model = get_llm_model_by_id(model_id, workspace_id)
+    return get_model_instance(model, model_params_setting)
 
 
 def generate_problem_by_paragraph(paragraph, llm_model, prompt):
@@ -38,7 +37,7 @@ def generate_problem_by_paragraph(paragraph, llm_model, prompt):
         ListenerManagement.update_status(
             QuerySet(Paragraph).filter(id=paragraph.id), TaskType.GENERATE_PROBLEM, State.SUCCESS
         )
-    except Exception as e:
+    except Exception:
         ListenerManagement.update_status(
             QuerySet(Paragraph).filter(id=paragraph.id), TaskType.GENERATE_PROBLEM, State.FAILURE
         )
@@ -73,7 +72,7 @@ def generate_related_by_knowledge_id(knowledge_id, model_id, model_params_settin
             generate_related_by_document_id.delay(
                 document.id, model_id, model_params_setting, prompt, state_list, knowledge_id=knowledge_id
             )
-        except Exception as e:
+        except Exception:
             pass
 
 
@@ -82,7 +81,8 @@ def generate_related_by_document_id(
     document_id, model_id, model_params_setting, prompt, state_list=None, knowledge_id=None
 ):
     document_queryset = QuerySet(Document).filter(id=document_id, knowledge_id=knowledge_id)
-    if not knowledge_id or not document_queryset.exists():
+    workspace_id = document_queryset.values_list("knowledge__workspace_id", flat=True).first()
+    if not knowledge_id or not workspace_id:
         return
     if state_list is None:
         state_list = [
@@ -99,7 +99,7 @@ def generate_related_by_document_id(
         if is_the_task_interrupted():
             return
         ListenerManagement.update_status(document_queryset, TaskType.GENERATE_PROBLEM, State.STARTED)
-        llm_model = get_llm_model(model_id, model_params_setting)
+        llm_model = get_llm_model(model_id, workspace_id, model_params_setting)
 
         # 生成问题函数
         generate_problem = get_generate_problem(
@@ -136,11 +136,8 @@ def generate_related_by_paragraph_id_list(
     paragraph_queryset = QuerySet(Paragraph).filter(
         id__in=paragraph_id_list, document_id=document_id, knowledge_id=knowledge_id
     )
-    if (
-        knowledge_id is None
-        or not document_queryset.exists()
-        or paragraph_queryset.count() != len(set(paragraph_id_list))
-    ):
+    workspace_id = document_queryset.values_list("knowledge__workspace_id", flat=True).first()
+    if not knowledge_id or not workspace_id or paragraph_queryset.count() != len(set(paragraph_id_list)):
         maxkb_logger.warning("Skipping problem generation: document or paragraphs are outside the requested scope.")
         return
     if not paragraph_id_list:
@@ -151,7 +148,7 @@ def generate_related_by_paragraph_id_list(
             ListenerManagement.update_status(document_queryset, TaskType.GENERATE_PROBLEM, State.REVOKED)
             return
         ListenerManagement.update_status(document_queryset, TaskType.GENERATE_PROBLEM, State.STARTED)
-        llm_model = get_llm_model(model_id, model_params_setting)
+        llm_model = get_llm_model(model_id, workspace_id, model_params_setting)
         # 生成问题函数
         generate_problem = get_generate_problem(
             llm_model, prompt, ListenerManagement.get_aggregation_document_status(document_id)

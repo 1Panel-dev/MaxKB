@@ -36,11 +36,12 @@ from knowledge.models import (
     Paragraph,
     Problem,
     ProblemParagraphMapping,
+    State,
 )
 from knowledge.serializers.document_strategy import DocumentStrategySerializer
 from knowledge.services.multimodal_retrieval import enrich_paragraph_sources
 from maxkb.conf import PROJECT_DIR
-from models_provider.tools import get_model, get_model_default_params
+from models_provider.tools import get_llm_model_by_id, get_model, get_model_default_params, get_model_runtime_params
 from rest_framework import serializers
 from system_manage.models.resource_mapping import ResourceType
 from system_manage.services.resource_mapping import (
@@ -114,11 +115,27 @@ class ProblemParagraphObject:
         self.problem_content = problem_content
 
 
-class GenerateRelatedSerializer(serializers.Serializer):
+class RelatedQuestionsConfigSerializer(serializers.Serializer):
     model_id = serializers.UUIDField(required=True, label=_("Model id"))
-    prompt = serializers.CharField(required=True, label=_("Prompt word"))
+    model_params_setting = serializers.DictField(
+        required=False, allow_null=True, default=dict, label=_("Model params setting")
+    )
+    prompt = serializers.CharField(required=True, trim_whitespace=False, label=_("Prompt word"))
+
+    def for_workspace(self, workspace_id):
+        self.is_valid(raise_exception=True)
+        data = self.validated_data
+        model = get_llm_model_by_id(data["model_id"], workspace_id)
+        return {
+            **data,
+            "model_id": str(model.id),
+            "model_params_setting": get_model_runtime_params(model, data["model_params_setting"]),
+        }
+
+
+class GenerateRelatedSerializer(RelatedQuestionsConfigSerializer):
     state_list = serializers.ListField(
-        required=False, child=serializers.CharField(required=True), label=_("state list")
+        required=False, default=[state.value for state in State], child=serializers.CharField(), label=_("state list")
     )
 
 

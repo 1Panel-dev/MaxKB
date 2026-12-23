@@ -12,14 +12,15 @@ import json
 from typing import Dict
 
 from common.config.embedding_config import ModelManage
-from common.exception.app_exception import NotFound404
+from common.database_model_manage.database_model_manage import DatabaseModelManage
+from common.exception.app_exception import BadRequest400, NotFound404
+from common.utils.common import get_sha256_hash
 from common.utils.rsa_util import rsa_long_decrypt
 from django.core.cache import cache
-from common.database_model_manage.database_model_manage import DatabaseModelManage
 from django.db import connection
 from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
-from models_provider.base_model_provider import ModelTypeConst
+from models_provider.base_model_provider import MaxKBBaseModel, ModelTypeConst, is_endpoint_credential_field
 from models_provider.constants.model_provider_constants import ModelProvideConstants
 from models_provider.models import Model
 
@@ -139,6 +140,13 @@ def get_model_by_id(_id, workspace_id):
     return model
 
 
+def get_llm_model_by_id(model_id, workspace_id):
+    model = get_model_by_id(model_id, workspace_id)
+    if model.model_type != ModelTypeConst.LLM.name:
+        raise BadRequest400(400, _("Model does not exists or is not an LLM model"))
+    return model
+
+
 def get_workspace_model_default_form_data(model_id, workspace_id):
     model = get_model_by_id(model_id, workspace_id)
     credential = get_model_credential(model.provider, model.model_type, model.model_name)
@@ -157,13 +165,30 @@ def get_model_default_params(model):
     return {p.get("field"): convert_to_int(p.get("default_value")) for p in model.model_params_form}
 
 
-def reset_model_params(default_model_params, **kwargs):
+def reset_model_params(default_model_params, /, **kwargs):
     result = {}
     for key, value in default_model_params.items():
         _value = kwargs.get(key) if kwargs.get(key) is not None else default_model_params.get(key)
         if _value is not None:
             result[key] = _value
     return result
+
+
+def get_model_runtime_params(model, settings):
+    """Only configured inference parameters may be supplied by a model user."""
+    defaults = get_model_default_params(model)
+    if model.model_type == ModelTypeConst.RERANKER.name:
+        defaults.setdefault("top_n", 3)
+    if model.model_type == ModelTypeConst.LLM.name:
+        defaults = MaxKBBaseModel.filter_optional_params(defaults)
+    return reset_model_params(defaults, **(settings or {}))
+
+
+def get_model_instance(model, settings):
+    params = get_model_runtime_params(model, settings)
+    config = (model.provider, model.model_type, model.model_name, model.credential, params)
+    config_key = get_sha256_hash(json.dumps(config, sort_keys=True))
+    return ModelManage.get_model(str(model.id), lambda _id: get_model(model, **params), config_key=config_key)
 
 
 def get_model_instance_by_model_workspace_id(model_id, workspace_id, **kwargs):
@@ -174,11 +199,7 @@ def get_model_instance_by_model_workspace_id(model_id, workspace_id, **kwargs):
     @return:                模型实例
     """
     model = get_model_by_id(model_id, workspace_id)
-    default_model_params = get_model_default_params(model)
-    if model.model_type == ModelTypeConst.RERANKER.name:
-        default_model_params.setdefault("top_n", 3)
-    model_params = reset_model_params(default_model_params, **kwargs)
-    return ModelManage.get_model(model_id, lambda _id: get_model(model, **model_params))
+    return get_model_instance(model, kwargs)
 
 
 def _resolve_base_model_credential_parts(api_key, api_base, credential):
@@ -209,13 +230,6 @@ def cache_base_model_list(provider, model_type, api_key, api_base, credential, m
             model_list,
             timeout=None,
         )
-
-
-def is_endpoint_credential_field(field):
-    field_name = str(field).lower()
-    return field_name in {"base", "domain", "endpoint", "host", "url"} or field_name.endswith(
-        ("_base", "_domain", "_endpoint", "_host", "_url")
-    )
 
 
 def _get_credential_endpoints(credential):
