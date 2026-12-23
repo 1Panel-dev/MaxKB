@@ -706,7 +706,12 @@ def build_workflow(application):
     if application.long_term_enable:
         data["nodes"][1]["properties"]["config"]["fields"].append({"label": "长期记忆", "value": "memory"})
         memory_reference = "{{开始.memory}}"
-    system_prompt = (model_setting.get("system") or "").replace("{memory}", memory_reference)
+    system_prompt = (
+        (model_setting.get("system") or "")
+        .replace("{memory}", memory_reference)
+        .replace("{question}", "{{开始.question}}")
+        .replace("{data}", "{{知识库检索.data}}")
+    )
 
     # Application 的外键与 ApplicationVersion 的字段都提供 model_id
     model_id = str(application.model_id) if application.model_id else ""
