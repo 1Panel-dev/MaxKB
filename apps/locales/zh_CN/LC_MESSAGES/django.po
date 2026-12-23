@@ -16583,3 +16583,24 @@ msgstr "取消门户分类与智能体的关联"
 #: apps/chat/serializers/portal.py
 msgid "All"
 msgstr "全部"
+
+msgid "Modify application portal categories"
+msgstr "修改应用上架分类"
+
+msgid "Batch publish applications to Portal"
+msgstr "批量上架应用到门户"
+
+msgid "Batch unpublish applications from Portal"
+msgstr "批量从门户下架应用"
+
+msgid "Batch modify application portal categories"
+msgstr "批量修改应用上架分类"
+
+msgid "Portal category IDs"
+msgstr "门户分类 ID"
+
+msgid "Success count"
+msgstr "成功数量"
+
+msgid "Failed count"
+msgstr "失败数量"

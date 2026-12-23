@@ -25,6 +25,13 @@ from application.serializers.application import (
 from common.mixins.api_mixin import APIMixin
 from common.result import ResultSerializer, ResultPageSerializer, DefaultResultSerializer
 from knowledge.serializers.common import BatchSerializer, BatchMoveSerializer
+from portal.serializers.application import (
+    ApplicationBatchPortalCategorySerializer,
+    ApplicationBatchPortalResult,
+    ApplicationBatchPortalSerializer,
+    ApplicationPortalCategorySerializer,
+    ApplicationPortalUpSerializer,
+)
 
 
 class ApplicationCreateRequest(ApplicationCreateSerializer.SimplateRequest):
@@ -194,6 +201,33 @@ class ApplicationBatchOperateAPI(APIMixin):
     @staticmethod
     def get_clean_time_request():
         return BatchCleanTimeSerializer
+
+
+class ApplicationBatchPortalResponse(ResultSerializer):
+    def get_data(self):
+        return ApplicationBatchPortalResult()
+
+
+class ApplicationPortalAPI(APIMixin):
+    @staticmethod
+    def get_up_request():
+        return ApplicationPortalUpSerializer
+
+    @staticmethod
+    def get_category_request():
+        return ApplicationPortalCategorySerializer
+
+    @staticmethod
+    def get_batch_request():
+        return ApplicationBatchPortalSerializer
+
+    @staticmethod
+    def get_batch_category_request():
+        return ApplicationBatchPortalCategorySerializer
+
+    @staticmethod
+    def get_batch_response():
+        return ApplicationBatchPortalResponse
 
 
 class ApplicationExportAPI(APIMixin):
