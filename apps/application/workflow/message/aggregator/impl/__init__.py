@@ -13,6 +13,7 @@ from application.workflow.message.aggregator.impl.form_aggregator import FormAgg
 from application.workflow.message.aggregator.impl.html_aggregator import HtmlAggregator
 from application.workflow.message.aggregator.impl.file_aggregator import FileAggregator
 from application.workflow.message.aggregator.impl.echarts_aggregator import EchartsAggregator
+from application.workflow.message.aggregator.impl.failure_aggregator import FailureAggregator
 
 __all__ = [
     "TextAggregator",
@@ -22,4 +23,5 @@ __all__ = [
     "HtmlAggregator",
     "FileAggregator",
     "EchartsAggregator",
+    "FailureAggregator",
 ]

@@ -408,10 +408,10 @@ class ChatSerializers(serializers.Serializer):
             message_queue = get_message_queue()
             if error:
                 result_queue.put(("error", error))
-                message_queue.produce(
-                    chat_record_id_str,
-                    FailureContent(str(uuid_utils.uuid7()), str(error), Status.SUCCESS, None, None).to_dict(),
-                )
+                failure = FailureContent(str(uuid_utils.uuid7()), str(error), Status.SUCCESS, None, None)
+                # 错误信息随回答一起落库，刷新后仍能看到
+                aggregation.aggregate(failure)
+                message_queue.produce(chat_record_id_str, failure.to_dict())
             try:
                 messages = aggregation.get_contents()
                 old_details = None
@@ -725,7 +725,7 @@ _QUEUE_READ_BATCH = 500
 def _aggregate_streamed(mq, chat_record_id: str) -> list:
     """
     读完队列里已经流出的内容块，按正常结束时的规则聚合（与 on_complete 的 aggregation 结果一致）。
-    FAILURE、USAGE 等不可聚合的块会被跳过；单个块解析失败只跳过该块。
+    USAGE、PROGRESS 等不可聚合的块会被跳过；单个块解析失败只跳过该块。
     """
     aggregation = AggregationManager()
     cursor = "0"
@@ -768,7 +768,7 @@ def interrupt_chat_record(chat_record_id: str) -> bool:
         None,
     ).to_dict()
     mq = get_message_queue()
-    # 先结束队列，让等待中的续传尽快收尾；之后读队列时即使读到这条中断消息，也会因不可聚合被跳过
+    # 先结束队列，让等待中的续传尽快收尾；之后读队列会读到这条中断消息，合并时按 (id, type) 去重
     mq.produce(chat_record_id, message)
     mq.produce_done(chat_record_id)
     try:
@@ -784,7 +784,7 @@ def interrupt_chat_record(chat_record_id: str) -> bool:
         .first()
     )
     if chat_record is not None:
-        chat_record.messages = [*_merge_messages(chat_record.messages or [], streamed), message]
+        chat_record.messages = _merge_messages(chat_record.messages or [], [*streamed, message])
         chat_record.save(update_fields=["messages"])
         ChatHistory(chat_record.chat_id).append(chat_record)
     return True
