@@ -12,6 +12,7 @@ from application.workflow.content_type import ContentType
 from application.workflow.message.aggregator.content_aggregator import ContentAggregator
 from application.workflow.message.aggregator.impl import (
     EchartsAggregator,
+    FailureAggregator,
     FileAggregator,
     FormAggregator,
     HtmlAggregator,
@@ -21,6 +22,7 @@ from application.workflow.message.aggregator.impl.text_aggregator import TextAgg
 from application.workflow.message.aggregator.impl.tool_aggregator import ToolAggregator
 from application.workflow.message.struct.content import Content
 from application.workflow.message.struct.echarts_content import EchartsContent
+from application.workflow.message.struct.failure_content import FailureContent
 from application.workflow.message.struct.file_content import FileContent
 from application.workflow.message.struct.form_content import FormContent
 from application.workflow.message.struct.html_content import HtmlContent
@@ -43,6 +45,7 @@ class AggregatorFactory:
         HtmlContent: HtmlAggregator(),
         FileContent: FileAggregator(),
         EchartsContent: EchartsAggregator(),
+        FailureContent: FailureAggregator(),
     }
 
     # to_dict() 写出的 type 对应的内容类，用于把序列化后的块（如消息队列里的数据）还原后再聚合。
@@ -55,12 +58,13 @@ class AggregatorFactory:
         ContentType.HTML.value: HtmlContent,
         ContentType.FILE.value: FileContent,
         ContentType.ECHARTS.value: EchartsContent,
+        ContentType.FAILURE.value: FailureContent,
     }
 
     @classmethod
     def content_from_dict(cls, data) -> Optional[Content]:
         """
-        把 to_dict() 的结果还原成可聚合的内容对象；不可聚合的类型（FAILURE、USAGE 等）返回 None。
+        把 to_dict() 的结果还原成可聚合的内容对象；不可聚合的类型（USAGE、PROGRESS 等）返回 None。
         """
         if not isinstance(data, dict):
             return None

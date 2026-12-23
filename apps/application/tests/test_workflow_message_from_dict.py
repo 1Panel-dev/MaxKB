@@ -32,6 +32,7 @@ def samples():
         HtmlContent("h1", "<p>x</p>", Status.SUCCESS, info, pos),
         FileContent("file1", [{"file_id": "a", "name": "a.png"}], Status.SUCCESS, info, pos),
         EchartsContent("e1", "option = {}", Status.SUCCESS, info, None),
+        FailureContent("x1", "boom", Status.SUCCESS, None, None, extra={"code": 1002}),
     ]
 
 
@@ -55,11 +56,8 @@ class ContentFromDictTests(SimpleTestCase):
         self.assertEqual(restorable, set(AggregatorFactory._aggregators))
 
     def test_non_aggregatable_types_are_skipped(self):
-        for content in [
-            FailureContent("x", "boom", Status.SUCCESS, None, None),
-            UsageContent("u", {"input_tokens": 1}, node_info(), position()),
-        ]:
-            self.assertIsNone(AggregatorFactory.content_from_dict(content.to_dict()))
+        usage = UsageContent("u", {"input_tokens": 1}, node_info(), position())
+        self.assertIsNone(AggregatorFactory.content_from_dict(usage.to_dict()))
         self.assertIsNone(AggregatorFactory.content_from_dict("not a dict"))
         self.assertIsNone(AggregatorFactory.content_from_dict({"type": "UNKNOWN"}))
 
@@ -89,3 +87,14 @@ class AggregateDictTests(SimpleTestCase):
         self.assertEqual(actual.get_contents(), expected.get_contents())
         text = next(m for m in actual.get_contents() if m["type"] == "TEXT")
         self.assertEqual(text["content"], "Hello")
+
+    def test_failure_is_kept_after_answer(self):
+        manager = AggregationManager()
+        manager.aggregate(TextContent("t1", "partial", Status.RUNNING, node_info(), position()))
+        manager.aggregate(FailureContent("x1", "bo", Status.SUCCESS, None, None, extra={"code": 1}))
+        manager.aggregate(FailureContent("x1", "om", Status.SUCCESS, None, None))
+        manager.aggregate(FailureContent("x2", "other", Status.SUCCESS, None, None))
+        contents = manager.get_contents()
+        self.assertEqual([m["type"] for m in contents], ["TEXT", "FAILURE", "FAILURE"])
+        self.assertEqual([m["content"] for m in contents], ["partial", "boom", "other"])
+        self.assertEqual(contents[1]["extra"], {"code": 1})

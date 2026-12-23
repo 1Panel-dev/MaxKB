@@ -21,6 +21,7 @@ from application.workflow.content_type import ContentType
 from application.workflow.i_node import INode, Signal
 from application.workflow.message.aggregator import AggregationManager
 from application.workflow.message.struct.content import Position
+from application.workflow.message.struct.failure_content import FailureContent
 from application.workflow.status import Status
 from application.workflow.workflow_manage import WorkflowManage, CallBack
 from chat.serializers.chat_history import ChatHistory
@@ -232,6 +233,9 @@ class ApplicationNode(INode):
             self._current_sub_manage = None
             usage = wf_manage.get_usage()
             self._write_final_context(self._answer, self._reasoning_content, usage)
+            if error:
+                # 只写入子应用自身的记录；父对话的错误信息由父工作流结束时统一写入
+                aggregation.aggregate(FailureContent(str(uuid.uuid7()), str(error), Status.SUCCESS, None, None))
             try:
                 self._save_sub_chat_record(
                     wf_manage, sub_chat_record_id, current_chat_id, sub_position, aggregation, sub_start_time
