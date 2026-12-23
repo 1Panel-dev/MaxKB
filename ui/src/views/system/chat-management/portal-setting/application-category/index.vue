@@ -168,7 +168,7 @@ onActivated(() => loadCategories())
       ref="categoryTableRef"
       v-loading="loading || operationLoading"
       :data="filteredCategories"
-      :sortable="!loading && !operationLoading && !searchText.trim()"
+      :sortable="perm.system.portal.application_category_edit() && !loading && !operationLoading && !searchText.trim()"
       :max-table-height="284"
       row-key="id"
       :empty-text="searchText.trim() ? t('common.empty.search') : t('portal.applicationCategory.empty', { max: MAX_CATEGORY_COUNT })"
@@ -181,7 +181,7 @@ onActivated(() => loadCategories())
         <template #default="{ row }">
           <!-- 点击名称查看关联智能体，编辑按钮修改分类名称 -->
           <MkEditName
-            v-if="perm.system.portal.application_category_edit()"
+            :disabled="!perm.system.portal.application_category_edit()"
             v-model="row.name"
             class="cursor-pointer"
             :maxlength="64"
