@@ -60,7 +60,11 @@ function collectAnswerText(contents: ChatContent[]): string {
 const answerText = computed(() => collectAnswerText(props.message.content))
 
 // 重新生成沿用当前记录及原问题，由列表 Store 管理流式替换。
-const canRegenerate = computed(() => Boolean(messageList && props.message.recordId && !messageList.streamLoading.value && !messageList.loading.value))
+const canRegenerate = computed(() =>
+  Boolean(
+    messageList && props.message.recordId && !messageList.streamLoading.value && !messageList.loading.value && !messageList.replacedMessage.value,
+  ),
+)
 function regenerateAnswer() {
   if (!canRegenerate.value) return
   stopReading()

@@ -17,7 +17,7 @@ export function downloadBlob(blob: Blob, fileName: string) {
 }
 
 function contentToMarkdown(content: ChatContent): string {
-  if (['REASONING', 'TOOL', 'GROUP_TOOL'].includes(content.type)) return ''
+  if (['REASONING', 'TOOL', 'GROUP_TOOL', 'REPLACED'].includes(content.type)) return ''
   if (content.children) return content.children.map(contentToMarkdown).filter(Boolean).join('\n\n')
   const text = content.content ?? ''
   if (content.type === 'HTML') return `\`\`\`html\n${text}\n\`\`\``

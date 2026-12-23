@@ -10,6 +10,7 @@ import GroupItem from './items/group/index.vue'
 import HtmlItem from './items/html.vue'
 import QuestionItem from './items/question/index.vue'
 import ReasoningItem from './items/reasoning.vue'
+import ReplacedItem from './items/replaced.vue'
 import TextItem from './items/text.vue'
 import ToolItem from './items/tool/index.vue'
 
@@ -30,6 +31,7 @@ const typeRenderers: Partial<Record<string, Component>> = {
   GROUP: GroupItem,
   FORM: FormItem,
   FAILURE: FailureItem,
+  REPLACED: ReplacedItem,
   QUESTION: QuestionItem,
 }
 

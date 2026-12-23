@@ -72,6 +72,7 @@ export function createDebugConversation(application: Readonly<Ref<ApplicationDet
     messages: msgs.messages,
     truncateMessages: msgs.truncateFrom,
     streamLoading: msgs.streamLoading,
+    replacedMessage: msgs.replacedMessage,
     sendMessage: msgs.sendMessage,
     uploadFile: msgs.uploadFile,
     getUrlFile: (url) => FileApi.getUrlFile(appId.value, url),

@@ -48,6 +48,11 @@ export function createMessageListStore(deps: MessageListDeps) {
   /** 正在流式输出的回答，与 streamLoading 同步复位；内容项据此只在所属回答输出期间显示运行中。 */
   const streamingMessage = shallowRef<ChatMessage | null>(null)
   const progressContent = shallowRef<ChatContent | null>(null)
+  /** 续传已被其他页面接管的回答：后端仍在生成，本页停在未完成状态且不可发送，由用户手动重新加载，不自动重连。 */
+  const replacedMessage = computed(() => {
+    const lastMessage = messages.value[messages.value.length - 1]
+    return lastMessage?.content?.some((content) => content.type === 'REPLACED') ? lastMessage : null
+  })
 
   // ── 分页 ─────────────────────────────────────────────
   const pageSize = 30
@@ -274,7 +279,7 @@ export function createMessageListStore(deps: MessageListDeps) {
   const sendMessage = (opts: SendMessageOptions) => {
     // 新建会话由调用方(message-input)惰性生成后传入 chatId;表单续跑等缺省沿用当前会话
     const cid = opts.chatId || getChatId()
-    if (!cid || truncating) return
+    if (!cid || truncating || replacedMessage.value) return
 
     if (opts.newQuestion) {
       messages.value.push({ role: 'USER', content: [opts.questionContent ?? opts.message], id: nanoid() })
@@ -362,7 +367,8 @@ export function createMessageListStore(deps: MessageListDeps) {
         if (m) appendChunk(m, chunk)
       },
       (e) => {
-        if (!e) {
+        // 被其他页面接管时回答尚未结束，不标记完成
+        if (!e && !replacedMessage.value) {
           const m = messages.value[messages.value.length - 1]
           if (m) {
             m.write_ed = true
@@ -391,6 +397,7 @@ export function createMessageListStore(deps: MessageListDeps) {
     streamLoading,
     streamingMessage: computed(() => streamingMessage.value),
     progressContent,
+    replacedMessage,
     hasMore,
     load,
     loadMore,
