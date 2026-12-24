@@ -8,6 +8,12 @@ from common.exception.app_exception import AppApiException
 from common.forms import BaseForm, TooltipLabel
 from models_provider.base_model_provider import BaseModelCredential, ValidCode
 from common.utils.logger import maxkb_logger
+from models_provider.impl.openai_model_provider.model.tts import (
+    MIMO_V25_TTS_VOICECLONE_MODEL,
+    MIMO_V25_TTS_VOICEDESIGN_MODEL,
+    MIMO_V25_TTS_VOICES,
+    is_mimo_v25_tts_model,
+)
 
 
 class OpenAITTSModelGeneralParams(BaseForm):
@@ -31,6 +37,39 @@ class OpenAITTSModelGeneralParams(BaseForm):
             {"text": "nova", "value": "nova"},
             {"text": "shimmer", "value": "shimmer"},
         ],
+    )
+
+
+class MiMoV25TTSPresetModelGeneralParams(BaseForm):
+    voice = forms.SingleSelect(
+        TooltipLabel("Voice", _("Select a preset voice supported by MiMo TTS 2.5.")),
+        required=True,
+        default_value="mimo_default",
+        text_field="value",
+        value_field="value",
+        option_list=[{"text": voice, "value": voice} for voice in MIMO_V25_TTS_VOICES],
+    )
+
+
+class MiMoV25TTSVoiceDesignModelGeneralParams(BaseForm):
+    voice_prompt = forms.BaseField(
+        input_type="TextareaInput",
+        label=TooltipLabel("Voice Description", _("Describe the voice you want MiMo TTS 2.5 to generate.")),
+        required=True,
+    )
+
+
+class MiMoV25TTSVoiceCloneModelGeneralParams(BaseForm):
+    voice = forms.BaseField(
+        input_type="TextareaInput",
+        label=TooltipLabel(
+            "Voice Sample",
+            _(
+                "Enter a Base64 audio sample with its data URI prefix, such as "
+                "data:audio/mpeg;base64,... or data:audio/wav;base64,... (max 10 MB)."
+            ),
+        ),
+        required=True,
     )
 
 
@@ -80,4 +119,11 @@ class OpenAITTSModelCredential(BaseForm, BaseModelCredential):
         return {**model, "api_key": super().encryption(model.get("api_key", ""))}
 
     def get_model_params_setting_form(self, model_name):
+        normalized_model_name = str(model_name or "").lower()
+        if normalized_model_name == MIMO_V25_TTS_VOICEDESIGN_MODEL:
+            return MiMoV25TTSVoiceDesignModelGeneralParams()
+        if normalized_model_name == MIMO_V25_TTS_VOICECLONE_MODEL:
+            return MiMoV25TTSVoiceCloneModelGeneralParams()
+        if is_mimo_v25_tts_model(normalized_model_name):
+            return MiMoV25TTSPresetModelGeneralParams()
         return OpenAITTSModelGeneralParams()
