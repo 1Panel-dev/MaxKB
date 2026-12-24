@@ -119,6 +119,9 @@ class Application(AppModelMixin):
     application_enable = models.BooleanField(verbose_name="应用是否启用", default=False)
     application_ids = models.JSONField(verbose_name="应用ID列表", default=list)
     skill_tool_ids = models.JSONField(verbose_name="技能ID列表", default=list)
+    # 仅简易应用使用；资源映射只表示引用关系，不区分这两种用途
+    knowledge_ids = models.JSONField(verbose_name="数据集id列表", default=list)
+    skill_knowledge_ids = models.JSONField(verbose_name="技能知识库ID列表", default=list)
     mcp_output_enable = models.BooleanField(verbose_name="MCP输出是否启用", default=True)
     file_clean_time = models.IntegerField(verbose_name="文件清理时间", default=180)
     long_term_enable = models.BooleanField(verbose_name="长期记忆是否开启", default=False)
@@ -213,6 +216,7 @@ class ApplicationVersion(AppModelMixin):
     application_enable = models.BooleanField(verbose_name="应用是否启用", default=False)
     application_ids = models.JSONField(verbose_name="应用ID列表", default=list)
     skill_tool_ids = models.JSONField(verbose_name="技能ID列表", default=list)
+    skill_knowledge_ids = models.JSONField(verbose_name="技能知识库ID列表", default=list)
     mcp_output_enable = models.BooleanField(verbose_name="MCP输出是否启用", default=True)
     long_term_enable = models.BooleanField(verbose_name="长期记忆是否开启", default=False)
     long_term_model_id = models.UUIDField(verbose_name="长期记忆模型id", blank=True, null=True)

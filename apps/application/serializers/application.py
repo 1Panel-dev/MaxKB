@@ -434,6 +434,10 @@ class MKInstance:
         return [*(self.tool_list or []), *(self.function_lib_list or [])]
 
 
+# 技能区回显知识库所需的字段
+SKILL_KNOWLEDGE_FIELDS = ("id", "name", "type", "embedding_model_id")
+
+
 class ApplicationSerializerModel(serializers.ModelSerializer):
     class Meta:
         model = Application
@@ -888,6 +892,10 @@ class ApplicationEditSerializer(serializers.Serializer):
     knowledge_id_list = serializers.ListSerializer(
         required=False, child=serializers.UUIDField(required=True), label=_("Related Knowledge Base")
     )
+    # 技能区关联的知识库，由模型按需检索
+    skill_knowledge_ids = serializers.ListSerializer(
+        required=False, child=serializers.UUIDField(required=True), label=_("Related Knowledge Base")
+    )
     # 数据集相关设置
     knowledge_setting = KnowledgeSettingSerializer(required=False, allow_null=True, label=_("Dataset settings"))
 
@@ -1010,7 +1018,8 @@ class ApplicationSerializer(serializers.Serializer):
         application_model = ApplicationCreateSerializer.SimplateRequest.to_application_model(
             user_id, workspace_id, instance
         )
-        knowledge_id_list = instance.get("knowledge_id_list", [])
+        knowledge_id_list = instance.get("knowledge_id_list") or []
+        application_model.knowledge_ids = [str(knowledge_id) for knowledge_id in knowledge_id_list]
         application_knowledge_mapping_model_list = [
             self.to_application_knowledge_mapping(application_model.id, knowledge_id)
             for knowledge_id in knowledge_id_list
@@ -1442,6 +1451,8 @@ class ApplicationOperateSerializer(serializers.Serializer):
             "application_enable": "application_enable",
             "application_ids": "application_ids",
             "skill_tool_ids": "skill_tool_ids",
+            "knowledge_ids": "knowledge_ids",
+            "skill_knowledge_ids": "skill_knowledge_ids",
             "mcp_output_enable": "mcp_output_enable",
             "long_term_enable": "long_term_enable",
             "long_term_model_id": "long_term_model_id",
@@ -1502,14 +1513,6 @@ class ApplicationOperateSerializer(serializers.Serializer):
             workspace_id=workspace_id,
         )
         self.reset_application_version(work_flow_version, application)
-        # 如果是简易应用 需要存入 knowledge_ids
-        if application.type == ApplicationTypeChoices.SIMPLE:
-            work_flow_version.knowledge_ids = [
-                str(row.target_id)
-                for row in QuerySet(ResourceMapping).filter(
-                    source_id=str(application.id), source_type="APPLICATION", target_type="KNOWLEDGE"
-                )
-            ]
         work_flow_version.save()
         access_token = hashlib.md5(str(uuid.uuid7()).encode()).hexdigest()[8:24]
         application_access_token = QuerySet(ApplicationAccessToken).filter(application_id=application.id).first()
@@ -1695,29 +1698,35 @@ class ApplicationOperateSerializer(serializers.Serializer):
             if update_key in instance and instance.get(update_key) is not None:
                 application.__setattr__(update_key, instance.get(update_key))
         validate_application_models(application, editing=True, stored_defaults=stored_defaults)
-        application.save()
         # 当前用户可修改关联的知识库列表
         application_knowledge_id_list = [
             str(knowledge.get("id")) for knowledge in self.list_knowledge(with_valid=False)
         ]
-        knowledge_id_list = []
-        if "knowledge_id_list" in instance:
-            # 当前用户可修改关联的知识库列表
-            application_knowledge_id_list = [
-                str(knowledge.get("id")) for knowledge in self.list_knowledge(with_valid=False)
-            ]
-            knowledge_id_list = instance.get("knowledge_id_list")
-            for knowledge_id in knowledge_id_list:
-                if not application_knowledge_id_list.__contains__(knowledge_id):
-                    message = lazy_format(
-                        _("Unknown knowledge base id {dataset_id}, unable to associate"), dataset_id=knowledge_id
-                    )
-                    raise AppApiException(500, str(message))
-
-        update_resource_mapping_by_application(
-            application_id,
-            self.get_application_knowledge_mapping(application_knowledge_id_list, knowledge_id_list, application_id),
-        )
+        knowledge_id_list = instance.get("knowledge_id_list") or []
+        self.validate_knowledge_ids(knowledge_id_list, application_knowledge_id_list)
+        if application.type == ApplicationTypeChoices.SIMPLE:
+            for request_key, field in (
+                ("knowledge_id_list", "knowledge_ids"),
+                ("skill_knowledge_ids", "skill_knowledge_ids"),
+            ):
+                if instance.get(request_key) is None:
+                    continue
+                self.validate_knowledge_ids(instance[request_key], application_knowledge_id_list)
+                setattr(
+                    application,
+                    field,
+                    self.merge_knowledge_ids(
+                        getattr(application, field), instance[request_key], application_knowledge_id_list
+                    ),
+                )
+            # 简易应用的知识库引用由 knowledge_ids 和 skill_knowledge_ids 生成
+            knowledge_mapping = []
+        else:
+            knowledge_mapping = self.get_application_knowledge_mapping(
+                application_knowledge_id_list, knowledge_id_list, application_id
+            )
+        application.save()
+        update_resource_mapping_by_application(application_id, knowledge_mapping)
         schedule_extract_long_term_memory.delay(
             application.workspace_id,
             application_id,
@@ -1820,16 +1829,19 @@ class ApplicationOperateSerializer(serializers.Serializer):
         available_knowledge_dict = {knowledge.get("id"): knowledge for knowledge in available_knowledge_list}
         knowledge_list = []
         knowledge_id_list = []
+        skill_knowledge_list = []
         if application.type == "SIMPLE":
-            mapping_knowledge_list = QuerySet(ResourceMapping).filter(
-                source_id=application_id, source_type="APPLICATION", target_type="KNOWLEDGE"
-            )
             knowledge_list = [
-                available_knowledge_dict.get(str(km.target_id))
-                for km in mapping_knowledge_list
-                if available_knowledge_dict.__contains__(str(km.target_id))
+                available_knowledge_dict[knowledge_id]
+                for knowledge_id in application.knowledge_ids
+                if knowledge_id in available_knowledge_dict
             ]
             knowledge_id_list = [k.get("id") for k in knowledge_list]
+            skill_knowledge_list = [
+                {key: available_knowledge_dict[knowledge_id].get(key) for key in SKILL_KNOWLEDGE_FIELDS}
+                for knowledge_id in application.skill_knowledge_ids
+                if knowledge_id in available_knowledge_dict
+            ]
         else:
             clear_unavailable_workflow_models(
                 application.work_flow, application.workspace_id, application.default_model_setting
@@ -1838,10 +1850,15 @@ class ApplicationOperateSerializer(serializers.Serializer):
             self.update_knowledge_node(application.work_flow, available_knowledge_dict)
             update_form_knowledge_fields(application.work_flow)
 
+        # 字段包含当前用户无权查看的知识库，只返回可见部分
+        application_dict = ApplicationSerializerModel(application).data
+        application_dict.pop("knowledge_ids")
         return {
-            **ApplicationSerializerModel(application).data,
+            **application_dict,
             "knowledge_id_list": knowledge_id_list,
             "knowledge_list": knowledge_list,
+            "skill_knowledge_ids": [knowledge["id"] for knowledge in skill_knowledge_list],
+            "skill_knowledge_list": skill_knowledge_list,
             "category_ids": get_application_category_ids([application_id])[str(application_id)],
         }
 
@@ -1939,6 +1956,23 @@ class ApplicationOperateSerializer(serializers.Serializer):
                 for knowledge_id in knowledge_id_list
             ]
         ) if len(knowledge_id_list) > 0 else None
+
+    @staticmethod
+    def validate_knowledge_ids(knowledge_ids, available_ids):
+        for knowledge_id in knowledge_ids:
+            if str(knowledge_id) not in available_ids:
+                message = lazy_format(
+                    _("Unknown knowledge base id {dataset_id}, unable to associate"), dataset_id=knowledge_id
+                )
+                raise AppApiException(500, str(message))
+
+    @staticmethod
+    def merge_knowledge_ids(current_ids, selected_ids, available_ids):
+        """用提交的知识库替换当前用户可见的部分，保留其不可见且仍存在的关联。"""
+        hidden_ids = [knowledge_id for knowledge_id in current_ids if knowledge_id not in available_ids]
+        existing_ids = {str(pk) for pk in QuerySet(Knowledge).filter(id__in=hidden_ids).values_list("id", flat=True)}
+        retained_ids = [knowledge_id for knowledge_id in hidden_ids if knowledge_id in existing_ids]
+        return list(dict.fromkeys([*retained_ids, *map(str, selected_ids)]))
 
     @staticmethod
     def get_application_knowledge_mapping(application_knowledge_id_list, knowledge_id_list, application_id):

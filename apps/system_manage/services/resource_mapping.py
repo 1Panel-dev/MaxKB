@@ -124,6 +124,11 @@ application_instance_field_call_dict = {
     "APPLICATION": [
         lambda instance: instance.application_ids or [],
     ],
+    # 仅简易应用写入这两个字段，工作流应用的知识库从节点收集
+    "KNOWLEDGE": [
+        lambda instance: instance.knowledge_ids or [],
+        lambda instance: instance.skill_knowledge_ids or [],
+    ],
     "MODEL": [get_application_config_model_ids],
 }
 knowledge_instance_field_call_dict = {

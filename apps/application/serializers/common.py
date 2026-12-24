@@ -36,7 +36,6 @@ from common.database_model_manage.database_model_manage import DatabaseModelMana
 from common.exception.app_exception import ChatException
 from knowledge.models import Document
 from models_provider.tools import get_workspace_model_default_form_data
-from system_manage.models.resource_mapping import ResourceMapping
 from tools.models import ToolRecord
 
 
@@ -244,16 +243,8 @@ class ChatInfo:
             if not application:
                 raise ChatException(500, _("The application has not been published. Please use it after publishing."))
         if application.type == ApplicationTypeChoices.SIMPLE.value:
-            # 数据集id列表   这里需要从application中获取知识库 不能从关联表获取
-            if self.debug:
-                knowledge_id_list = [
-                    str(row.target_id)
-                    for row in QuerySet(ResourceMapping).filter(
-                        source_id=self.application_id, source_type="APPLICATION", target_type="KNOWLEDGE"
-                    )
-                ]
-            else:
-                knowledge_id_list = application.knowledge_ids
+            # 关联表同时包含技能知识库，这里需要从application中获取
+            knowledge_id_list = application.knowledge_ids
 
             # 需要排除的文档
             exclude_document_id_list = [
