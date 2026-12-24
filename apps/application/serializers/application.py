@@ -366,6 +366,9 @@ def hand_node(node, update_tool_map):
         node.get("properties", {}).get("node_data", {})["knowledge_id_list"] = []
     if node.get("type") == "ai-chat-node":
         node_data = node.get("properties", {}).get("node_data", {})
+        # 导入包不包含知识库，与知识库检索节点一致，清空关联
+        node_data["skill_knowledge_ids"] = []
+        node_data["skill_knowledge_list"] = []
 
         mcp_tool_ids = node_data.get("mcp_tool_ids") or []
         node_data["mcp_tool_ids"] = [update_tool_map.get(tool_id, tool_id) for tool_id in mcp_tool_ids]
