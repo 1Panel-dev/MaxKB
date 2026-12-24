@@ -159,3 +159,28 @@ DEEPSEEK_TOOL_IMAGE_TEST_URL=http://127.0.0.1:49645/deepseek/v1 \
 模拟记录 19 次请求（17 次成功、2 次预期 429），其中 Bedrock 9 次。Ruff、三份锁文件和
 已安装依赖检查通过。另以新旧 certifi 对 9 个默认公共端点执行匿名 TLS 握手，18 次均通过；
 真实模型业务调用、IAM、生产容器、自定义网关及企业代理仍不在验证范围内。
+
+## AI 对话节点的知识库闭环检索
+
+节点的 `skill_knowledge_ids` 转为四个 Agent 工具，实现见
+`application/workflow/nodes/ai_chat_node/tools/knowledge.py`：
+
+- `search_knowledge`：混合检索取 topN，不分页；
+- `search_keywords`：全文检索，按 `limit` / `offset` 分页，最深 100 条；
+- `read_paragraph`：按行读取一个分段，超过 200 字的行按标点折行，行号实时计算；
+- `read_context`：读取前后相邻分段，不包括当前分段。
+
+四个工具返回 grep 风格的带行号文本：`3:` 为命中行，`1-` 为表头或上下文，`--` 为跳过，方括号单独成行的是
+系统说明，末行 `next` 给出下一步。全文检索列出全部命中行，放不下的写明行号；表格附带表头。分段使用完整 ID，
+抄混前半段时按末 12 位在本次返回过的分段中唯一匹配，否则报错并列出最近返回的分段。
+
+检索首行包含 `status` 与剩余次数，模型据此改写问题、换工具、翻页或读取原文。一次节点执行最多检索 12 次、
+返回 40 段正文，重复分段只返回位置。向量模型未配置或调用失败时，`search_knowledge` 列出不可用的知识库并
+提示改用 `search_keywords`，其余知识库照常返回，同一次执行不再重试该模型。鉴权与知识库检索节点一致，每次调用重新校验。
+
+```bash
+uv run python apps/manage.py test application.tests.test_ai_chat_knowledge_tools --keepdb --noinput
+```
+
+测试使用脚本化模型驱动真实 Agent 循环，并对 pgvector 执行混合检索；不验证真实模型的改写质量。
+数据库需预先在 `template1` 中安装 `vector` 扩展。

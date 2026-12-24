@@ -37,7 +37,9 @@ from application.workflow.message.struct.usage_content import UsageContent
 from application.workflow.nodes.ai_chat_node.agent import create_agent, ToolCallStreamManagement, _get_tool_call_id
 from application.workflow.nodes.ai_chat_node.token_ledger import TokenLedger
 from application.workflow.nodes.ai_chat_node.tools import (
+    KNOWLEDGE_SYSTEM_PROMPT,
     get_application_tools,
+    get_knowledge_tools,
     get_mcp_servers,
     get_tool_tools,
 )
@@ -49,6 +51,7 @@ from common.utils.messages_util import to_ai_message_list, to_human_message_list
 from common.utils.shared_resource_auth import filter_authorized_ids
 from common.utils.thread_pool import release_connection_before_wait
 from common.utils.tool_code import ToolExecutor
+from knowledge.services.retrieval_stats import get_recall_tracker
 from models_provider.models import Model
 from models_provider.tools import get_model_instance_by_model_workspace_id, get_workspace_model_default_form_data
 from common.exception.app_exception import AppApiException
@@ -159,6 +162,12 @@ class ChatNodeSerializer(serializers.Serializer):
         required=False,
         allow_empty=True,
         label=_("Skill IDs"),
+    )
+    skill_knowledge_ids = serializers.ListField(
+        child=serializers.UUIDField(),
+        required=False,
+        allow_empty=True,
+        label=_("Dataset id list"),
     )
     mcp_output_enable = serializers.BooleanField(required=False, default=True, label=_("Whether to enable MCP output"))
     video_list = serializers.ListField(required=False, label=_("video"))
@@ -332,6 +341,7 @@ class AIChatNode(INode):
         tool_ids = node_params.get("tool_ids")
         application_ids = node_params.get("application_ids")
         skill_tool_ids = node_params.get("skill_tool_ids")
+        skill_knowledge_ids = node_params.get("skill_knowledge_ids")
         mcp_output_enable = node_params.get("mcp_output_enable", True)
 
         workflow_type = self.get_workflow_type()
@@ -417,6 +427,7 @@ class AIChatNode(INode):
             tool_ids,
             application_ids,
             skill_tool_ids,
+            skill_knowledge_ids,
             chat_model,
             SystemMessage(system),
             message_list,
@@ -516,6 +527,7 @@ class AIChatNode(INode):
         tool_ids,
         application_ids,
         skill_tool_ids,
+        skill_knowledge_ids,
         chat_model,
         system_prompt,
         message_list,
@@ -535,7 +547,7 @@ class AIChatNode(INode):
             source_id = self.get_workflow_parameters().get("application_id")
             source_type = "APPLICATION"
 
-        # 工具(workflow/custom) + 智能体(子应用) → LangChain tools；
+        # 工具(workflow/custom) + 智能体(子应用) + 知识库(闭环检索) → LangChain tools；
         # MCP(自定义/库内) → mcp_servers 配置；技能 → 交给引擎侧 init_skills 初始化
         from common.utils.workflow_reference import require_workflow_tools
 
@@ -559,6 +571,16 @@ class AIChatNode(INode):
             self.get_workflow_parameters(),
             cancel_event=self.async_runner.cancel_event,
         )
+        knowledge_tools = get_knowledge_tools(
+            skill_knowledge_ids,
+            workspace_id,
+            self.get_workflow_parameters(),
+            self.async_runner.cancel_event,
+            get_recall_tracker(self.workflow_manage),
+        )
+        if knowledge_tools:
+            tools = tools + knowledge_tools
+            system_prompt = SystemMessage(f"{system_prompt.content}\n\n{KNOWLEDGE_SYSTEM_PROMPT}".strip())
         mcp_servers_config = get_mcp_servers(
             mcp_source, mcp_servers, mcp_tool_id, mcp_tool_ids, self._handle_variables, self.get_workflow_parameters()
         )
