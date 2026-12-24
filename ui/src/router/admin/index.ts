@@ -52,28 +52,29 @@ router.beforeEach(async (to, from) => {
       await auth.loadAuthBaseProfile()
     }
 
-    // 用户只属于部分工作空间时，自动落到其首个可访问工作空间；
-    // 避免登录/根路径/返回等入口硬编码进入 default 而出现选中为空、无权限。
-    const workspaceId = to.params?.workspaceId as string | undefined
-    const workspace_list = user.userInfo?.workspace_list
-    if (to.meta.resourceScope !== 'system-resource' && to.name && workspaceId && workspace_list?.length) {
-      const accessibleIds = new Set(workspace_list.map((ws) => ws.id).filter((id): id is string => Boolean(id)))
-      if (!accessibleIds.has(workspaceId)) {
-        const fallbackId = workspace_list.find((ws) => ws.id)?.id ?? 'default'
-        if (fallbackId !== workspaceId) {
-          return { name: to.name, params: { ...to.params, workspaceId: fallbackId }, replace: true }
-        }
+    // 系统资源保留资源所属工作空间，其他入口的目标不可访问时回退到首个可用工作空间。
+    const { workspaceId } = to.params
+    const workspaceList = user.userInfo?.workspace_list ?? []
+    if (
+      to.meta.resourceScope !== 'system-resource' &&
+      to.name &&
+      workspaceId &&
+      workspaceList.length > 0 &&
+      !workspaceList.some(({ id }) => id === workspaceId)
+    ) {
+      const fallbackId = workspaceList.find(({ id }) => id)?.id ?? 'default'
+      if (fallbackId !== workspaceId) {
+        return { name: to.name, params: { ...to.params, workspaceId: fallbackId }, replace: true }
       }
     }
-  }
 
-  const workspaceList = user.userInfo?.workspace_list ?? []
-  if (to.name === 'workspace-home' && workspaceList.length === 0) {
-    const hasSystemAccess = getChildRouteList('system').some((item) => (item.permission ? item.permission() : true))
-    if (hasSystemAccess) {
-      return { name: 'system-home', replace: true }
+    // 没有工作空间时优先进入可访问的系统首页，否则继续检查当前路由权限。
+    if (to.name === 'workspace-home' && workspaceList.length === 0) {
+      const hasSystemAccess = getChildRouteList('system').some((item) => (item.permission ? item.permission() : true))
+      if (hasSystemAccess) {
+        return { name: 'system-home', replace: true }
+      }
     }
-    // 没有任何工作空间、也没有系统权限：不做额外处理，保持原有行为
   }
 
   // 当前路由有权限，放行
