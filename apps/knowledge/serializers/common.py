@@ -31,10 +31,15 @@ from common.exception.app_exception import AppApiException, AppUnauthorizedFaile
 from common.utils.common import get_file_content
 from common.utils.fork import Fork
 from common.utils.logger import maxkb_logger
-from knowledge.models import Document, KnowledgeWorkflow, KnowledgeWorkflowVersion, KnowledgeType
+from knowledge.models import Document, KnowledgeWorkflow, KnowledgeWorkflowVersion, KnowledgeType, State
 from knowledge.models import Paragraph, Problem, ProblemParagraphMapping, Knowledge, File, FileSourceType
 from maxkb.conf import PROJECT_DIR
-from models_provider.tools import get_model, get_model_default_params
+from models_provider.tools import (
+    get_model,
+    get_model_default_params,
+    get_model_runtime_params,
+    get_question_model_by_id,
+)
 from system_manage.models.resource_mapping import ResourceMapping, ResourceType
 
 
@@ -91,11 +96,22 @@ class ProblemParagraphObject:
         self.problem_content = problem_content
 
 
-class GenerateRelatedSerializer(serializers.Serializer):
+class RelatedQuestionsConfigSerializer(serializers.Serializer):
     model_id = serializers.UUIDField(required=True, label=_('Model id'))
-    prompt = serializers.CharField(required=True, label=_('Prompt word'))
-    state_list = serializers.ListField(required=False, child=serializers.CharField(required=True),
-                                       label=_("state list"))
+    prompt = serializers.CharField(required=True, trim_whitespace=False, label=_('Prompt word'))
+    model_params_setting = serializers.DictField(
+        required=False, allow_null=True, default=dict, label=_('Model params setting')
+    )
+
+    def get_model_params(self, workspace_id):
+        model = get_question_model_by_id(self.validated_data['model_id'], workspace_id)
+        return get_model_runtime_params(model, self.validated_data['model_params_setting'])
+
+
+class GenerateRelatedSerializer(RelatedQuestionsConfigSerializer):
+    state_list = serializers.ListField(
+        required=False, default=[state.value for state in State], child=serializers.CharField(), label=_("state list")
+    )
 
 
 class ProblemParagraphManage:

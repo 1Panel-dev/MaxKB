@@ -28,6 +28,7 @@ from knowledge.serializers.common import (
     BatchSerializer,
     ProblemParagraphManage,
     ProblemParagraphObject,
+    RelatedQuestionsConfigSerializer,
     get_embedding_model_id_by_knowledge_id,
     update_document_char_length,
 )
@@ -86,16 +87,14 @@ class EditParagraphSerializers(serializers.Serializer):
     problem_list = ProblemInstanceSerializer(required=False, many=True)
 
 
-class ParagraphBatchGenerateRelatedSerializer(serializers.Serializer):
+class ParagraphBatchGenerateRelatedSerializer(RelatedQuestionsConfigSerializer):
     paragraph_id_list = serializers.ListField(
         required=True, label=_("paragraph id list"), child=serializers.UUIDField(required=True, label=_("paragraph id")),
         help_text=_("All paragraphs must belong to the document and knowledge base in the request path."),
     )
-    model_id = serializers.UUIDField(required=True, label=_("model id"))
     prompt = serializers.CharField(
-        required=True, label=_("prompt"), max_length=102400, allow_null=True, allow_blank=True
+        required=True, label=_("prompt"), max_length=102400, allow_null=True, allow_blank=True, trim_whitespace=False
     )
-    document_id = serializers.UUIDField(required=True, label=_("document id"))
 
 
 class ParagraphSerializers(serializers.Serializer):
@@ -593,9 +592,9 @@ class ParagraphSerializers(serializers.Serializer):
         def batch_generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            batch = BatchSerializer(data={"id_list": instance.get("paragraph_id_list")})
+            batch = ParagraphBatchGenerateRelatedSerializer(data=instance)
             batch.is_valid(raise_exception=True)
-            paragraph_id_list = list(dict.fromkeys(str(item) for item in batch.validated_data["id_list"]))
+            paragraph_id_list = list(dict.fromkeys(str(item) for item in batch.validated_data["paragraph_id_list"]))
             knowledge_id = self.data.get("knowledge_id")
             document_id = self.data.get("document_id")
             document_queryset = QuerySet(Document).filter(id=document_id, knowledge_id=knowledge_id)
@@ -608,9 +607,9 @@ class ParagraphSerializers(serializers.Serializer):
                 raise AppUnauthorizedFailed(403, _("Paragraph id does not exist"))
             if not paragraph_id_list:
                 return
-            model_id = instance.get("model_id")
-            prompt = instance.get("prompt")
-            model_params_setting = instance.get("model_params_setting")
+            model_id = str(batch.validated_data["model_id"])
+            prompt = batch.validated_data["prompt"]
+            model_params_setting = batch.get_model_params(self.data["workspace_id"])
             ListenerManagement.update_status(
                 document_queryset, TaskType.GENERATE_PROBLEM, State.PENDING
             )

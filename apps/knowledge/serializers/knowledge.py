@@ -359,12 +359,13 @@ class KnowledgeSerializer(serializers.Serializer):
         def generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-                GenerateRelatedSerializer(data=instance).is_valid(raise_exception=True)
+            config = GenerateRelatedSerializer(data=instance)
+            config.is_valid(raise_exception=True)
             knowledge_id = self.data.get("knowledge_id")
-            model_id = instance.get("model_id")
-            prompt = instance.get("prompt")
-            model_params_setting = instance.get("model_params_setting")
-            state_list = instance.get("state_list")
+            model_id = str(config.validated_data["model_id"])
+            prompt = config.validated_data["prompt"]
+            model_params_setting = config.get_model_params(self.data["workspace_id"])
+            state_list = config.validated_data["state_list"]
             ListenerManagement.update_status(
                 QuerySet(Document).filter(knowledge_id=knowledge_id), TaskType.GENERATE_PROBLEM, State.PENDING
             )

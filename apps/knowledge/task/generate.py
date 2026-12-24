@@ -8,21 +8,20 @@ from django.db.models.functions import Reverse, Substr
 from django.utils.translation import gettext_lazy as _
 from langchain_core.messages import HumanMessage
 
-from common.config.embedding_config import ModelManage
 from common.event.listener_manage import ListenerManagement
 from common.utils.common import is_valid_uuid, parse_image
 from common.utils.logger import maxkb_logger
 from common.utils.page_utils import page, page_desc
 from knowledge.models import Paragraph, Document, File, FileSourceType, Status, TaskType, State
 from knowledge.task.handler import save_generated_problems
-from models_provider.models import Model
-from models_provider.tools import get_model
+from models_provider.tools import get_model_instance, get_question_model_by_id
 from ops import celery_app
 
 
-def get_llm_model(model_id, model_params_setting=None):
-    model = QuerySet(Model).filter(id=model_id).first()
-    llm_model = ModelManage.get_model(model_id, lambda _id: get_model(model, **(model_params_setting or {})))
+def get_llm_model(model_id, workspace_id, model_params_setting=None):
+    # Recheck the current workspace grant and model form for queued jobs.
+    model = get_question_model_by_id(model_id, workspace_id)
+    llm_model = get_model_instance(model, model_params_setting)
     if model.model_type == 'IMAGE':
         profile = {**(llm_model.profile or {}), 'image_inputs': True}
         return llm_model.model_copy(update={'profile': profile})
@@ -111,7 +110,8 @@ def generate_related_by_document_id(document_id, model_id, model_params_setting,
                                     knowledge_id=None):
     # Reject legacy unscoped tasks and documents moved after the request was validated.
     document_queryset = QuerySet(Document).filter(id=document_id, knowledge_id=knowledge_id)
-    if knowledge_id is None or not document_queryset.exists():
+    workspace_id = document_queryset.values_list('knowledge__workspace_id', flat=True).first()
+    if knowledge_id is None or not workspace_id:
         maxkb_logger.warning('Skipping problem generation: document is outside the requested knowledge base.')
         return
     if state_list is None:
@@ -125,7 +125,7 @@ def generate_related_by_document_id(document_id, model_id, model_params_setting,
         ListenerManagement.update_status(document_queryset,
                                          TaskType.GENERATE_PROBLEM,
                                          State.STARTED)
-        llm_model = get_llm_model(model_id, model_params_setting)
+        llm_model = get_llm_model(model_id, workspace_id, model_params_setting)
 
         # 生成问题函数
         generate_problem = get_generate_problem(llm_model, prompt,
@@ -154,8 +154,8 @@ def generate_related_by_paragraph_id_list(document_id, paragraph_id_list, model_
     paragraph_queryset = QuerySet(Paragraph).filter(
         id__in=paragraph_id_list, document_id=document_id, knowledge_id=knowledge_id
     )
-    if (knowledge_id is None or not document_queryset.exists()
-            or paragraph_queryset.count() != len(set(paragraph_id_list))):
+    workspace_id = document_queryset.values_list('knowledge__workspace_id', flat=True).first()
+    if knowledge_id is None or not workspace_id or paragraph_queryset.count() != len(set(paragraph_id_list)):
         maxkb_logger.warning('Skipping problem generation: document or paragraphs are outside the requested scope.')
         return
     if not paragraph_id_list:
@@ -170,7 +170,7 @@ def generate_related_by_paragraph_id_list(document_id, paragraph_id_list, model_
         ListenerManagement.update_status(document_queryset,
                                          TaskType.GENERATE_PROBLEM,
                                          State.STARTED)
-        llm_model = get_llm_model(model_id, model_params_setting)
+        llm_model = get_llm_model(model_id, workspace_id, model_params_setting)
         # 生成问题函数
         generate_problem = get_generate_problem(llm_model, prompt, ListenerManagement.get_aggregation_document_status(
             document_id))

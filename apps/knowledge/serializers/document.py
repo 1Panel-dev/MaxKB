@@ -72,6 +72,7 @@ from knowledge.serializers.common import (
     BatchSerializer,
     MetaSerializer,
     ProblemParagraphManage,
+    RelatedQuestionsConfigSerializer,
     get_embedding_model_id_by_knowledge_id,
     write_image,
     zip_dir,
@@ -242,13 +243,11 @@ class DocumentBatchRefreshSerializer(serializers.Serializer):
     state_list = serializers.ListField(required=True, label=_("state list"))
 
 
-class DocumentBatchGenerateRelatedSerializer(serializers.Serializer):
+class DocumentBatchGenerateRelatedSerializer(RelatedQuestionsConfigSerializer):
     document_id_list = serializers.ListField(
         required=True, child=serializers.UUIDField(), label=_("document id list"),
         help_text=_("All documents must belong to the knowledge base in the request path."),
     )
-    model_id = serializers.UUIDField(required=True, label=_("model id"))
-    prompt = serializers.CharField(required=True, label=_("prompt"))
     state_list = serializers.ListField(required=True, label=_("state list"))
 
 
@@ -1695,19 +1694,19 @@ class DocumentSerializers(serializers.Serializer):
         def batch_generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
-            batch = BatchSerializer(data={"id_list": instance.get("document_id_list")})
+            batch = DocumentBatchGenerateRelatedSerializer(data=instance)
             batch.is_valid(raise_exception=True)
-            document_id_list = list(dict.fromkeys(str(item) for item in batch.validated_data["id_list"]))
+            document_id_list = list(dict.fromkeys(str(item) for item in batch.validated_data["document_id_list"]))
             knowledge_id = self.data.get("knowledge_id")
             document_queryset = QuerySet(Document).filter(knowledge_id=knowledge_id, id__in=document_id_list)
             if document_queryset.count() != len(document_id_list):
                 raise AppUnauthorizedFailed(403, _("document id not exist"))
             if not document_id_list:
                 return
-            model_id = instance.get("model_id")
-            prompt = instance.get("prompt")
-            model_params_setting = instance.get("model_params_setting")
-            state_list = instance.get("state_list")
+            model_id = str(batch.validated_data["model_id"])
+            prompt = batch.validated_data["prompt"]
+            model_params_setting = batch.get_model_params(self.data["workspace_id"])
+            state_list = batch.validated_data["state_list"]
             ListenerManagement.update_status(
                 document_queryset, TaskType.GENERATE_PROBLEM, State.PENDING
             )
