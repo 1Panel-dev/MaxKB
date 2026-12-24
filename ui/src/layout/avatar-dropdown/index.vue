@@ -71,7 +71,8 @@ function handleOpenApiKey() {
 }
 
 function handleLogout() {
-  const redirect = getWorkspaceId() ? route.fullPath : undefined
+  const workspaceId = getWorkspaceId()
+  const redirect = workspaceId ? `/workspace/${encodeURIComponent(workspaceId)}` : undefined
   LoginApi.postLogout().then(async () => {
     auth.clearToken()
     const loginConfig = auth.isPE || auth.isEE ? await BaseInfoApi.getLoginConfig() : undefined

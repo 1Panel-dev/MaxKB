@@ -19,8 +19,11 @@
 Workspace 使用 `AppLayout`，左侧导航根据 `scope: 'workspace'` 对应路由的 `children` 自动生成。
 
 Workspace 根地址为 `/admin/workspace/:workspaceId`。`workspaceId` 只以当前路由参数为准。应用根
-地址进入 `/admin/workspace/default`。Admin 登录成功使用替换导航进入 `/admin/workspace/default`，
-由路由守卫按当前用户的工作空间和权限处理后续导航。顶部 `LayoutHeader` 切换到 System 时将当前
+地址进入 `/admin/workspace/default`。从 Workspace 主动退出时，登录页的 `redirect` 仅记录工作空间首页
+路径（如 `/workspace/default`），不携带业务页面路径、查询参数或锚点。从 System 退出时不传 `redirect`。
+Admin 登录成功后仅从匹配 `workspace-home` 的 `redirect` 读取工作空间 ID，其他情况使用 `default`。
+通过替换导航进入该工作空间首页，由路由守卫按当前用户的工作空间和权限处理后续导航。
+顶部 `LayoutHeader` 切换到 System 时将当前
 工作空间 ID 保存到 localStorage 的 `workspaceId`；该组件返回 Workspace 时读取缓存，
 无缓存时使用用户首个工作空间或 `default`。退出登录时由 Admin `clearToken()` 清除缓存。
 系统用户组与资源授权页通过 `getInitialWorkspaceId(workspaceList)` 初始化工作空间筛选项。在当前用户具有空间管理员角色的
