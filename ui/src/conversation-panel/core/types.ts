@@ -1,3 +1,4 @@
+import type { ResponsePage } from '@/api/chat/core/types'
 import type { ChatApplicationProfile, ChatContent, ChatFeedback, ChatLogRecord, ChatParagraphSource, ChatUserProfile, Dict } from '@/api/types'
 
 /**
@@ -73,10 +74,12 @@ export interface SendMessageOptions {
 // 模式适配:chat / debug 只在这些 API 上有差异,由 view/{mode} 组装时注入。
 export interface ConversationApiAdapter {
   feedback?: (chatId: string, recordId: string, data: ChatFeedback) => Promise<unknown>
-  pageConversations: (page: number, size: number) => Promise<{ records?: Conversation[] } | null | undefined>
+  pageConversations: (page: number, size: number) => Promise<ResponsePage<Conversation>>
   pageRecords: (chatId: string, page: number, size: number) => Promise<{ records?: ChatLogRecord[] } | null | undefined>
   recordDetail: (chatId: string, chatRecordId: string) => Promise<ChatLogRecord | null | undefined>
   remove: (chatId: string) => Promise<unknown>
+  /** 正式对话支持清空当前智能体的全部历史，调试端仅支持单条删除。 */
+  clear?: () => Promise<unknown>
   /** 截断会话：删除该记录及其之后的全部记录。 */
   truncate: (chatId: string, chatRecordId: string) => Promise<unknown>
   rename: (chatId: string, data: { abstract: string }) => Promise<unknown>

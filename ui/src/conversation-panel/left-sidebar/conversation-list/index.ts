@@ -1,14 +1,14 @@
 import { computed, inject, ref } from 'vue'
 import { v7 as uuidv7 } from 'uuid'
 import type { SidePanelMode } from '../../core/layout/types'
-import type { Conversation, ConversationAccount, ConversationAppInfo } from '../../core/types'
+import type { Conversation, ConversationAccount, ConversationApiAdapter, ConversationAppInfo } from '../../core/types'
+import type { ParamsPage } from '@/api/chat/core/types'
 import type { InjectionKey, Ref } from 'vue'
 
+export const CONVERSATION_PAGE_SIZE = 50
+
 // 由 Chat / Debug 入口注入本组件需要的会话接口。
-export interface ConversationListDeps {
-  pageConversations: (page: number, size: number) => Promise<{ records?: Conversation[] } | null | undefined>
-  remove: (id: string) => Promise<unknown>
-  rename: (id: string, data: { abstract: string }) => Promise<unknown>
+export interface ConversationListDeps extends Pick<ConversationApiAdapter, 'pageConversations' | 'remove' | 'clear' | 'rename'> {
   /** 侧栏账户入口展示的当前用户。 */
   account: Readonly<Ref<ConversationAccount | null>>
   /** 当前智能体信息：只读，由 view 加载维护。 */
@@ -17,19 +17,13 @@ export interface ConversationListDeps {
 
 /** 管理左侧会话列表、当前会话和侧栏展示状态。 */
 export function createConversationListStore(deps: ConversationListDeps) {
-  const { pageConversations, remove, rename, account, appInfo } = deps
+  const { pageConversations, remove, clear, rename, account, appInfo } = deps
 
   // 侧栏开合
   const leftSideOpen = ref(true)
 
   const toggleLeftSide = () => (leftSideOpen.value = !leftSideOpen.value)
 
-  // 历史会话分页
-  const conversations = ref<Conversation[]>([])
-  const initialLoading = ref(true)
-  const pageSize = 50
-  const currentPage = ref(1)
-  const hasMore = ref(true)
   // 布局模式由 View 创建后绑定，分享入口统一在抽屉模式下收起左栏。
   let leftSideMode: Readonly<Ref<SidePanelMode>> | undefined
   const bindLeftSideMode = (mode: Readonly<Ref<SidePanelMode>>) => (leftSideMode = mode)
@@ -38,24 +32,17 @@ export function createConversationListStore(deps: ConversationListDeps) {
     isShared.value = share
     if (share && leftSideMode?.value === 'drawer') leftSideOpen.value = false
   }
-  const loadConversations = async (page = 1) => {
-    try {
-      const response = await pageConversations(page, pageSize)
-      const records = response?.records || []
-      conversations.value = page === 1 ? records : [...conversations.value, ...records]
-      currentPage.value = page
-      hasMore.value = records.length >= pageSize
-    } catch {
-      // 部分模式可能不提供历史接口，加载失败时保留现有列表和分页状态。
-    } finally {
-      initialLoading.value = false
-    }
-  }
 
-  const loadMore = async () => {
-    if (!hasMore.value) return
-    await loadConversations(currentPage.value + 1)
-  }
+  const conversations = ref<Conversation[]>([])
+  const loadConversationPage = ({ currentPage, pageSize }: ParamsPage) => pageConversations(currentPage, pageSize)
+
+  // 加载当前智能体的第一页会话。
+  const loadConversations = () =>
+    pageConversations(1, CONVERSATION_PAGE_SIZE)
+      .then(({ records }) => {
+        conversations.value = records
+      })
+      .catch(() => {})
 
   // 当前会话与输入区重置
   const currentChatId = ref('')
@@ -103,6 +90,26 @@ export function createConversationListStore(deps: ConversationListDeps) {
     }
   }
 
+  const clearConversations = async () => {
+    if (clear) {
+      await clear()
+      conversations.value = []
+      newConversation()
+      return
+    }
+
+    // 调试端仅支持单条删除，先收集所有 ID，避免边翻页边删除导致漏项。
+    const chatIds = new Set<string>()
+    for (let page = 1; ; page++) {
+      const { records, current, size, total } = await pageConversations(page, CONVERSATION_PAGE_SIZE)
+      if (current !== page || (!records.length && total > 0)) return
+      for (const { id } of records) chatIds.add(id)
+      if (current * size >= total) break
+    }
+    newConversation()
+    for (const id of chatIds) await deleteChat(id)
+  }
+
   const renameChat = async (id: string, name: string) => {
     await rename(id, { abstract: name })
     const conversation = conversations.value.find((conversation) => conversation.id === id)
@@ -114,22 +121,21 @@ export function createConversationListStore(deps: ConversationListDeps) {
     switchShared,
     bindLeftSideMode,
     conversations,
-    initialLoading,
     currentChatId,
     currentConversation,
     appInfo,
     account,
     leftSideOpen,
-    hasMore,
     composerResetSignal,
     loadConversations,
-    loadMore,
+    loadConversationPage,
     resetComposer,
     getChatId,
     bindLoader,
     selectConversation,
     newConversation,
     deleteChat,
+    clearConversations,
     renameChat,
     toggleLeftSide,
   }

@@ -1,3 +1,4 @@
+import type { ResponsePage } from '../core/types'
 import type { ChatLogRecord, PortalConversationSummary } from '@/api/types'
 import { del, get, post, postStream, put } from '../core/request'
 import { ADMIN_API_BASE_PATH as adminApiBase } from '@/api/constants'
@@ -25,9 +26,9 @@ const postResumeConversationMessage = (chatId: string, chatRecordId: string, app
 const getConversationPage = (page: number, size: number, applicationId?: string) => {
   const wsId = getWorkspaceId()
   if (applicationId) {
-    return get<{ records: PortalConversationSummary[] }>(`/workspace/${wsId}/application/${applicationId}/historical_conversation/${page}/${size}`)
+    return get<ResponsePage<PortalConversationSummary>>(`/workspace/${wsId}/application/${applicationId}/historical_conversation/${page}/${size}`)
   }
-  return get<{ records: PortalConversationSummary[] }>(`/workspace/${wsId}/historical_conversation/${page}/${size}`)
+  return get<ResponsePage<PortalConversationSummary>>(`/workspace/${wsId}/historical_conversation/${page}/${size}`)
 }
 
 const getConversationRecordDetail = (chatId: string, chatRecordId: string, applicationId?: string) =>

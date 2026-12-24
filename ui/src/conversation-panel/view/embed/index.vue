@@ -70,7 +70,6 @@ const closeDrawers = () => {
 onMounted(() => {
   window.addEventListener('resize', onResize)
   if (isMobile.value) bundle.list.leftSideOpen.value = false
-  bundle.list.loadConversations()
 })
 onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)

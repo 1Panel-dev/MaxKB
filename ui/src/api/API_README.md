@@ -544,6 +544,10 @@ Admin 调试接口在 Workspace 及 System 资源管理的 `conversation.ts`，�
 使用各自请求客户端。对话面板由各视图（`view/debug`、`view/chat`、`view/portal`）选择对应 API，不拼 URL。
 Chat 协议及认证接口见 [chat/README.md](chat/README.md)。
 
+正式对话及两种 Admin 调试范围的 `getConversationPage` 均返回含 `records`、`current`、`size` 和 `total` 的分页结果。
+单应用和嵌入对话通过 `ConversationApiAdapter.clear` 调用 `DELETE /v3/application/<applicationId>/chat/clear`，
+仅清空当前用户在该智能体下的历史。调试端仅提供单条删除接口。
+
 历史消息和流式聚合复用 `@/api/types` 的 `ChatContent`，定义在 `types/chat-log.ts`；
 `ChatLogRecord.question` 与 `messages` 使用该内容项类型，扩展字段保留为 `unknown`。
 `paragraph_list` 为 `ChatParagraphSource[]`，后端仅在开启「显示知识来源」或调试、日志时返回；
