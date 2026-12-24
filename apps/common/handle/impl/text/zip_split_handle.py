@@ -9,13 +9,10 @@
 
 import io
 import os
-import re
 import zipfile
 from itertools import batched
-from typing import Collection, List
-from urllib.parse import urljoin
+from typing import List
 
-import uuid_utils.compat as uuid
 from charset_normalizer import detect
 from django.utils.translation import gettext_lazy as _
 from knowledge.models import File
@@ -28,7 +25,7 @@ from common.handle.impl.text.pdf_split_handle import PdfSplitHandle
 from common.handle.impl.text.text_split_handle import TextSplitHandle
 from common.handle.impl.text.xls_split_handle import XlsSplitHandle
 from common.handle.impl.text.xlsx_split_handle import XlsxSplitHandle
-from common.utils.common import parse_md_file_link, parse_md_image
+from common.handle.impl.zip_links import rewrite_zip_links
 
 
 class FileBufferHandle:
@@ -60,61 +57,6 @@ def file_to_paragraph(file, pattern_list: List, with_filter: bool, limit: int, s
     raise Exception(_("Unsupported file format"))
 
 
-def _collect_file_refs(tokens: list, base_name: str, zip_files: Collection[str], content: str, update_content):
-    """
-    Process a list of markdown/HTML tokens (image or file-link syntax), resolve paths against
-    zip_files, and return (file_list, updated_content).  update_content is a callable(old, new)
-    used to patch paths in the paragraph text.
-    """
-    file_list = []
-    for token in tokens:
-        # For HTML src tags extract the src value; for markdown extract the (...) part
-        src_match = re.search(r'\bsrc=["\']([^"\']+)["\']', token)
-        paren_match = re.search(r"\(([^)]*)\)", token)
-        if src_match:
-            source_path = src_match.group(1).strip()
-        elif paren_match:
-            source_path = paren_match.group(1).strip().split(" ")[0]
-        else:
-            continue
-        if not source_path:
-            continue
-        file_path = urljoin(base_name, "." + source_path if source_path.startswith("/") else source_path)
-        if file_path not in zip_files:
-            continue
-        new_id = str(uuid.uuid7())
-        file_list.append({"source_file": file_path, "image_id": new_id})
-        content = update_content(content, source_path, f"./oss/file/{new_id}")
-    return file_list, content
-
-
-def get_image_list(result_list: list, zip_files: Collection[str]):
-    image_file_list = []
-    for result in result_list:
-        for p in result.get("content", []):
-            content: str = p.get("content", "")
-            tokens = parse_md_image(content) + parse_md_file_link(content)
-
-            def _update(c, old, new):
-                return c.replace(old, new)
-
-            refs, content = _collect_file_refs(tokens, result.get("name"), zip_files, content, _update)
-            image_file_list.extend(refs)
-            p["content"] = content
-
-    return image_file_list
-
-
-def get_image_list_by_content(name: str, content: str, zip_files: Collection[str]):
-    tokens = parse_md_image(content) + parse_md_file_link(content)
-
-    def _update(c, old, new):
-        return c.replace(old, new)
-
-    file_list, content = _collect_file_refs(tokens, name, zip_files, content, _update)
-    return file_list, content
-
-
 def get_file_name(file_name):
     try:
         file_name_code = file_name.encode("cp437")
@@ -143,7 +85,7 @@ class ZipSplitHandle(BaseSplitHandle):
                 except Exception:
                     continue
             for document in value if isinstance(value, list) else [value]:
-                yield document, get_image_list([document], paths)
+                yield document, rewrite_zip_links(document.get("name"), document.get("content", []), paths)
 
     @staticmethod
     def _can_stream_markdown(archive, names):
@@ -227,13 +169,9 @@ class ZipSplitHandle(BaseSplitHandle):
                             md_text = split_handle.get_content(io.BytesIO(row), save_image)
                             file_content_list.append({"content": md_text, "name": real_name})
                             break
-            for file_content in file_content_list:
-                _image_list, content = get_image_list_by_content(
-                    file_content.get("name"), file_content.get("content"), files
-                )
-                file_content["content"] = content
-                for image in _image_list:
-                    image_list.append(image)
+            paths = set(files)
+            for document in file_content_list:
+                image_list.extend(rewrite_zip_links(document["name"], [document], paths))
 
             # 将收集到的图片通过回调保存（一次性）
             if image_list:
