@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationPortalCategoryPayload, PortalCategoryOption } from '@/api/types'
 import PortalSettingApi from '@/api/admin/system/chat-management/portal-setting'
@@ -15,11 +15,14 @@ const categoryOptions = ref<PortalCategoryOption[]>([])
 const categoryOptionsLoading = ref(false)
 const form = reactive<ApplicationPortalCategoryPayload>({ category_ids: [] })
 
-function loadCategoryOptions() {
+function loadCategoryOptions(categoryIds: string[]) {
   categoryOptionsLoading.value = true
   return PortalSettingApi.getPortalCategoryOptions()
-    .then((categories) => {
+    .then(async (categories) => {
       categoryOptions.value = categories
+      // 选项渲染完成后再回填，避免短暂显示分类 ID。
+      await nextTick()
+      form.category_ids = categoryIds
     })
     .catch(() => {})
     .finally(() => {
@@ -28,9 +31,9 @@ function loadCategoryOptions() {
 }
 
 function open(categoryIds: string[] = []) {
-  form.category_ids = [...categoryIds]
+  form.category_ids = []
   visible.value = true
-  return loadCategoryOptions()
+  return loadCategoryOptions([...categoryIds])
 }
 
 function close() {
