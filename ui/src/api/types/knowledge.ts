@@ -162,16 +162,8 @@ export interface KnowledgeWorkflowStoreResponse {
   apps: import('./workflow-template').WorkflowStoreTemplate[]
 }
 
-/** 知识库检索模式。 */
+/** 知识库召回测试的检索模式。 */
 export type KnowledgeSearchMode = (typeof KNOWLEDGE_SEARCH_MODE)[keyof typeof KNOWLEDGE_SEARCH_MODE]
-
-/** 智能体技能与知识库检索节点的检索参数。 */
-export interface KnowledgeSearchSetting {
-  top_n: number
-  similarity: number
-  max_paragraph_char_number: number
-  search_mode: KnowledgeSearchMode
-}
 
 /** 随技能配置保存的知识库信息，用于名称、图标回显和向量模型筛选。 */
 export type SkillKnowledge = Pick<KnowledgeItem, 'id'> & Partial<Pick<KnowledgeItem, 'embedding_model_id' | 'name' | 'type'>>
