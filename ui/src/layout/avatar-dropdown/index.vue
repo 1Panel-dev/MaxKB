@@ -7,12 +7,12 @@ import { LOGIN_METHOD } from '@/api/enums'
 import BaseInfoApi from '@/api/admin/auth/base-info'
 import CurrentUserApi from '@/api/admin/auth/current-user'
 import LoginApi from '@/api/admin/auth/login'
-import { resolveLogoutLoginRoute } from '@/views/login/constants'
 import AboutDialog from './AboutDialog.vue'
 import ApiKeyDialog from './ApiKeyDialog.vue'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
 import { LOCALE_OPTIONS, resolveSupportedLocale } from '@/locales/config'
 import { useStore } from '@/stores'
+import { isPasswordlessLoginMethod } from '@/utils/login'
 import { getWorkspaceId } from '@/utils/resource-context'
 import { getRoleName } from '@/utils/role-name'
 import perm from '@/permission/index.ts'
@@ -70,13 +70,16 @@ function handleOpenApiKey() {
   apiKeyDialogRef.value?.open()
 }
 
+// 保留当前工作空间的回跳地址，避免退出后立即触发第三方免密登录。
 function handleLogout() {
   const workspaceId = getWorkspaceId()
-  const redirect = workspaceId ? `/workspace/${encodeURIComponent(workspaceId)}` : undefined
+  const query: Record<string, string> = {}
+  if (workspaceId) query.redirect = `/workspace/${encodeURIComponent(workspaceId)}`
   LoginApi.postLogout().then(async () => {
     auth.clearToken()
     const loginConfig = auth.isPE || auth.isEE ? await BaseInfoApi.getLoginConfig() : undefined
-    router.push(resolveLogoutLoginRoute(loginConfig?.default_value, redirect))
+    if (isPasswordlessLoginMethod(loginConfig?.default_value)) query.login_mode = 'manual'
+    router.push({ name: 'login', ...(Object.keys(query).length ? { query } : {}) })
   })
 }
 
@@ -167,6 +170,7 @@ function toUrl(url?: string) {
             <template #icon><MkIcon name="icon_info_outlined" /></template>
             <span>{{ t('layout.about.title') }}</span>
           </MkDropdownItem>
+          <!-- 退出登录 -->
           <MkDropdownItem divided @click="handleLogout">
             <template #icon><MkIcon name="icon_logout_outlined" /></template>
             <span>{{ t('auth.logout.label') }}</span>

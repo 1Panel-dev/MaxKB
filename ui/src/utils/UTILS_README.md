@@ -16,6 +16,12 @@
 - 依赖 Vue 响应式状态或生命周期的通用组合式函数可以使用 `use-*.ts` 命名。
 - 仅改变样式的响应式需求优先使用 Tailwind；只有需要改变组件状态时才使用响应式工具函数。
 
+## 登录
+
+Admin 与 Chat 使用 `login.ts` 的 `isPasswordlessLoginMethod(method)` 判断默认登录方式是否为
+CAS、OIDC、OAuth2 或 SAML2。各入口独立处理退出跳转和第三方登录地址生成。
+`loadLoginScript(source, id)` 按脚本 ID 复用已加载的登录 SDK。
+
 ## 角色名称
 
 `role-name.ts` 的 `getRoleName(roleId, roleName)` 按固定 ID 从 `ROLE_TYPE_LABELS` 读取内置角色译名，自定义角色显示接口名称。

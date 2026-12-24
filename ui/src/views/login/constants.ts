@@ -2,7 +2,6 @@ import type { LoginMethod, QrCodeProvider } from '@/api/types'
 import { LOGIN_METHOD } from '@/api/enums'
 
 export const qrCodeLoginMethods: QrCodeProvider[] = [LOGIN_METHOD.WECOM, LOGIN_METHOD.DINGTALK, LOGIN_METHOD.LARK]
-const passwordlessLoginMethods: string[] = [LOGIN_METHOD.CAS, LOGIN_METHOD.OIDC, LOGIN_METHOD.OAUTH2, LOGIN_METHOD.SAML2]
 
 export const isQrCodeLoginMethod = (method?: string) => qrCodeLoginMethods.includes(method as QrCodeProvider)
 
@@ -46,19 +45,3 @@ export const buildAccountLoginRequest = (username: string, encryptedData: string
   username,
   ...(isManualLogin ? { login_mode: 'manual' as const } : {}),
 })
-
-const isPasswordlessLoginMethod = (method?: string) => Boolean(method && passwordlessLoginMethods.includes(method))
-
-export const resolveLogoutLoginRoute = (defaultValue: string | undefined, redirect?: string) => {
-  const query: Record<string, string> = {}
-  if (redirect) query.redirect = redirect
-  if (isPasswordlessLoginMethod(defaultValue)) query.login_mode = 'manual'
-  return { name: 'login' as const, ...(Object.keys(query).length ? { query } : {}) }
-}
-
-export const resolveChatLogoutLoginRoute = (defaultValue: string | undefined, isPortal: boolean, accessToken = '') => {
-  const query = isPasswordlessLoginMethod(defaultValue) ? { login_mode: 'manual' as const } : undefined
-  return isPortal
-    ? { name: 'portal-login' as const, ...(query ? { query } : {}) }
-    : { name: 'chat-login' as const, params: { accessToken }, ...(query ? { query } : {}) }
-}

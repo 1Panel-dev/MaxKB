@@ -4,8 +4,8 @@ import { useI18n } from 'vue-i18n'
 import type { LoginService } from '../types'
 import type { QrCodeConfig } from '@/api/types'
 import { createAuthCodeHandler } from './dingtalkAuthCode'
+import { loadLoginScript } from '@/utils/login'
 import { MsgError } from '@/utils/message'
-import { loadLoginScript } from '@/utils/script-loader'
 
 defineOptions({ name: 'DingTalkQrCode' })
 
