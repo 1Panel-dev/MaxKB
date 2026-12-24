@@ -13,6 +13,7 @@ import ApiKeyDialog from './ApiKeyDialog.vue'
 import ChangePasswordDialog from './ChangePasswordDialog.vue'
 import { LOCALE_OPTIONS, resolveSupportedLocale } from '@/locales/config'
 import { useStore } from '@/stores'
+import { getWorkspaceId } from '@/utils/resource-context'
 import { getRoleName } from '@/utils/role-name'
 import perm from '@/permission/index.ts'
 
@@ -70,10 +71,11 @@ function handleOpenApiKey() {
 }
 
 function handleLogout() {
+  const redirect = getWorkspaceId() ? route.fullPath : undefined
   LoginApi.postLogout().then(async () => {
     auth.clearToken()
     const loginConfig = auth.isPE || auth.isEE ? await BaseInfoApi.getLoginConfig() : undefined
-    router.push(resolveLogoutLoginRoute(loginConfig?.default_value, route.fullPath))
+    router.push(resolveLogoutLoginRoute(loginConfig?.default_value, redirect))
   })
 }
 
