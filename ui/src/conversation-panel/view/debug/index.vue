@@ -64,7 +64,6 @@ const closeDrawers = () => {
 }
 onMounted(() => {
   bundle.list.leftSideOpen.value = false // 菜单默认收起
-  bundle.list.loadConversations()
 })
 onBeforeUnmount(() => bundle.msgs.cancel())
 // 新建或重新选择会话时，即使会话 ID 不变也收起左侧抽屉。

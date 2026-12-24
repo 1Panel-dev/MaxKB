@@ -86,11 +86,16 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
   const api: ConversationApiAdapter = {
     feedback: (cid, rid, data) => ConversationApi.putConversationFeedback(getApplicationId(), cid, rid, data),
     // 门户首页尚未确定智能体时没有会话可加载
-    pageConversations: (p, s) =>
-      getApplicationId() ? ConversationApi.getConversationPage(getApplicationId(), p, s) : Promise.resolve({ records: [] }),
+    pageConversations: (page, size) => {
+      const applicationId = getApplicationId()
+      return applicationId
+        ? ConversationApi.getConversationPage(applicationId, page, size)
+        : Promise.resolve({ records: [], current: page, size, total: 0 })
+    },
     pageRecords: (cid, p, s) => ConversationApi.getConversationRecordPage(getApplicationId(), cid, p, s),
     recordDetail: (cid, rid) => ConversationApi.getConversationRecordDetail(getApplicationId(), cid, rid),
     remove: (id) => ConversationApi.deleteConversation(getApplicationId(), id),
+    clear: () => ConversationApi.clearConversations(getApplicationId()),
     truncate: (cid, rid) => ConversationApi.truncateConversation(getApplicationId(), cid, rid),
     rename: (id, data) => ConversationApi.putConversation(getApplicationId(), id, data),
     chatMessage: (cid, data) => ConversationApi.postConversationMessage(getApplicationId(), cid, data),
@@ -105,6 +110,7 @@ export function createChatConversation(routing: ChatConversationRouting = useApp
   const list = createConversationListStore({
     pageConversations: api.pageConversations,
     remove: api.remove,
+    clear: api.clear,
     rename: api.rename,
     account: computed(() => {
       const profile = user.chatUserProfile

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Conversation } from '../../core/types'
 import type { ViewType } from '../../view/index'
+import type { ScrollbarInstance } from 'element-plus'
 import { useMessageListStore } from '../../components/message-list/index'
 import { useShareLinkStoreOptional } from '../../components/message-list/share/index'
 import RenameConversation from '../../components/rename/index.vue'
 import { VIEW_TYPE, useShowShare, useViewType } from '../../view/index'
 import AccountMenu from '../account-menu/index.vue'
-import { useConversationListStore } from './index'
+import { CONVERSATION_PAGE_SIZE, useConversationListStore } from './index'
 import { useStore } from '@/stores/chat'
 import { MsgConfirm } from '@/utils/message'
 import { relativeTimeFormat } from '@/utils/time'
@@ -29,8 +30,17 @@ const shareLink = useShareLinkStoreOptional()
 const showShare = useShowShare()
 const canShare = computed(() => msgs.messages.value.length > 0 && !msgs.streamLoading.value && !msgs.loading.value)
 
-const { appInfo, conversations, initialLoading, currentChatId, selectConversation, newConversation, deleteChat, toggleLeftSide, hasMore, loadMore } =
-  useConversationListStore()
+const {
+  appInfo,
+  conversations,
+  currentChatId,
+  selectConversation,
+  newConversation,
+  deleteChat,
+  toggleLeftSide,
+  loadConversationPage,
+  clearConversations,
+} = useConversationListStore()
 
 // 非当前会话先激活并加载消息，避免分享到其他会话。
 async function handleShareConversation(conversation: Conversation) {
@@ -43,8 +53,20 @@ async function handleShareConversation(conversation: Conversation) {
 const conversationTime = (conversation: Conversation) => relativeTimeFormat(conversation.update_time || conversation.create_time)
 // 智能体显示设置关闭「显示历史记录」时隐藏历史列表。
 const historyEnabled = computed(() => appInfo.value?.show_history !== false)
-// 会话维护沿用调试历史记录的确认与请求流程。
+const historyScrollbar = ref<ScrollbarInstance>()
+const scrollRef = ref<{ reset: () => Promise<void> }>()
 const clearing = ref(false)
+
+// 只在新会话首次发送后回顶，翻页追加和已有会话置顶时保留滚动位置。
+watch(
+  [() => conversations.value[0]?.id, () => conversations.value.length],
+  ([firstId, count], [previousFirstId, previousCount]) => {
+    if (firstId === currentChatId.value && firstId !== previousFirstId && count > previousCount) {
+      historyScrollbar.value?.setScrollTop(0)
+    }
+  },
+  { flush: 'post' },
+)
 
 function handleDeleteConversation(conversation: Conversation) {
   MsgConfirm(t('chat.delete.title', { name: conversation.abstract || t('chat.defaultConversationTitle') }), t('chat.delete.description'))
@@ -52,15 +74,12 @@ function handleDeleteConversation(conversation: Conversation) {
     .catch(() => {})
 }
 
-// 先加载全部分页，再切到新对话并逐条删除；失败时保留未删除记录。
 function handleClearConversations() {
   if (clearing.value) return
   MsgConfirm(t('chat.history.clearTitle'), t('chat.history.clearDescription'), { confirmButtonText: t('common.actions.clear') })
-    .then(async () => {
+    .then(() => {
       clearing.value = true
-      while (hasMore.value) await loadMore()
-      newConversation()
-      for (const { id } of [...conversations.value]) await deleteChat(id)
+      return clearConversations().then(() => scrollRef.value?.reset())
     })
     .catch(() => {})
     .finally(() => {
@@ -92,23 +111,21 @@ function handleClearConversations() {
         <span>{{ t('chat.newChat') }}</span>
       </MkListItem>
     </MkTooltip>
-    <template v-if="historyEnabled">
-      <div class="flex-between pl-2 mt-4">
-        <h6 class="text-N600">{{ t('chat.history.label') }}</h6>
+    <div v-if="historyEnabled" class="flex-between pl-2 mt-4">
+      <h6 class="text-N600">{{ t('chat.history.label') }}</h6>
 
-        <MkTooltip :content="t('common.actions.clear')">
-          <!-- 批量清空历史对话 -->
-          <el-button text :loading="clearing" :disabled="!conversations.length" @click="handleClearConversations" class="mr-1">
-            <MkIcon name="icon_delete-trash_outlined" />
-          </el-button>
-        </MkTooltip>
-      </div>
+      <MkTooltip :content="t('common.actions.clear')">
+        <!-- 批量清空历史对话 -->
+        <el-button text :loading="clearing" :disabled="!conversations.length" @click="handleClearConversations" class="mr-1">
+          <MkIcon name="icon_delete-trash_outlined" />
+        </el-button>
+      </MkTooltip>
+    </div>
 
-      <!-- 历史列表独立滚动，应用信息和新建入口保持固定。 -->
-      <el-scrollbar class="min-h-0 flex-1 mt-1 -mr-4" view-class="pr-4">
-        <el-skeleton v-if="initialLoading" animated />
-        <div v-else-if="conversations.length === 0" class="text-N600 text-center mt-4">{{ t('chat.history.empty') }}</div>
-        <div v-else class="space-y-1">
+    <!-- 隐藏历史时保留首屏查询，供当前会话标题使用。 -->
+    <el-scrollbar v-show="historyEnabled" ref="historyScrollbar" class="min-h-0 flex-1 mt-1 -mr-4" view-class="h-full pr-4">
+      <MkInfiniteScroll ref="scrollRef" v-model="conversations" :load="loadConversationPage" :page-size="CONVERSATION_PAGE_SIZE">
+        <div v-if="historyEnabled" class="space-y-1">
           <template v-for="conversation in conversations" :key="conversation.id">
             <MkListItem :active="currentChatId === conversation.id" @click="selectConversation(conversation.id)">
               <template #default="{ active }">
@@ -154,10 +171,13 @@ function handleClearConversations() {
             </MkListItem>
           </template>
         </div>
-      </el-scrollbar>
-    </template>
+        <template #empty>
+          <div class="text-N600 text-center mt-4">{{ t('chat.history.empty') }}</div>
+        </template>
+      </MkInfiniteScroll>
+    </el-scrollbar>
     <!-- 关闭历史记录时保留弹性占位，账户入口仍吸底。 -->
-    <div v-else class="min-h-0 flex-1" />
+    <div v-if="!historyEnabled" class="min-h-0 flex-1" />
     <!-- 账户入口固定在侧栏底部，不随历史列表滚动。 -->
     <div class="mt-3 shrink-0" v-if="SHOW_PROFILE.includes(viewType)">
       <AccountMenu />

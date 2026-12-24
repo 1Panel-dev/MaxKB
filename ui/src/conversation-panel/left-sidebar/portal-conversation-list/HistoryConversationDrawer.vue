@@ -68,8 +68,15 @@ const handleDeleteConversation = (conversation: PortalConversationSummary) => {
 </script>
 
 <template>
-  <MkDrawer v-model="visible" :title="t('chat.history.label')" :size="600" :close-on-click-modal="true" :close-on-press-escape="true">
-    <div class="mb-4 flex-align-center gap-3">
+  <MkDrawer
+    v-model="visible"
+    :title="t('chat.history.label')"
+    :size="600"
+    content-class="pt-0!"
+    :close-on-click-modal="true"
+    :close-on-press-escape="true"
+  >
+    <div class="sticky top-0 z-10 flex-align-center gap-3 bg-white pt-6 pb-4">
       <!-- 切换历史对话所属智能体 -->
       <el-select v-model="selectedApplicationId" class="w-50! shrink-0" filterable @change="handleApplicationChange">
         <template #label="{ label }">

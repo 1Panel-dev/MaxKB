@@ -21,6 +21,7 @@ defineSlots<{ default?: () => unknown; empty?: () => unknown }>()
 
 const triggerRef = ref<HTMLElement>()
 const loading = ref(false)
+const initialLoading = computed(() => loading.value && !dataList.value.length)
 const firstPageLoaded = ref(false)
 // 是否到可见区域。
 const isTriggerVisible = ref(false)
@@ -105,10 +106,11 @@ defineExpose({ reset })
 </script>
 
 <template>
-  <div v-loading="loading && !dataList.length" class="min-h-full">
+  <div v-loading="initialLoading" element-loading-background="transparent" class="min-h-full">
     <slot v-if="dataList.length" />
     <slot v-else-if="firstPageLoaded" name="empty" />
-    <div ref="triggerRef" aria-live="polite" class="flex-center py-4 shrink-0">
+    <!-- 父容器高度由内容撑开时，首屏为加载图标留出完整高度。 -->
+    <div ref="triggerRef" aria-live="polite" class="flex-center py-4 shrink-0" :class="{ 'min-h-(--el-loading-spinner-size)': initialLoading }">
       <span v-if="loading && dataList.length"><span class="mk-conversation-loading" /></span>
       <span v-else-if="showFinishedText" class="text-sm text-N600">{{ t('common.empty.noMore') }}</span>
     </div>

@@ -1,3 +1,4 @@
+import type { ResponsePage } from '@/api/admin/core/types'
 import type { ChatLogRecord, PortalConversationSummary } from '@/api/types'
 import { del, get, post, postStream, put } from '@/api/admin/core/request'
 import { ADMIN_API_BASE_PATH as adminApiBase } from '@/api/constants'
@@ -21,7 +22,7 @@ const postResumeConversationMessage = (chatId: string, chatRecordId: string, app
 
 /** 获取历史会话分页。 */
 const getConversationPage = (page: number, size: number, applicationId: string) =>
-  get<{ records: PortalConversationSummary[] }>(`${getPrefix(applicationId)}/historical_conversation/${page}/${size}`)
+  get<ResponsePage<PortalConversationSummary>>(`${getPrefix(applicationId)}/historical_conversation/${page}/${size}`)
 
 /** 获取会话记录详情。 */
 const getConversationRecordDetail = (chatId: string, chatRecordId: string, applicationId: string) =>
