@@ -69,6 +69,8 @@ class SimpleLongTermMemoryMigrationTests(TransactionTestCase):
         )
 
         upgraded = self.migrate(self.after)
+        # 后续通过当前模型读写，需要升级到最新表结构
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
 
         records = upgraded.apps.get_model("application", "ChatRecord").objects
         self.assertEqual(records.filter(chat_id=chat.pk, paragraph_list__isnull=True).count(), 7)

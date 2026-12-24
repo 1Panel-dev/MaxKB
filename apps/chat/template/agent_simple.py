@@ -1,7 +1,4 @@
 import copy
-import json
-
-from django.db.models import QuerySet
 
 template = {
     "edges": [
@@ -471,6 +468,7 @@ template = {
                         "reasoning_content_enable": False,
                     },
                     "skill_tool_ids": [],
+                    "skill_knowledge_ids": [],
                     "application_ids": [],
                     "dialogue_number": 1,
                     "mcp_output_enable": True,
@@ -633,6 +631,7 @@ template = {
                         "reasoning_content_enable": False,
                     },
                     "skill_tool_ids": [],
+                    "skill_knowledge_ids": [],
                     "application_ids": [],
                     "dialogue_number": 0,
                     "mcp_output_enable": True,
@@ -677,26 +676,12 @@ template = {
 
 
 def build_workflow(application):
-    from application.models import ApplicationVersion
-    from system_manage.models.resource_mapping import ResourceMapping, ResourceType
-
     # 深拷贝模板，避免修改模块级模板导致请求之间串配置
     data = copy.deepcopy(template)
     knowledge_setting = application.knowledge_setting or {}
     no_references_setting = knowledge_setting.get("no_references_setting") or {}
     model_setting = application.model_setting or {}
     dialogue_number = application.dialogue_number
-    # 发布版本使用发布时的知识库快照；调试使用 Application 本体，从资源映射读取
-    if isinstance(application, ApplicationVersion):
-        knowledge_ids = application.knowledge_ids
-    else:
-        knowledge_ids = [
-            str(target_id)
-            for target_id in QuerySet(ResourceMapping)
-            .filter(source_type=ResourceType.APPLICATION, source_id=application.id, target_type=ResourceType.KNOWLEDGE)
-            .values_list("target_id", flat=True)
-        ]
-
     data["nodes"][0]["properties"]["user_input_field_list"][0]["default_value"] = application.problem_optimization
 
     data["nodes"][0]["properties"]["user_input_field_list"][1]["default_value"] = (
@@ -723,7 +708,7 @@ def build_workflow(application):
     )
     data["nodes"][8]["properties"]["node_data"]["model_params_setting"] = model_params_setting
     ## 知识库检索
-    data["nodes"][2]["properties"]["node_data"]["knowledge_id_list"] = knowledge_ids
+    data["nodes"][2]["properties"]["node_data"]["knowledge_id_list"] = application.knowledge_ids
     data["nodes"][2]["properties"]["node_data"]["knowledge_setting"] = knowledge_setting
     ## ai对话
     data["nodes"][5]["properties"]["node_data"]["model_setting"] = {
@@ -742,6 +727,7 @@ def build_workflow(application):
     data["nodes"][5]["properties"]["node_data"]["mcp_servers"] = application.mcp_servers
     data["nodes"][5]["properties"]["node_data"]["application_ids"] = application.application_ids
     data["nodes"][5]["properties"]["node_data"]["tool_ids"] = application.tool_ids
+    data["nodes"][5]["properties"]["node_data"]["skill_knowledge_ids"] = application.skill_knowledge_ids
     data["nodes"][5]["properties"]["node_data"]["dialogue_number"] = application.dialogue_number
     data["nodes"][5]["properties"]["node_data"]["mcp_output_enable"] = application.mcp_output_enable
     ## 未查询到知识库ai 回复
@@ -758,6 +744,7 @@ def build_workflow(application):
     data["nodes"][10]["properties"]["node_data"]["mcp_servers"] = application.mcp_servers
     data["nodes"][10]["properties"]["node_data"]["application_ids"] = application.application_ids
     data["nodes"][10]["properties"]["node_data"]["tool_ids"] = application.tool_ids
+    data["nodes"][10]["properties"]["node_data"]["skill_knowledge_ids"] = application.skill_knowledge_ids
     data["nodes"][10]["properties"]["node_data"]["dialogue_number"] = application.dialogue_number
     data["nodes"][10]["properties"]["node_data"]["mcp_output_enable"] = application.mcp_output_enable
     data["nodes"][10]["properties"]["node_data"]["model_setting"] = {
