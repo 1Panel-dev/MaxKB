@@ -40,7 +40,7 @@ const exportApplication = (applicationId: string, applicationName: string) => {
 const exportApplicationSkills = (applicationId: string, applicationName: string, baseUrl?: string) => {
   return getExportFile(`${applicationName}.zip`, `${prefix}/${applicationId}/export_skills`, baseUrl ? { base_url: baseUrl } : undefined)
 }
-// TODO：接口待联调 xinxinwu
+
 /** System 资源管理智能体上架到门户（仅已发布可上架）。 */
 const putApplicationPortalUp = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
   put<ApplicationPortalCategoryPayload, ApplicationDetail>(`${prefix}/${applicationId}/portal_up`, payload)
