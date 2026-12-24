@@ -10,7 +10,6 @@ import { TOOL_TYPE } from '@/api/enums'
 import SelectApplicationDialog from '@/components/business/select-application-dialog/index.vue'
 import SelectKnowledgeDialog from '@/components/business/select-knowledge-dialog/index.vue'
 import SelectToolDialog from '@/components/business/select-tool-dialog/index.vue'
-import KnowledgeSearchSetting from '@/workflow-canvas/component/KnowledgeSearchSetting.vue'
 import McpSettingDialog from './McpSettingDialog.vue'
 import { isSystemSharedResource } from '@/utils/resource-context'
 
@@ -276,17 +275,10 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
             {{ t('knowledge.title') }}
             <span v-if="selectedKnowledge.length">（{{ selectedKnowledge.length }}）</span>
           </span>
-          <div class="flex-align-center">
-            <!-- 设置知识库检索参数 -->
-            <KnowledgeSearchSetting
-              :model-value="setting.skill_knowledge_setting"
-              @update:model-value="updateSetting({ skill_knowledge_setting: $event })"
-            />
-            <!-- 添加关联知识库 -->
-            <el-button v-if="canAddResources" text type="primary" @click.stop="knowledgeDialogRef?.open(selectedKnowledge)">
-              <MkIcon name="icon_add_outlined" />
-            </el-button>
-          </div>
+          <!-- 添加关联知识库 -->
+          <el-button v-if="canAddResources" text type="primary" @click.stop="knowledgeDialogRef?.open(selectedKnowledge)">
+            <MkIcon name="icon_add_outlined" />
+          </el-button>
         </div>
       </template>
 

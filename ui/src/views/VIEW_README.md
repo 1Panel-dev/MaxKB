@@ -166,9 +166,9 @@ Workspace／System 资源管理范围保存、发布，发布前先保存当前�
 
 知识库、智能体、技能和工具复用公共资源选择弹窗，保留未能查询到的关联 ID；智能体排除自身。
 知识库设置由页面直接挂载 `SelectKnowledgeDialog` 和 `ButtonKnowledgeSetting`，管理关联知识库、检索参数、无引用处理和问题优化。
-技能区由 `ResourceSetting` 独立挂载 `SelectKnowledgeDialog` 和 `KnowledgeSearchSetting`。两处的关联 ID 和检索参数分别读写，
-字段见 [API 文档](../api/API_README.md#简易智能体设置)。技能区随设置提交知识库关联信息，回显时直接读取这些信息。
-技能区域复用 AI 对话节点的 `ResourceSetting`，统一选择、移除及 MCP 来源配置。保存时剔除工具、Skills 和智能体的回显快照。
+技能区复用 AI 对话节点的 `ResourceSetting`，统一选择、移除及 MCP 来源配置。知识库分组单独使用 `SelectKnowledgeDialog`
+管理关联，随设置提交关联信息并直接用于回显，字段见 [API 文档](../api/API_README.md#简易智能体设置)。
+保存时剔除工具、Skills 和智能体的回显快照。
 详情回填时，有关联智能体 ID 才查询智能体列表，
 有工具、Skills 或 MCP ID 才查询工具列表，用于补全名称和图标。长期记忆使用功能本地 `ButtonLongTermSetting`，沿用工作流的轮次、周期和 Cron 交互，
 直接选择模型与参数，不提供默认模型选项；打开时若未配置模型，选中首个可用模型，

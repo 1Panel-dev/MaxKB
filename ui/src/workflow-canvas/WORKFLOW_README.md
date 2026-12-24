@@ -86,7 +86,7 @@ LogicFlow 的节点拖拽；仅拦截 `mousedown` 无法隔离当前版本的 Po
 - `node-mapping.ts`：节点类型到配置数据的映射、模式匹配和默认节点集合。知识库的
   `defaultKnowledgeNodes` 使用本地文件数据源；`defaultApplicationNodes` 使用基本信息与开始，
   `defaultToolNodes` 使用工具基本信息与工具开始，均作为空工作流的初始节点。
-- `constants.ts`：比较符选项、检索参数默认值、开始节点引用与文件引用示例；比较符也供动态表单显隐条件复用。
+- `constants.ts`：比较符选项、开始节点引用与文件引用示例；比较符也供动态表单显隐条件复用。
 
 节点展示配置与已保存图数据分开：共享定义只读，创建节点或复制循环使用 cloneDeep。
 菜单、搜索和 AI 目录直接读取同一份 label、text；properties.stepName 和变量引用保留保存值。
@@ -352,9 +352,9 @@ AI 对话节点的 `component/resource-setting` 渲染技能卡片内的 MCP、�
 工具和 Skills 的添加入口复用 `SelectToolDialog`，智能体入口使用 `SelectApplicationDialog`；
 资源选择弹窗从 System 资源管理路由读取所属工作空间，简易智能体与 AI 对话节点共用此流程。
 System 共享资源不展示智能体分组，也不挂载智能体选择弹窗。
-知识库分组位于智能体下方，复用 `SelectKnowledgeDialog` 和 `KnowledgeSearchSetting`。
-AI 对话节点和简易智能体通过 `setting` 和 `update` 读写 `skill_knowledge_ids`、`skill_knowledge_list` 和
-`skill_knowledge_setting`。知识库直接从保存的关联列表回显，缺少详情时显示 ID。
+知识库分组位于智能体下方，复用 `SelectKnowledgeDialog` 添加关联知识库。
+AI 对话节点和简易智能体通过 `setting` 和 `update` 读写 `skill_knowledge_ids` 和 `skill_knowledge_list`。
+知识库直接从保存的关联列表回显，缺少详情时显示 ID。
 简易智能体的技能区字段与独立知识库设置分开，见[简易智能体设置](../views/VIEW_README.md#简易智能体设置)。
 技能区沿用上层注入的 `resourceScope`，在 Workspace 共享画布隐藏添加入口和对应弹窗，保留已选资源的回显。
 Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。工具、Skills 和智能体选择确认后只更新关联的
@@ -397,9 +397,8 @@ AI 对话、图片理解、视频理解及同类入口复用 `component/Thinking
 
 #### 检索与文档处理
 
-知识库检索节点与智能体技能区共用 `component/KnowledgeSearchSetting.vue` 的检索参数按钮与弹窗。
-组件通过 `v-model` 编辑 `KnowledgeSearchSetting`，默认值取自 `config/constants.ts` 的 `defaultSearchSetting`，
-遵循通用设置弹窗规则。知识库检索节点在入口维护范围、参数摘要、问题与图片表单和关联数据。范围引用加入节点表单，
+知识库检索在入口维护范围、参数摘要、问题与图片表单和关联数据；`component/SearchSetting.vue`
+封装参数按钮与弹窗，通过 `v-model` 编辑并遵循通用设置弹窗规则。范围引用加入节点表单，
 检索问题在表单中可选；移除关联只清理明确取消的 ID，保留当前用户不可见的知识库。
 检索模式协议复用 `KNOWLEDGE_SEARCH_MODE`；模式选项与说明复用知识库常量 `KNOWLEDGE_SEARCH_MODE_OPTIONS`，
 见 [常量文档](../constants/CONSTANT_README.md)。

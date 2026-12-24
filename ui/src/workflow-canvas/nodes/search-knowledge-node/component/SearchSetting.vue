@@ -2,13 +2,13 @@
 import { ref, useTemplateRef } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
-import type { KnowledgeSearchSetting } from '@/api/types'
+import type { KnowledgeSearchSetting } from '../types'
 import type { FormInstance } from 'element-plus'
 import { KNOWLEDGE_SEARCH_MODE } from '@/api/enums'
-import { defaultSearchSetting } from '@/workflow-canvas/config/constants'
+import { defaultSearchSetting } from '../constant'
 import { KNOWLEDGE_SEARCH_MODE_OPTIONS } from '@/constants/knowledge'
 
-defineOptions({ name: 'KnowledgeSearchSetting' })
+defineOptions({ name: 'SearchKnowledgeSetting' })
 const { t } = useI18n({ useScope: 'global' })
 
 const setting = defineModel<KnowledgeSearchSetting>({ required: true })
@@ -21,9 +21,9 @@ function open() {
   visible.value = true
 }
 
-// 全文检索从 0 开始，向量与混合检索使用默认相似度。
+// 与旧版保持一致：全文检索重置为 0，向量和混合检索重置为 0.6。
 function changeSearchMode() {
-  formData.value.similarity = formData.value.search_mode === KNOWLEDGE_SEARCH_MODE.KEYWORDS ? 0 : defaultSearchSetting.similarity
+  formData.value.similarity = formData.value.search_mode === KNOWLEDGE_SEARCH_MODE.KEYWORDS ? 0 : 0.6
 }
 
 function submit() {
@@ -41,7 +41,7 @@ function resetData() {
 
 <template>
   <!-- 配置知识库检索参数 -->
-  <el-button text type="primary" @click.stop="open"><MkIcon name="icon_setting" /></el-button>
+  <el-button text type="primary" @click="open"><MkIcon name="icon_setting" /></el-button>
   <MkDialog v-model="visible" :title="t('common.parameters.settingsTitle')" @closed="resetData">
     <el-form ref="formRef" :model="formData" :validate-on-rule-change="false" label-position="top" require-asterisk-position="right" @submit.prevent>
       <el-form-item :label="t('knowledge.retrieval.mode')">

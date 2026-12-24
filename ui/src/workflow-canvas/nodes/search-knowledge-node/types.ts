@@ -1,5 +1,13 @@
-import type { KnowledgeItem, KnowledgeSearchSetting } from '@/api/types'
+import type { KNOWLEDGE_SEARCH_MODE } from '@/api/enums'
+import type { KnowledgeItem } from '@/api/types'
 import type { NodeSearchScopeData } from '@/workflow-canvas/component/node-search-scope/types'
+
+export interface KnowledgeSearchSetting {
+  top_n: number
+  similarity: number
+  max_paragraph_char_number: number
+  search_mode: (typeof KNOWLEDGE_SEARCH_MODE)[keyof typeof KNOWLEDGE_SEARCH_MODE]
+}
 
 export interface SearchKnowledgeNodeForm extends NodeSearchScopeData {
   knowledge_id_list: string[]

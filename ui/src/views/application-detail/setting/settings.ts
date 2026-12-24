@@ -1,7 +1,6 @@
 /** 简易智能体设置草稿与 v2 详情字段的回填。 */
 import { cloneDeep } from 'lodash'
-import type { ApplicationDetail, ApplicationFormPayload, KnowledgeItem, KnowledgeSearchSetting, SkillKnowledge, ToolItem } from '@/api/types'
-import { defaultSearchSetting } from '@/workflow-canvas/config/constants'
+import type { ApplicationDetail, ApplicationFormPayload, KnowledgeItem, SkillKnowledge, ToolItem } from '@/api/types'
 import { t } from '@/locales'
 
 export interface ModelSetting extends Record<string, unknown> {
@@ -34,7 +33,6 @@ export interface ApplicationSettings extends ApplicationFormPayload {
   skill_tool_ids: string[]
   skill_knowledge_ids: string[]
   skill_knowledge_list: SkillKnowledge[]
-  skill_knowledge_setting: KnowledgeSearchSetting
   mcp_tool_ids: string[]
   mcp_source: 'custom' | 'referencing'
   mcp_servers: string
@@ -96,7 +94,6 @@ export function createSettings(detail?: ApplicationDetail): ApplicationSettings 
     skill_tool_ids: [],
     skill_knowledge_ids: [],
     skill_knowledge_list: [],
-    skill_knowledge_setting: cloneDeep(defaultSearchSetting),
     mcp_tool_ids: [],
     model_params_setting: {},
     stt_model_id: '',
@@ -143,7 +140,6 @@ export function createSettings(detail?: ApplicationDetail): ApplicationSettings 
     long_term_trigger_type: detail.long_term_trigger_type === 'SCHEDULED' ? 'SCHEDULED' : 'ROUND',
     skill_knowledge_ids: Array.isArray(detail.skill_knowledge_ids) ? [...detail.skill_knowledge_ids] : [],
     skill_knowledge_list: Array.isArray(detail.skill_knowledge_list) ? cloneDeep(detail.skill_knowledge_list) : [],
-    skill_knowledge_setting: { ...defaults.skill_knowledge_setting, ...detail.skill_knowledge_setting },
     model_setting: { ...defaults.model_setting, ...cloneDeep(detail.model_setting) },
     knowledge_setting: {
       ...defaults.knowledge_setting,
