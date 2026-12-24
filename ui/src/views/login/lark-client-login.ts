@@ -1,7 +1,7 @@
 /** 提供 Admin 与 Chat 登录页使用的飞书客户端免登授权码。 */
 import type { LocationQuery } from 'vue-router'
+import { loadLoginScript } from '@/utils/login'
 import { MsgError } from '@/utils/message'
-import { loadLoginScript } from '@/utils/script-loader'
 
 interface LarkAuthResult {
   code: string

@@ -3,15 +3,16 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/locales/config'
+import type { LocationQueryRaw } from 'vue-router'
 import { LOGIN_METHOD, QUOTA_TYPE } from '@/api/enums'
 import ChatUserApi from '@/api/chat/chat-user'
-import { resolveChatLogoutLoginRoute } from '@/views/login/constants'
 import { useConversationListStore } from '../conversation-list/index'
 import ApiKeyDialog from './ApiKeyDialog.vue'
 import ShareHistoryDrawer from './ShareHistoryDrawer.vue'
 import UserPwdDialog from './UserPwdDialog.vue'
 import { LOCALE_OPTIONS, resolveSupportedLocale } from '@/locales/config'
 import { useStore } from '@/stores/chat'
+import { isPasswordlessLoginMethod } from '@/utils/login'
 import { formatTokenNumber } from '@/utils/number'
 
 defineOptions({ name: 'ConversationAccountMenu' })
@@ -51,22 +52,20 @@ const shareHistoryRendered = ref(false)
 const userPwdDialogRef = useTemplateRef<InstanceType<typeof UserPwdDialog>>('userPwdDialogRef')
 const apiKeyDialogRef = useTemplateRef<InstanceType<typeof ApiKeyDialog>>('apiKeyDialogRef')
 
-// 退出对话账号后回到当前场景首页，不停留在上一用户的对话；由守卫决定匿名认证或跳转登录页。
-// 必须先回到首页再退出：守卫签发匿名 token 时会立即重建对话面板，此时若仍在原地址，
-// 面板会用匿名身份请求上一用户的智能体与会话，需要认证的智能体返回 403。
+// 主动登录和退出后都进入当前场景的登录页，只有单应用需要 accessToken。
+const getLoginRoute = (query?: LocationQueryRaw) => {
+  return route.meta.portal ? { name: 'portal-login', query } : { name: 'chat-login', params: { accessToken: route.params.accessToken }, query }
+}
+
+// 先回到场景首页再退出，避免对话面板重建时以匿名身份请求上一用户的会话。
 const handleLogout = async () => {
   try {
     await router.replace(
       route.meta.portal ? { name: 'portal-application-list' } : { name: 'chat-home', params: { accessToken: route.params.accessToken } },
     )
     await auth.logout()
-    await router.replace(
-      resolveChatLogoutLoginRoute(
-        auth.authProfile?.default_value,
-        Boolean(route.meta.portal),
-        typeof route.params.accessToken === 'string' ? route.params.accessToken : undefined,
-      ),
-    )
+    const query = isPasswordlessLoginMethod(auth.authProfile?.default_value) ? { login_mode: 'manual' } : undefined
+    await router.replace(getLoginRoute(query))
   } catch {
     // 接口错误由请求层提示
   }
@@ -75,9 +74,7 @@ const handleLogout = async () => {
 // 匿名用户主动登录，登录成功后回到当前地址；透传钉钉客户端入口参数
 const goLogin = () => {
   const query = { redirect: route.fullPath, client: route.query.client, corpId: route.query.corpId }
-  return router.push(
-    route.meta.portal ? { name: 'portal-login', query } : { name: 'chat-login', params: { accessToken: route.params.accessToken }, query },
-  )
+  return router.push(getLoginRoute(query))
 }
 </script>
 

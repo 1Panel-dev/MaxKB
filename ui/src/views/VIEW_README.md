@@ -544,6 +544,8 @@ System 资源管理的修正内容与添加知识库选项仅包含当前智能�
 - 登录页使用 `formEl.validate` 回调和清晰的 LDAP／本地分支，不额外抽象或改写提交控制流程。
   Admin 与 Chat 登录页共用 `login/components/LoginModePanel.vue` 及其账号／扫码登录组件，
   组件不直接引用某个入口的 Store 或 API；接口、回调地址与登录后跳转由页面传入的 `LoginService` 提供。
+- 账号登录组件和两个入口的账户菜单共用[免密登录方式判断](../utils/UTILS_README.md#登录)。
+  默认使用免密登录时，退出后进入登录页携带 `login_mode=manual`，避免立即再次跳转到第三方登录。
 - Admin 与 Chat 登录页通过 `login/dingtalk-client-login.ts` 处理 `client=dingtalk&corpId=...`
   的钉钉客户端免密入口，按需加载 SDK 获取授权码，再调用各入口认证 Store 的
   `loginWithDingTalkClient(code)`；页面统一使用 async／await 完成授权、登录和成功跳转，失败恢复普通登录。
@@ -567,7 +569,8 @@ Chat／Portal 的历史侧栏首次查询使用列表骨架；`ReverseInfiniteSc
 
 - Chat／Portal 页面以 auth token 为面板 key，token 变化重建并加载用户档案；路由认证见路由文档。
   会话装配在 conversation-panel，列表 Store 不感知 Router；门户复用 chat 装配，保留各智能体最近会话分组。
-  账户菜单位于 `conversation-panel/left-sidebar/account-menu/index.vue`，单应用与门户共用；调用 Chat Auth Store 的 `logout()`，接口成功后清理当前场景并重新导航；认证由守卫接管。
+  账户菜单位于 `conversation-panel/left-sidebar/account-menu/index.vue`，单应用与门户共用。
+  退出时先返回当前场景首页，再调用 Chat Auth Store 的 `logout()`，成功后进入对应登录页，避免以匿名身份请求上一用户的会话。
   同目录的 `UserPwdDialog.vue` 修改当前对话用户密码，`ApiKeyDialog.vue` 展示门户地址及用户唯一 API Key，支持复制完整密钥和重新生成；密钥在界面中仅显示末四位。
   `ShareHistoryDrawer.vue` 展示当前用户的分享记录，支持按摘要搜索、滚动分页、打开分享页、复制和删除链接。单应用查询当前智能体，门户可切换智能体，未选定时默认展示首个可用智能体的分享记录。
   门户首页默认进入全部智能体列表，不自动选择智能体；没有当前智能体时不查询其信息／会话、禁用输入，无可用智能体显示空态。

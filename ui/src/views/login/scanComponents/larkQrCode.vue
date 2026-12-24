@@ -3,8 +3,8 @@ import { nextTick, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LoginService } from '../types'
 import type { QrCodeConfig } from '@/api/types'
+import { loadLoginScript } from '@/utils/login'
 import { MsgError } from '@/utils/message'
-import { loadLoginScript } from '@/utils/script-loader'
 
 defineOptions({ name: 'LarkQrCode' })
 

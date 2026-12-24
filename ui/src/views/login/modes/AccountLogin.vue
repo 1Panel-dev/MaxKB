@@ -9,6 +9,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { LOGIN_METHOD } from '@/api/enums'
 import { buildAccountLoginRequest, resolveAccountLoginMethods, resolveInitialAccountLoginMethod, shouldShowAccountLoginForm } from '../constants'
 import { LOGIN_METHOD_LABELS } from '@/constants/auth'
+import { isPasswordlessLoginMethod } from '@/utils/login'
 
 defineOptions({ name: 'AccountLogin' })
 
@@ -114,13 +115,8 @@ const redirectExternalLogin = async (method: LoginMethod) => {
 }
 
 onMounted(() => {
-  if (props.preview) return
-  if (!isManualLogin) {
-    const defaultLoginMethod = loginMethod.value
-    if ([LOGIN_METHOD.CAS, LOGIN_METHOD.OIDC, LOGIN_METHOD.OAUTH2, LOGIN_METHOD.SAML2].some((authType) => authType === defaultLoginMethod)) {
-      void redirectExternalLogin(defaultLoginMethod)
-    }
-  }
+  if (props.preview || isManualLogin) return
+  if (isPasswordlessLoginMethod(loginMethod.value)) void redirectExternalLogin(loginMethod.value)
 })
 </script>
 
