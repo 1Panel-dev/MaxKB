@@ -25,6 +25,29 @@
       "placeholder": "Value or variable"
     }
   },
+  "knowledgeTool": {
+    "label": "Knowledge tool",
+    "description": "Call a knowledge function to search or read segments",
+    "function": {
+      "label": "Function",
+      "searchKnowledge": "Semantic search (search_knowledge)",
+      "searchKeywords": "Keyword search (search_keywords)",
+      "readParagraph": "Read segment (read_paragraph)",
+      "readContext": "Read context (read_context)"
+    },
+    "params": {
+      "query": "A complete search question. Provide this or image_list; if both are empty, only a notice is returned",
+      "imageList": "Image file_id, or a JSON array of them. You can also reference an image list. Up to 10 images; the embedding model must support images",
+      "keywords": "Exact keywords separated by spaces",
+      "limit": "Number of segments to return, 1-10",
+      "offset": "Number of segments to skip, for paging",
+      "paragraphId": "Segment ID. You can also reference a segment or a segment list; the first segment of a list is used",
+      "startLine": "First line to read, starting from 1",
+      "lineCount": "Maximum number of lines to read, 1-200",
+      "before": "Number of preceding segments, 0-5",
+      "after": "Number of following segments, 0-5"
+    }
+  },
   "documentExtract": {
     "label": "Document content extraction",
     "description": "Parse documents into structured content",

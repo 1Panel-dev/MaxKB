@@ -16857,3 +16857,6 @@ msgstr "Success count"
 
 msgid "Failed count"
 msgstr "Failed count"
+
+msgid "query and image_list cannot both be empty"
+msgstr ""

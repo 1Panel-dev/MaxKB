@@ -68,6 +68,10 @@ def hand_node(node, update_tool_map):
 
     if node.get("type") == "search-knowledge-node":
         node.get("properties", {}).get("node_data", {})["knowledge_id_list"] = []
+    if node.get("type") == "knowledge-tool-node":
+        node_data = node.get("properties", {}).get("node_data", {})
+        node_data["knowledge_id_list"] = []
+        node_data["knowledge_list"] = []
     if node.get("type") == "ai-chat-node":
         node_data = node.get("properties", {}).get("node_data", {})
         # 导入包不包含知识库，与知识库检索节点一致，清空关联

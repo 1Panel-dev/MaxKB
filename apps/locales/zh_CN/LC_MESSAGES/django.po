@@ -16604,3 +16604,6 @@ msgstr "成功数量"
 
 msgid "Failed count"
 msgstr "失败数量"
+
+msgid "query and image_list cannot both be empty"
+msgstr "query 和 image_list 不能同时为空"

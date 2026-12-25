@@ -54,6 +54,7 @@ export const nodeDict: Partial<Record<WorkflowNodeType, ShapeItem>> = {
   [WorkflowNodeType.Llm]: NodeData.llmNode,
   [WorkflowNodeType.SearchKnowledge]: NodeData.searchKnowledgeNode,
   [WorkflowNodeType.SearchDocument]: NodeData.searchDocumentNode,
+  [WorkflowNodeType.KnowledgeTool]: NodeData.knowledgeToolNode,
   [WorkflowNodeType.Question]: NodeData.questionNode,
   [WorkflowNodeType.Condition]: NodeData.conditionNode,
   [WorkflowNodeType.Base]: NodeData.baseNode,

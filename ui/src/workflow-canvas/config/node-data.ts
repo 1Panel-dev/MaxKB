@@ -366,6 +366,19 @@ export const searchDocumentNode = reactive({
   },
 })
 
+/* 知识库工具 */
+export const knowledgeToolNode = reactive({
+  type: WorkflowNodeType.KnowledgeTool,
+  text: computed(() => t('workflow.knowledgeTool.description')),
+  label: computed(() => t('workflow.knowledgeTool.label')),
+  properties: {
+    stepName: computed(() => t('workflow.knowledgeTool.label')),
+    config: {
+      fields: [{ label: computed(() => t('common.labels.result')), value: 'result' }],
+    },
+  },
+})
+
 /* 文档内容提取 */
 export const documentExtractNode = reactive({
   type: WorkflowNodeType.DocumentExtractNode,

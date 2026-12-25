@@ -25,6 +25,29 @@
       "placeholder": "值或变量"
     }
   },
+  "knowledgeTool": {
+    "label": "知识库工具",
+    "description": "调用指定的知识库函数检索或读取分段",
+    "function": {
+      "label": "函数",
+      "searchKnowledge": "语义检索 (search_knowledge)",
+      "searchKeywords": "关键词检索 (search_keywords)",
+      "readParagraph": "读取分段 (read_paragraph)",
+      "readContext": "读取上下文 (read_context)"
+    },
+    "params": {
+      "query": "完整的检索问题，与 image_list 至少填写一个，都为空时只返回提示",
+      "imageList": "图片的 file_id，多个用 JSON 数组，也可引用图片列表，最多 10 张；需要向量模型支持图片",
+      "keywords": "精确关键词，多个用空格分隔",
+      "limit": "返回的分段数，1-10",
+      "offset": "跳过的分段数，用于翻页",
+      "paragraphId": "分段 ID，也可引用单个分段或分段列表，引用列表时取第一个分段",
+      "startLine": "起始行，从 1 开始",
+      "lineCount": "读取的最大行数，1-200",
+      "before": "向前读取的分段数，0-5",
+      "after": "向后读取的分段数，0-5"
+    }
+  },
   "documentExtract": {
     "label": "文档内容提取",
     "description": "解析文档并输出结构化内容",
