@@ -813,6 +813,31 @@ class ThirdPartyChatUserPasswordTests(TestCase):
         self.assertEqual(profile["source"], "lark")
 
 
+class CurrentChatUserPasswordChangeTests(TestCase):
+    def setUp(self):
+        self.password = "Current@123"
+        self.encrypted_password = password_encrypt(self.password)
+        self.user = ChatUser.objects.create(
+            username="current-chat-user",
+            nick_name="Current Chat User",
+            email="current-chat-user@example.com",
+            password=self.encrypted_password,
+            source="LOCAL",
+        )
+
+    def test_rejects_new_password_same_as_default_password(self):
+        default_password = "Default@123"
+        serializer = ChatUserRePasswordSerializer(data={"password": default_password, "re_password": default_password})
+
+        with patch("system_manage.serializers.chat_user.CONFIG.get", return_value=default_password):
+            with self.assertRaises(AppApiException) as context:
+                serializer.reset_password(self.user.id)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
+        self.assertEqual(context.exception.code, 1010)
+
+
 class EffectiveChatUserLoginSourceTests(TestCase):
     def setUp(self):
         self.password = "Password1!"
