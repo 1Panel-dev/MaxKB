@@ -98,11 +98,12 @@
   `application/application-card/action-dropdown/` 下的 `portal-status-action/` 负责上下架，`edit-portal-category-action/` 负责编辑上架分类。
   两个目录各自包含单项与批量操作，统一从 `action-dropdown/index.ts` 导出。
   上架和编辑分类共用 `application/components/PortalCategoryDialog.vue`，支持多选和搜索，上架时默认不选。
-  弹窗内部在每次打开时加载分类选项，搜索在前端匹配；Action 负责提交。空分类不阻断上架，空选择提交 `category_ids: []`，提交失败保留选择。
+  弹窗在每次打开时通过 Action 传入的范围 API 加载分类选项，加载成功前或失败时禁用提交，避免误清空原有分类；搜索在前端匹配；Action 负责提交。空分类不阻断上架，空选择提交 `category_ids: []`，提交失败保留选择。
   Workspace 与 System 已上架智能体共用 `EditPortalCategoryAction` 编辑分类，从列表行的 `category_ids` 回显到同一弹窗，不单独查询已关联分类；通过传入的范围 API 保存完整分类集合后刷新列表，System 保留当前分页和筛选；清空分类不改变上架状态。
   Workspace 批量上架使用 `BatchPortalUpAction`，沿用现有批量选择，不增加数量上限；打开时固定所选 ID，分类默认不选，提交全部所选 ID 和分类集合。结果使用 toast：全部成功提示已上架数量，存在失败项时提示已上架数量及失败智能体数量，不展示结果弹窗；收到结果后退出批量选择并刷新列表，请求失败保留选择。
   Workspace 批量下架使用 `BatchPortalDownAction`，通过 `MsgConfirm` 确认所选数量后提交全部所选 ID；由后台跳过无需下架的项，结果提示和列表刷新沿用批量上架方式，取消或请求失败保留原选择。
   Workspace 批量编辑分类使用 `BatchEditPortalCategoryAction`，共用分类弹窗，默认不选且不查询当前关联；保存时提交全部所选 ID 和完整分类集合，允许空分类，不新增数量限制或覆盖说明。结果提示和列表刷新沿用批量上架方式，请求失败保留草稿。
+  编辑上架分类使用独立权限：单项入口为 `portalCategory`（Workspace 按智能体 ID、System 全局判定），Workspace 批量入口为 `batchPortalCategory`，与上架、下架权限互不包含。
   未上架时仅 `is_publish` 为 true 才显示并允许上架；已上架时保留下架入口，下架不修改发布状态。
   导出使用二级菜单，包含“导出为 Skills”和“导出智能体”；Skills 当前调用 mock 接口并明确提示
   尚未生成文件，智能体沿用现有文件导出。

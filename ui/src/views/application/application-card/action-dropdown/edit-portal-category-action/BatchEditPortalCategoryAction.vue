@@ -54,6 +54,7 @@ function handleBatchEditPortalCategory(payload: ApplicationPortalCategoryPayload
   <PortalCategoryDialog
     v-if="dialogMounted"
     ref="portalCategoryDialogRef"
+    :api="api"
     :title="t('application.portal.editCategory')"
     :confirm-text="t('common.actions.save')"
     :loading="loading"

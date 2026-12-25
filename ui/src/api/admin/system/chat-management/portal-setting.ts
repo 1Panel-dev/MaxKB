@@ -6,7 +6,6 @@ import type {
   PortalCategoryBatchDeletePayload,
   PortalCategoryCreatePayload,
   PortalCategoryCreateResult,
-  PortalCategoryOption,
   PortalCategoryRenamePayload,
   PortalCategorySortPayload,
   PortalSetting,
@@ -23,10 +22,6 @@ const getPortalSetting = () => get<PortalSetting>('/portal')
 
 /** 保存门户基本信息或访问配置。 */
 const putPortalSetting = (payload: PortalSettingPayload | FormData) => put<PortalSettingPayload | FormData, PortalSetting>('/portal', payload)
-
-/** 获取管理端门户分类选项。 */
-// TODO：接口待联调 xinxinwu
-const getPortalCategoryOptions = () => get<PortalCategoryOption[]>('/portal/category/options')
 
 /** 获取门户分类列表。 */
 const getPortalCategories = (query?: Dict<unknown>) => get<PortalCategory[]>('/portal/category', query)
@@ -68,7 +63,6 @@ const postUnlinkPortalCategoryApplications = (categoryId: string, applicationIds
 export default {
   getPortalSetting,
   putPortalSetting,
-  getPortalCategoryOptions,
   getPortalCategories,
   postPortalCategories,
   putPortalCategory,

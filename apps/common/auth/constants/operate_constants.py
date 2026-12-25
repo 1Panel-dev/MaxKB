@@ -82,6 +82,7 @@ class Operate(Enum):
     PORTAL = ("READ+PORTAL", _("Portal"))
     PORTAL_UP = ("READ+PORTAL_UP", _("Publish to Portal"))
     PORTAL_DOWN = ("READ+PORTAL_DOWN", _("Unpublish from Portal"))
+    PORTAL_CATEGORY = ("READ+PORTAL_CATEGORY", _("Edit portal categories"))
 
     ANNOTATION_AUTH = ("ANNOTATION", _("Annotation"))
     PASSWORD = ("PASSWORD", _("Password verification"))

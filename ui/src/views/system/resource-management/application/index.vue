@@ -260,7 +260,7 @@ onMounted(() => {
                 />
                 <!-- 编辑上架分类 -->
                 <EditPortalCategoryAction
-                  v-if="row.is_portal"
+                  v-if="row.is_portal && perm.application.system.portalCategory()"
                   v-model:loading="operationLoading"
                   :label="t('application.portal.editCategory')"
                   :api="SystemResourceApplicationApi"

@@ -153,9 +153,9 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 中选择。认证配置仅提交 `login_value`、`type`、`max_attempts`、`failed_attempts`、`lock_time`，
 不透传查询响应中的选项；跨域地址提交 `cross_domain_list` 数组，不另建 `cors_config`。
 
-同文件的 `getPortalCategoryOptions` 通过 Admin `/portal/category/options` 查询 `{ id, name }[]`，
-类型为 `PortalCategoryOption`，供 Workspace 和 System 资源管理共用，不使用 Chat 门户分类接口。
-后台已提供该路由，前端尚未联调。
+上架分类选项由 Workspace 与 System 资源管理的 Application API 各自提供 `getPortalCategoryOptions`，返回 `PortalCategoryOption[]`（`{ id, name }`），不使用 Chat 门户分类接口。
+Workspace 使用 `/workspace/<workspaceId>/application/portal_category/options`，具备上架、下架或编辑上架分类任一权限即可读取；
+System 使用 `/portal/category/options`，需要门户分类读取权限。
 
 分类管理使用同文件的 Admin `/portal/category` 接口：GET 支持 `name` 模糊搜索，返回完整数组，
 每项包含 `id`、`name`、`sort_order`、`associated_count` 和 `create_time`，类型为 `PortalCategory`。

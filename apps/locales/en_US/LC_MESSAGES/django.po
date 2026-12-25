@@ -4328,6 +4328,10 @@ msgid "Unpublish from Portal"
 msgstr "Unpublish from Portal"
 
 #: apps/common/auth/constants/operate_constants.py:85
+msgid "Edit portal categories"
+msgstr "Edit portal categories"
+
+#: apps/common/auth/constants/operate_constants.py:85
 msgid "Password verification"
 msgstr "Password verification"
 
@@ -16840,6 +16844,9 @@ msgstr "Unlink applications from a portal category"
 #: apps/chat/serializers/portal.py
 msgid "All"
 msgstr "All"
+
+msgid "Get workspace portal category options"
+msgstr "Get workspace portal category options"
 
 msgid "Modify application portal categories"
 msgstr "Modify application portal categories"

@@ -80,6 +80,9 @@ const putApplicationPortalUp = (applicationId: string, payload: ApplicationPorta
 const putApplicationPortalDown = (applicationId: string) =>
   put<Record<string, never>, ApplicationDetail>(`${getPrefix()}/${applicationId}/portal_down`)
 
+/** 获取当前工作空间可选的门户分类。 */
+const getPortalCategoryOptions = () => get<PortalCategoryOption[]>(`${getPrefix()}/portal_category/options`)
+
 /** 单个编辑工作空间智能体上架分类。 */
 const putApplicationPortalCategories = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
   put<ApplicationPortalCategoryPayload, PortalCategoryOption[]>(`${getPrefix()}/${applicationId}/portal_category`, payload)
@@ -158,6 +161,7 @@ export default {
   exportApplicationSkills,
   putApplicationPortalUp,
   putApplicationPortalDown,
+  getPortalCategoryOptions,
   putApplicationPortalCategories,
   putBatchApplicationPortalUp,
   putBatchApplicationPortalDown,

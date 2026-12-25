@@ -93,6 +93,7 @@ function handlePortalDown() {
   <PortalCategoryDialog
     v-if="dialogMounted"
     ref="portalCategoryDialogRef"
+    :api="api"
     :title="t('application.portal.up')"
     :confirm-text="t('application.portal.upButton')"
     :loading="loading"
