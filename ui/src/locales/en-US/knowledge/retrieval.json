@@ -43,7 +43,7 @@
     "description": "Third-party services can search this knowledge via API / MCP.",
     "apiService": {
       "label": "API service",
-      "description": "When enabled, chat users can search this knowledge through the API using an API key."
+      "description": "When enabled, this knowledge base can be searched via API or MCP using a chat user's API Key."
     },
     "apiExample": "API request example",
     "loadFailed": "Failed to load the external retrieval service"
