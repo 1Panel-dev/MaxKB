@@ -105,7 +105,8 @@ class NodeField:
 
     def reset_variable(self, prompt: str):
         userVariable = self.node_name + "." + self.value
-        systemVariable = f"context.get('{self.node_id}').get('{self.value}','')"
+        # 未执行分支上的节点不在 context 中,按空值渲染
+        systemVariable = f"(context.get('{self.node_id}') or {{}}).get('{self.value}','')"
         prompt = prompt.replace(userVariable, systemVariable)
         # 全局变量:前端用 global.xxx 引用,也要能解析到 context['global']
         if self.node_id == "global":

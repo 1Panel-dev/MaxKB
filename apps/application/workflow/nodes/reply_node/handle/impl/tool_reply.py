@@ -39,6 +39,9 @@ def to_tool_list(value):
     id 调用id(缺省自动生成) / name 函数名 / arguments 参数 / content 工具结果;
     同时兼容 toolName、functionArguments、function_name、function_arguments、result 写法。
     """
+    # 引用未执行分支上的节点变量时取值为 None,按无工具调用处理
+    if value is None:
+        return []
     if isinstance(value, str):
         try:
             value = json.loads(value) if value.strip() else []
