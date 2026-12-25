@@ -256,7 +256,7 @@ AI 对话、意图识别、问题优化、参数提取、图片理解、视频�
 
 ### 检索范围
 
-知识库检索与文档标签检索的范围区块使用 `component/node-search-scope/index.vue` 的 `NodeSearchScope`。
+知识库检索、文档标签检索与知识库工具的范围区块使用 `component/node-search-scope/index.vue` 的 `NodeSearchScope`。
 组件通过 `formData` 接收 `NodeSearchScopeData`、通过 `selectedKnowledge` 接收包含 ID 回退的
 知识库快照，`nodeModel` 仅用于变量选择和浮层锚点保护。`update` 提交范围字段的局部变更，
 `update:knowledge` 提交选择或移除后的知识库列表；节点保留快照、关联 ID 和不可见关联的清理逻辑。
@@ -406,6 +406,15 @@ AI 对话、图片理解、视频理解及同类入口复用 `component/Thinking
 新节点和旧节点缺失该字段时初始化为空数组；启用图片上传后可选择开始节点的“图片”变量。
 运行时复用多模态检索，支持上传图片的向量或混合检索，并保留检索范围、停用文档及重新回答的分段排除条件；
 未选图片或引用值为空时沿用文本检索。图片查询需要支持图片向量化的模型，不支持关键词检索。
+
+知识库工具节点直接调用 AI 对话节点知识库技能的四个函数（`search_knowledge`、`search_keywords`、
+`read_paragraph`、`read_context`）。参数定义集中在节点的 `constant.ts`，须与后端
+`knowledge_tool_node/impl/` 各函数的 `params` 一致。`node_data.params` 按参数名保存 `{ source, value }`，
+`source` 为 `referencing` 或 `custom`；切换函数时重新生成参数。该节点供智能体调用，只输出 `result`（文本），
+执行详情仅保存精简后的副本。`result` 附带检索状态、翻页和下一步提示；参数有误等智能体可自行纠正的错误
+以 `error:` 开头写入 `result`，节点不失败，数据库等系统故障仍使节点失败。检索范围复用 `NodeSearchScope`，自定义范围必选知识库，
+引用知识库或文档列表时对四个函数同样生效。
+`search_knowledge` 的 `query` 与 `image_list` 均选填，都为空时节点不报错，仅在 `result` 返回提示。该节点未接入 AI 生成。
 
 文档内容提取、多路召回和文档标签检索节点使用统一的节点标题、`mk-gray-card`、表单必填标记与
 `MkIcon`。多路召回的参数设置按钮与弹窗封装在节点 `component/SearchSetting.vue`，通过

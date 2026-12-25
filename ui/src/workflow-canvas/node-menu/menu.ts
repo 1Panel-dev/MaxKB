@@ -16,7 +16,10 @@ export interface WorkflowMenuGroup {
 }
 export const knowledgeMenuNodes = reactive([
   { label: computed(() => t('resource.dataSource.label')), list: [NodeData.dataSourceLocalNode, NodeData.dataSourceWebNode] },
-  { label: computed(() => t('knowledge.title')), list: [NodeData.documentSplitNode, NodeData.knowledgeWriteNode, NodeData.documentExtractNode] },
+  {
+    label: computed(() => t('knowledge.title')),
+    list: [NodeData.documentSplitNode, NodeData.knowledgeWriteNode, NodeData.knowledgeToolNode, NodeData.documentExtractNode],
+  },
   {
     label: computed(() => t('workflow.menu.aiCapabilities')),
     list: [
@@ -59,7 +62,13 @@ export const menuNodes = reactive([
   },
   {
     label: computed(() => t('knowledge.title')),
-    list: [NodeData.searchKnowledgeNode, NodeData.searchDocumentNode, NodeData.rerankerNode, NodeData.documentExtractNode],
+    list: [
+      NodeData.searchKnowledgeNode,
+      NodeData.searchDocumentNode,
+      NodeData.rerankerNode,
+      NodeData.knowledgeToolNode,
+      NodeData.documentExtractNode,
+    ],
   },
   {
     label: computed(() => t('workflow.menu.businessLogic')),
@@ -90,7 +99,13 @@ export const applicationLoopMenuNodes = reactive([
   },
   {
     label: computed(() => t('knowledge.title')),
-    list: [NodeData.searchKnowledgeNode, NodeData.searchDocumentNode, NodeData.rerankerNode, NodeData.documentExtractNode],
+    list: [
+      NodeData.searchKnowledgeNode,
+      NodeData.searchDocumentNode,
+      NodeData.rerankerNode,
+      NodeData.knowledgeToolNode,
+      NodeData.documentExtractNode,
+    ],
   },
   {
     label: computed(() => t('workflow.menu.businessLogic')),
@@ -104,7 +119,10 @@ export const applicationLoopMenuNodes = reactive([
 ])
 export const knowledgeLoopMenuNodes = reactive([
   { label: computed(() => t('resource.dataSource.label')), list: [NodeData.dataSourceLocalNode, NodeData.dataSourceWebNode] },
-  { label: computed(() => t('knowledge.title')), list: [NodeData.documentSplitNode, NodeData.knowledgeWriteNode, NodeData.documentExtractNode] },
+  {
+    label: computed(() => t('knowledge.title')),
+    list: [NodeData.documentSplitNode, NodeData.knowledgeWriteNode, NodeData.knowledgeToolNode, NodeData.documentExtractNode],
+  },
   {
     label: computed(() => t('workflow.menu.aiCapabilities')),
     list: [
@@ -135,7 +153,13 @@ export const toolLoopMenuNodes = reactive([
   { label: computed(() => t('resource.dataSource.label')), list: [NodeData.dataSourceLocalNode, NodeData.dataSourceWebNode] },
   {
     label: computed(() => t('knowledge.title')),
-    list: [NodeData.searchKnowledgeNode, NodeData.documentSplitNode, NodeData.knowledgeWriteNode, NodeData.documentExtractNode],
+    list: [
+      NodeData.searchKnowledgeNode,
+      NodeData.documentSplitNode,
+      NodeData.knowledgeWriteNode,
+      NodeData.knowledgeToolNode,
+      NodeData.documentExtractNode,
+    ],
   },
   {
     label: computed(() => t('workflow.menu.aiCapabilities')),
@@ -186,6 +210,7 @@ const toolMenuNodes = reactive([
       NodeData.searchKnowledgeNode,
       NodeData.searchDocumentNode,
       NodeData.rerankerNode,
+      NodeData.knowledgeToolNode,
       NodeData.documentExtractNode,
       NodeData.documentSplitNode,
     ],

@@ -259,11 +259,19 @@ def _clamp(value, minimum, maximum):
     return max(minimum, min(value, maximum))
 
 
+class RetrievalFailure(ToolException):
+    """数据库、模型服务等系统故障，与模型调整参数即可纠正的错误区分。"""
+
+
 class KnowledgeRetrieval:
     """一次节点执行内的检索会话。模型可能并行调用工具，共享状态的读写都需要持锁。"""
 
     def __init__(self, knowledge_ids, workspace_id, workflow_params, cancel_event, recall_tracker=None):
         self.knowledge_ids = knowledge_ids
+        # 限定可检索和读取的文档，None 表示不限定
+        self.document_ids = None
+        # 与查询文本一起检索的图片（data URL）
+        self.image_inputs = []
         self.workspace_id = workspace_id
         self.workflow_params = workflow_params
         self.cancel_event = cancel_event
@@ -305,7 +313,7 @@ class KnowledgeRetrieval:
             raise ToolException(f"error: {e}") from None
         except Exception as e:
             maxkb_logger.exception("AI chat node knowledge retrieval failed")
-            raise ToolException(f"error: Knowledge retrieval failed: {e}") from e
+            raise RetrievalFailure(f"error: Knowledge retrieval failed: {e}") from e
         finally:
             # 工具运行在线程池中，不会触发请求结束时的连接回收
             release_connection_before_wait()
@@ -326,10 +334,13 @@ class KnowledgeRetrieval:
     def read_context(self, paragraph_id: str, before: int = 1, after: int = 1):
         return self._run(lambda: self._read_context(paragraph_id, before, after))
 
-    def _feedback(self, status, *details, body=(), next_step=None):
+    def _remaining_searches(self):
+        """状态行中的剩余检索次数。"""
         count = max(MAX_SEARCH_COUNT - self.search_count, 0)
-        remaining = f"{count} search{'' if count == 1 else 'es'}"
-        blocks = [" | ".join([f"status: {status}", *details, f"{remaining} left"]), *body]
+        return [f"{count} search{'' if count == 1 else 'es'} left"]
+
+    def _feedback(self, status, *details, body=(), next_step=None):
+        blocks = [" | ".join([f"status: {status}", *details, *self._remaining_searches()]), *body]
         if next_step := next_step or NEXT_STEPS.get(status):
             blocks.append(f"next: {next_step}")
         return "\n\n".join(blocks) if body else "\n".join(blocks)
@@ -342,7 +353,7 @@ class KnowledgeRetrieval:
 
     def _search(self, mode, query, knowledge_ids, limit, offset=0):
         query = query.strip()
-        if not query:
+        if not query and not self.image_inputs:
             raise ToolException("The search text must not be empty")
         # 模型可能传空列表，等同于检索全部
         scope = list(dict.fromkeys(knowledge_ids or self.knowledge_ids))
@@ -498,12 +509,6 @@ class KnowledgeRetrieval:
         group_hits, unavailable = [], []
         for model_id, knowledge_list in groups.items():
             self._check_cancelled()
-            query_embedding = None
-            if mode != SearchMode.keywords:
-                query_embedding = self._embed_query(model_id, query)
-                if query_embedding is None:
-                    unavailable.extend(knowledge_list)
-                    continue
             ids = [str(knowledge.id) for knowledge in knowledge_list]
             excluded = [
                 str(i)
@@ -512,10 +517,14 @@ class KnowledgeRetrieval:
             # 多取一条用于判断是否还有下一页
             top_n, similarity = end + 1, SEARCH_SIMILARITY[mode]
             if mode == SearchMode.keywords:
-                hits = vector.hit_test(query, ids, excluded, top_n, similarity, mode, None)
+                hits = vector.hit_test(
+                    query, ids, excluded, top_n, similarity, mode, None, document_id_list=self.document_ids
+                )
             else:
-                text = normalize_for_embedding(query)
-                hits = vector.query(text, query_embedding, ids, None, excluded, [], True, top_n, similarity, mode)
+                hits = self._semantic_query(vector, model_id, query, ids, excluded, top_n, similarity)
+                if hits is None:
+                    unavailable.extend(knowledge_list)
+                    continue
             group_hits.append(hits or [])
         # 不同向量模型的得分不可比较，按各组内的名次交替合并
         hits = [hit for hit in chain.from_iterable(zip_longest(*group_hits)) if hit]
@@ -525,12 +534,24 @@ class KnowledgeRetrieval:
         # 向量化耗时较长，读取正文前重新鉴权
         knowledge_ids = [str(knowledge.id) for knowledge in self.list_knowledge(scope)]
         asset_map = get_hit_asset_map(hits)
-        paragraph_dict = {str(p["id"]): p for p in _list_paragraph(hits, vector, knowledge_ids)}
+        paragraph_dict = {str(p["id"]): p for p in _list_paragraph(hits, vector, knowledge_ids, self.document_ids)}
         hits = [hit for hit in hits if str(hit["paragraph_id"]) in paragraph_dict]
         paragraphs = [_reset_paragraph(paragraph_dict[str(hit["paragraph_id"])], [hit], asset_map) for hit in hits]
         if not self.workflow_params.get("debug", False):
             record_recall_safely(hits, tracker=self.recall_tracker)
         return paragraphs, has_more, unavailable
+
+    def _semantic_query(self, vector, model_id, query, ids, excluded, top_n, similarity):
+        """检索使用同一向量模型的一组知识库；模型不可用时返回 None。"""
+        query_embedding = self._embed_query(model_id, query)
+        if query_embedding is None:
+            return None
+        text = normalize_for_embedding(query)
+        mode = SearchMode.blend
+        return (
+            vector.query(text, query_embedding, ids, self.document_ids, excluded, [], True, top_n, similarity, mode)
+            or []
+        )
 
     def _embed_query(self, model_id, query):
         """向量化查询；未配置模型、模型不存在或调用失败时返回 None。与数据库检索分开，避免把其他错误当成模型故障。"""
@@ -556,6 +577,8 @@ class KnowledgeRetrieval:
             )
             .exclude(local_state=LocalState.DELETED)
         )
+        if self.document_ids is not None:
+            visible = visible.filter(document_id__in=self.document_ids)
         paragraph_id = str(paragraph_id).strip().strip("[]").lower()
         with self.lock:
             returned = dict(self.returned)

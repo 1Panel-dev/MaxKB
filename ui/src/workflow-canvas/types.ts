@@ -8,6 +8,7 @@ export enum WorkflowNodeType {
   Llm = 'llm-node',
   SearchKnowledge = 'search-knowledge-node',
   SearchDocument = 'search-document-node',
+  KnowledgeTool = 'knowledge-tool-node',
   Question = 'question-node',
   Condition = 'condition-node',
   Reply = 'reply-node',

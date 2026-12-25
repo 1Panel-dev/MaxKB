@@ -58,6 +58,7 @@ target_source_node_mapping = {
     "KNOWLEDGE": {
         "ai-chat-node": lambda n: n.get("properties").get("node_data").get("skill_knowledge_ids"),
         "search-knowledge-node": lambda n: n.get("properties").get("node_data").get("knowledge_id_list"),
+        "knowledge-tool-node": lambda n: n.get("properties").get("node_data").get("knowledge_id_list"),
         "search-document-node": lambda n: n.get("properties").get("node_data").get("knowledge_id_list"),
     },
     "APPLICATION": {

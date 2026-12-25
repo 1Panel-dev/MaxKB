@@ -25,6 +25,29 @@
       "placeholder": "值或變量"
     }
   },
+  "knowledgeTool": {
+    "label": "知識庫工具",
+    "description": "調用指定的知識庫函數檢索或讀取分段",
+    "function": {
+      "label": "函數",
+      "searchKnowledge": "語義檢索 (search_knowledge)",
+      "searchKeywords": "關鍵詞檢索 (search_keywords)",
+      "readParagraph": "讀取分段 (read_paragraph)",
+      "readContext": "讀取上下文 (read_context)"
+    },
+    "params": {
+      "query": "完整的檢索問題，與 image_list 至少填寫一個，都為空時只返回提示",
+      "imageList": "圖片的 file_id，多個用 JSON 陣列，也可引用圖片列表，最多 10 張；需要向量模型支援圖片",
+      "keywords": "精確關鍵詞，多個用空格分隔",
+      "limit": "返回的分段數，1-10",
+      "offset": "跳過的分段數，用於翻頁",
+      "paragraphId": "分段 ID，也可引用單個分段或分段列表，引用列表時取第一個分段",
+      "startLine": "起始行，從 1 開始",
+      "lineCount": "讀取的最大行數，1-200",
+      "before": "向前讀取的分段數，0-5",
+      "after": "向後讀取的分段數，0-5"
+    }
+  },
   "documentExtract": {
     "label": "文檔內容提取",
     "description": "解析文檔並輸出結構化內容",
