@@ -43,7 +43,7 @@
     "description": "第三方外部服务可通过 API / MCP 调用来检索当前知识库",
     "apiService": {
       "label": "API 服务",
-      "description": "开启后，允许对话用户通过 APIKey 调用 API 检索当前知识库"
+      "description": "开启后，可凭对话用户 API Key 通过 API 或 MCP 检索当前知识库"
     },
     "apiExample": "API 调用示例",
     "loadFailed": "外部检索服务加载失败"
