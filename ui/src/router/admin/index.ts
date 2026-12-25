@@ -3,7 +3,6 @@ import NProgress from 'nprogress'
 import type { RouteLocationNormalized, RouteLocationNormalizedLoaded, RouteLocationResolvedGeneric } from 'vue-router'
 import { loginRoutes } from './login'
 import { systemRoutes } from './system'
-import { getChildRouteList } from './utils'
 import { workflowRoutes } from './workflow'
 import { workspaceRoutes } from './workspace'
 import { useStore } from '@/stores'
@@ -67,14 +66,6 @@ router.beforeEach(async (to, from) => {
         return { name: to.name, params: { ...to.params, workspaceId: fallbackId }, replace: true }
       }
     }
-
-    // 没有工作空间时优先进入可访问的系统首页，否则继续检查当前路由权限。
-    if (to.name === 'workspace-home' && workspaceList.length === 0) {
-      const hasSystemAccess = getChildRouteList('system').some((item) => (item.permission ? item.permission() : true))
-      if (hasSystemAccess) {
-        return { name: 'system-home', replace: true }
-      }
-    }
   }
 
   // 当前路由有权限，放行
@@ -88,6 +79,8 @@ router.beforeEach(async (to, from) => {
 
   while (currentName) {
     if (visited.has(currentName)) {
+      // 工作空间一级菜单都不可访问时，交给系统管理继续按 next 查找。
+      if (to.meta.scope === 'workspace' && !to.meta.resourceDetailRoot) return { path: '/system', replace: true }
       return { name: 'no-permission', replace: true }
     }
     visited.add(currentName)

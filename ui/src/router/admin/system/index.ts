@@ -244,7 +244,7 @@ export const systemRoutes: RouteRecordRaw = {
           path: 'users',
           name: 'system-chat-users',
           component: () => import('@/views/system/chat-management/users/index.vue'),
-          meta: { title: 'chatUser.title', order: 10, permission: perm.system.chatUser.read, next: 'system-chat-management-groups' },
+          meta: { title: 'chatUser.title', order: 10, permission: perm.system.chatUser.read, next: 'system-chat-groups' },
         },
         {
           path: 'groups',
@@ -254,7 +254,7 @@ export const systemRoutes: RouteRecordRaw = {
             title: 'system.menu.chatUserGroup',
             order: 20,
             permission: perm.system.chatUserGroup.read,
-            next: 'system-chat-management-authentication',
+            next: 'system-chat-authentication',
           },
         },
         {
