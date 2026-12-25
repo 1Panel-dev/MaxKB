@@ -16,11 +16,13 @@ from rest_framework import serializers
 from application.models import ApplicationAccessToken, Application, ApplicationVersion
 from common.auth.common import ChatToken, parse_token
 from common.auth.constants.operate_constants import Operate
+from common.auth.constants.permission_constants import is_ee
 from common.constants.authentication_type import AuthenticationType
 from common.constants.cache_version import Cache_Version
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.exception.app_exception import NotFound404, AppUnauthorizedFailed, AppApiException
 from common.utils.rsa_util import get_key_pair_by_sql
+from maxkb import settings
 from maxkb.settings import edition
 from portal.models import Portal
 
@@ -82,9 +84,13 @@ class ChatAuthProfileSerializer(serializers.Serializer):
             types = QuerySet(chat_platform).filter(is_active=True, is_valid=True).values_list("auth_type", flat=True)
             login_value = list(set(login_value) & set(types))
         configured_login_value = list(login_value)
-        if application_access_token.authentication:
+        if not application_access_token.authentication:
             if "LOCAL" not in login_value:
                 login_value.insert(0, "LOCAL")
+        else:
+            if settings.edition == "CE":
+                login_value = ["LOCAL"]
+
         application_setting_model = DatabaseModelManage.get_model("application_setting")
         application_setting = None
         if application_setting_model is not None:
