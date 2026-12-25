@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { Locale } from '@/locales/config'
@@ -51,6 +51,15 @@ const tokenPercentage = computed(() => {
 const shareHistoryRendered = ref(false)
 const userPwdDialogRef = useTemplateRef<InstanceType<typeof UserPwdDialog>>('userPwdDialogRef')
 const apiKeyDialogRef = useTemplateRef<InstanceType<typeof ApiKeyDialog>>('apiKeyDialogRef')
+
+// 用户档案和弹窗就绪后，提醒仍使用默认密码的用户修改密码。
+watch(
+  [() => user.chatUserProfile?.is_edit_password, userPwdDialogRef],
+  ([isDefaultPassword, dialog]) => {
+    if (isDefaultPassword === true) dialog?.open()
+  },
+  { flush: 'post' },
+)
 
 // 主动登录和退出后都进入当前场景的登录页，只有单应用需要 accessToken。
 const getLoginRoute = (query?: LocationQueryRaw) => {
