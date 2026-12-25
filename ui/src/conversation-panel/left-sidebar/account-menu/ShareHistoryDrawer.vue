@@ -7,7 +7,7 @@ import ConversationApi from '@/api/chat/conversation'
 import { PORTAL_CONVERSATION_LIST_KEY } from '../portal-conversation-list/index'
 import { useStore } from '@/stores/chat'
 import { copyText } from '@/utils/clipboard'
-import { relativeTimeFormat } from '@/utils/time'
+import { datetimeFormat } from '@/utils/time'
 
 defineOptions({ name: 'ShareHistoryDrawer' })
 
@@ -100,7 +100,7 @@ const handleDeleteShare = (link: string) => {
                 {{ share.abstract || t('chat.defaultConversationTitle') }}
               </span>
               <span class="-mr-6 shrink-0 text-sm text-N500 group-hover:invisible group-focus-within:invisible">
-                {{ relativeTimeFormat(share.create_time) }}
+                {{ datetimeFormat(share.create_time) }}
               </span>
               <template #action-dropdown>
                 <!-- 复制分享链接 -->
