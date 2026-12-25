@@ -12,6 +12,32 @@ from users.serializers.login import LoginSerializer
 from users.serializers.user import RePasswordSerializer, ResetCurrentUserPassword, UserManageSerializer
 
 
+class CurrentUserPasswordChangeTests(TestCase):
+    def setUp(self):
+        self.password = "Current@123"
+        self.encrypted_password = password_encrypt(self.password)
+        self.user = User.objects.create(
+            username="current-user",
+            nick_name="Current User",
+            email="current-user@example.com",
+            password=self.encrypted_password,
+            role="USER",
+            source="LOCAL",
+        )
+
+    def test_rejects_new_password_same_as_default_password(self):
+        default_password = "Default@123"
+        serializer = ResetCurrentUserPassword(data={"password": default_password, "re_password": default_password})
+
+        with patch("users.serializers.user.CONFIG.get", return_value=default_password):
+            with self.assertRaises(AppApiException) as context:
+                serializer.reset_password(self.user.id)
+
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, self.encrypted_password)
+        self.assertEqual(context.exception.code, 1010)
+
+
 class UserManagementGroupPreservationTests(TestCase):
     def test_status_and_password_changes_preserve_user_groups(self):
         user = User.objects.create(

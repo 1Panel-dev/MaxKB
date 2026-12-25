@@ -4435,6 +4435,10 @@ msgstr "密码和确认密码不一致"
 msgid "The nickname is already registered"
 msgstr "姓名已注册"
 
+#: apps/common/constants/exception_code_constants.py:46
+msgid "The new password cannot be the same as the default password"
+msgstr "新密码不能与默认密码相同"
+
 #: apps/common/event/__init__.py:35
 msgid "The download process was interrupted, please try again"
 msgstr "下载过程被中断，请重试"
