@@ -51,7 +51,6 @@ const putApplicationPortalDown = (applicationId: string) => put<Record<string, n
 /** 获取 System 资源管理可选的门户分类。 */
 const getPortalCategoryOptions = () => get<PortalCategoryOption[]>(`${prefix}/portal_category/options`)
 
-// TODO：接口待联调  xinxinwu
 /** 单个编辑 System 资源管理智能体上架分类。 */
 const putApplicationPortalCategories = (applicationId: string, payload: ApplicationPortalCategoryPayload) =>
   put<ApplicationPortalCategoryPayload, PortalCategoryOption[]>(`${prefix}/${applicationId}/portal_category`, payload)

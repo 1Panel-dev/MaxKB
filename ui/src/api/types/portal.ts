@@ -26,7 +26,7 @@ export interface PortalSetting {
 
 export type PortalSettingPayload = Partial<Omit<PortalSetting, 'id'>>
 
-/** 门户分类选项及智能体已关联分类。 TODO xinxinwu  */
+/** 门户分类选项及智能体已关联分类。  */
 export interface PortalCategoryOption {
   id: string
   name: string
