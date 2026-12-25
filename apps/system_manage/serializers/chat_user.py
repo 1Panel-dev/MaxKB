@@ -701,8 +701,11 @@ class RePasswordSerializer(serializers.Serializer):
         修改密码
         :return: 是否成功
         """
-        _ensure_local_chat_user(ChatUser.objects.filter(id=user_id).first(), source)
+        user = ChatUser.objects.filter(id=user_id).first()
+        _ensure_local_chat_user(user, source)
         if self.is_valid():
+            if self.data.get("password") == CONFIG.get("DEFAULT_PASSWORD", "MaxKB@123.."):
+                raise ExceptionCodeConstants.PASSWORD_SAME_AS_DEFAULT.value.to_app_api_exception()
             QuerySet(ChatUser).filter(id=user_id).update(password=password_encrypt(self.data.get("password")))
             return True
 
