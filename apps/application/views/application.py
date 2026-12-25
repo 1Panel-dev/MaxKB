@@ -43,6 +43,8 @@ from common.auth.authentication import has_permissions, get_is_permissions, chec
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
 from common.log.log import log
+from portal.api.category import PortalCategoryAPI
+from portal.serializers.category import PortalCategoryOptionSerializer
 from tools.api.tool import GetInternalToolAPI
 
 
@@ -457,8 +459,8 @@ class ApplicationAPI(APIView):
             tags=[_("Application")],  # type: ignore
         )
         @has_permissions(
-            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_application_permission(),
-            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission_workspace_manage_role(),
+            PermissionConstants.APPLICATION_PORTAL_CATEGORY.get_workspace_application_permission(),
+            PermissionConstants.APPLICATION_PORTAL_CATEGORY.get_workspace_permission_workspace_manage_role(),
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
         )
         @log(
@@ -670,6 +672,28 @@ class ApplicationAPI(APIView):
 
             return result.success(inner(self, request, workspace_id=workspace_id))
 
+    class PortalCategoryOptions(APIView):
+        authentication_classes = [TokenAuth]
+
+        @extend_schema(
+            methods=["GET"],
+            description=_("Get portal category options"),
+            summary=_("Get portal category options"),
+            operation_id=_("Get workspace portal category options"),  # type: ignore
+            parameters=ApplicationBatchOperateAPI.get_parameters(),
+            responses=PortalCategoryAPI.Options.get_response(),
+            tags=[_("Application")],  # type: ignore
+        )
+        @has_permissions(
+            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission(),
+            PermissionConstants.APPLICATION_PORTAL_DOWN.get_workspace_permission(),
+            PermissionConstants.APPLICATION_PORTAL_CATEGORY.get_workspace_permission(),
+            RoleConstants.USER.get_workspace_role(),
+            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
+        )
+        def get(self, request: Request, workspace_id: str):
+            return result.success(PortalCategoryOptionSerializer().list())
+
     class BatchPortalUp(APIView):
         authentication_classes = [TokenAuth]
 
@@ -754,7 +778,7 @@ class ApplicationAPI(APIView):
             tags=[_("Application")],  # type: ignore
         )
         @has_permissions(
-            PermissionConstants.APPLICATION_PORTAL_UP.get_workspace_permission(),
+            PermissionConstants.APPLICATION_PORTAL_CATEGORY.get_workspace_permission(),
             RoleConstants.USER.get_workspace_role(),
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
         )
@@ -770,7 +794,7 @@ class ApplicationAPI(APIView):
                 ).batch_portal_category(
                     request.data,
                     lambda id_list: get_portal_permitted_ids(
-                        request, id_list, workspace_id, PermissionConstants.APPLICATION_PORTAL_UP
+                        request, id_list, workspace_id, PermissionConstants.APPLICATION_PORTAL_CATEGORY
                     ),
                 )
             )

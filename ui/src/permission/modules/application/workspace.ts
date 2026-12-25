@@ -29,6 +29,10 @@ const workspace = {
  * 工作空间「智能体」批量清除策略权限
  */
   batchCleanStrategy: () => can(P.APPLICATION_CLEAR_POLICY),
+/**
+ * 工作空间「智能体」批量编辑上架分类权限
+ */
+  batchPortalCategory: () => can(P.APPLICATION_PORTAL_CATEGORY),
 
   // —— 资源级（按应用 id）——
 /**
@@ -61,6 +65,10 @@ const workspace = {
  * 工作空间「智能体」从门户下架权限
  */
   portalDown: (id: string) => canRes(P.APPLICATION_PORTAL_DOWN, id),
+/**
+ * 工作空间「智能体」编辑上架分类权限
+ */
+  portalCategory: (id: string) => canRes(P.APPLICATION_PORTAL_CATEGORY, id),
 /**
  * 工作空间「智能体」资源授权权限
  */

@@ -4338,6 +4338,10 @@ msgid "Unpublish from Portal"
 msgstr "从门户下架"
 
 #: apps/common/auth/constants/operate_constants.py:85
+msgid "Edit portal categories"
+msgstr "编辑上架分类"
+
+#: apps/common/auth/constants/operate_constants.py:85
 msgid "Password verification"
 msgstr "密码验证"
 
@@ -16587,6 +16591,9 @@ msgstr "取消门户分类与智能体的关联"
 #: apps/chat/serializers/portal.py
 msgid "All"
 msgstr "全部"
+
+msgid "Get workspace portal category options"
+msgstr "获取工作空间门户分类选项"
 
 msgid "Modify application portal categories"
 msgstr "修改应用上架分类"

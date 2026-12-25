@@ -49,6 +49,7 @@ class ApplicationPortalTests(TestCase):
             ("batch_portal_up", ApplicationAPI.BatchPortalUp),
             ("batch_portal_down", ApplicationAPI.BatchPortalDown),
             ("batch_portal_category", ApplicationAPI.BatchPortalCategory),
+            ("portal_category/options", ApplicationAPI.PortalCategoryOptions),
             (f"{uuid4()}/portal_category", ApplicationAPI.PortalCategory),
         ):
             match = resolve(f"/workspace/default/application/{path}", urlconf="application.urls")

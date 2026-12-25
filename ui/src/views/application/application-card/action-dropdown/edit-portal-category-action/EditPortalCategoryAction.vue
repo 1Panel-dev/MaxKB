@@ -54,6 +54,7 @@ function handleEditPortalCategory(payload: ApplicationPortalCategoryPayload) {
   <PortalCategoryDialog
     v-if="dialogMounted"
     ref="portalCategoryDialogRef"
+    :api="api"
     :title="label"
     :confirm-text="t('common.actions.save')"
     :loading="loading"

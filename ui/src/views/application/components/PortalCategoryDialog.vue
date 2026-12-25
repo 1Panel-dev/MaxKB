@@ -1,28 +1,42 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type SystemResourceApplicationApi from '@/api/admin/system/resource-management/application/application'
+import type ApplicationApi from '@/api/admin/workspace/application/application'
 import type { ApplicationPortalCategoryPayload, PortalCategoryOption } from '@/api/types'
-import PortalSettingApi from '@/api/admin/system/chat-management/portal-setting'
 
 defineOptions({ name: 'PortalCategoryDialog' })
 
 const { t } = useI18n({ useScope: 'global' })
-const props = withDefaults(defineProps<{ title: string; confirmText: string; loading?: boolean }>(), { loading: false })
+const props = withDefaults(
+  defineProps<{
+    api: Pick<typeof ApplicationApi | typeof SystemResourceApplicationApi, 'getPortalCategoryOptions'>
+    title: string
+    confirmText: string
+    loading?: boolean
+  }>(),
+  { loading: false },
+)
 const emit = defineEmits<{ submit: [payload: ApplicationPortalCategoryPayload]; closed: [] }>()
 
 const visible = ref(false)
 const categoryOptions = ref<PortalCategoryOption[]>([])
 const categoryOptionsLoading = ref(false)
+/** 选项加载成功后才允许提交，避免加载失败时以空选择覆盖原有分类。 */
+const categoryOptionsReady = ref(false)
 const form = reactive<ApplicationPortalCategoryPayload>({ category_ids: [] })
 
 function loadCategoryOptions(categoryIds: string[]) {
   categoryOptionsLoading.value = true
-  return PortalSettingApi.getPortalCategoryOptions()
+  categoryOptionsReady.value = false
+  return props.api
+    .getPortalCategoryOptions()
     .then(async (categories) => {
       categoryOptions.value = categories
       // 选项渲染完成后再回填，避免短暂显示分类 ID。
       await nextTick()
       form.category_ids = categoryIds
+      categoryOptionsReady.value = true
     })
     .catch(() => {})
     .finally(() => {
@@ -41,7 +55,7 @@ function close() {
 }
 
 function handleSubmit() {
-  if (props.loading) return
+  if (props.loading || !categoryOptionsReady.value) return
   emit('submit', { category_ids: [...form.category_ids] })
 }
 
@@ -72,7 +86,7 @@ defineExpose({ open, close })
       <!-- 取消分类选择 -->
       <el-button plain :disabled="loading" @click="close">{{ t('common.actions.cancel') }}</el-button>
       <!-- 提交分类选择 -->
-      <el-button type="primary" :loading="loading" @click="handleSubmit">{{ confirmText }}</el-button>
+      <el-button type="primary" :disabled="!categoryOptionsReady" :loading="loading" @click="handleSubmit">{{ confirmText }}</el-button>
     </template>
   </MkDialog>
 </template>

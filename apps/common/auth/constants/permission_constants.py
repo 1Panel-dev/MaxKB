@@ -1745,6 +1745,16 @@ class PermissionConstants(Enum):
         ),
     )
 
+    APPLICATION_PORTAL_CATEGORY = (
+        Permission(group=Group.APPLICATION, sub_group=Group.APPLICATION, operate=Operate.PORTAL_CATEGORY, bit_index=44),
+        PermissionMeta(
+            role_list=[RoleConstants.WORKSPACE_MANAGE, RoleConstants.USER],
+            category=Category.WORKSPACE,
+            scope=[PermissionScopeConstants.WORKSPACE_RESOURCE, PermissionScopeConstants.WORKSPACE],
+            resource_permission_group_list=[ResourcePermissionConst.APPLICATION_MANAGE],
+        ),
+    )
+
     # ==================== 应用文件夹 ====================
     APPLICATION_FOLDER_READ = (
         Permission(group=Group.APPLICATION, sub_group=Group.FOLDER, operate=Operate.READ, bit_index=18),
@@ -3675,6 +3685,21 @@ class PermissionConstants(Enum):
             sub_group=Group.SYSTEM_RES_APPLICATION,
             operate=Operate.PORTAL_DOWN,
             bit_index=13,
+        ),
+        PermissionMeta(
+            role_list=[RoleConstants.ADMIN],
+            category=Category.RESOURCE,
+            is_ee=is_ee,
+            scope=[PermissionScopeConstants.SYSTEM],
+        ),
+    )
+
+    RESOURCE_APPLICATION_PORTAL_CATEGORY = (
+        Permission(
+            group=Group.SYSTEM_RES_APPLICATION,
+            sub_group=Group.SYSTEM_RES_APPLICATION,
+            operate=Operate.PORTAL_CATEGORY,
+            bit_index=33,
         ),
         PermissionMeta(
             role_list=[RoleConstants.ADMIN],

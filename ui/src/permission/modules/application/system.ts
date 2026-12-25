@@ -50,6 +50,10 @@ const system = {
  */
   portalDown: () => canSys(P.RESOURCE_APPLICATION_PORTAL_DOWN),
 /**
+ * 系统「智能体」编辑上架分类权限
+ */
+  portalCategory: () => canSys(P.RESOURCE_APPLICATION_PORTAL_CATEGORY),
+/**
  * 系统「智能体」资源授权权限
  */
   auth: () => canSys(P.RESOURCE_APPLICATION_AUTH),

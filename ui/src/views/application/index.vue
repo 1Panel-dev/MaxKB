@@ -229,7 +229,10 @@ function handleBatchDelete() {
           <!-- 批量选择 -->
           <span
             v-if="
-              perm.application.workspace.batchMove() || perm.application.workspace.batchCleanStrategy() || perm.application.workspace.batchDelete()
+              perm.application.workspace.batchMove() ||
+              perm.application.workspace.batchCleanStrategy() ||
+              perm.application.workspace.batchPortalCategory() ||
+              perm.application.workspace.batchDelete()
             "
           >
             <el-button :disabled="!applicationData.length" :type="batchSelectionMode ? 'primary' : undefined" plain @click="toggleBatchSelection">
@@ -314,7 +317,7 @@ function handleBatchDelete() {
                   />
                   <!-- 编辑上架分类 -->
                   <EditPortalCategoryAction
-                    v-if="application.is_portal"
+                    v-if="application.is_portal && perm.application.workspace.portalCategory(application.id)"
                     v-model:loading="applicationOperationLoading"
                     :label="t('application.portal.editCategory')"
                     :api="ApplicationApi"
@@ -387,7 +390,12 @@ function handleBatchDelete() {
           <!-- 批量从门户下架 -->
           <BatchPortalDownAction :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
           <!-- 批量编辑上架分类 -->
-          <BatchEditPortalCategoryAction :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
+          <BatchEditPortalCategoryAction
+            v-if="perm.application.workspace.batchPortalCategory()"
+            :api="ApplicationApi"
+            :application-ids="selectedApplicationIds"
+            @refresh="handleBatchOperationSuccess"
+          />
           <el-button
             v-if="perm.application.workspace.batchDelete()"
             type="danger"

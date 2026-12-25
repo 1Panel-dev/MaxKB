@@ -16,6 +16,7 @@ urlpatterns = [
     path('workspace/<str:workspace_id>/application/batch_portal_up', views.ApplicationAPI.BatchPortalUp.as_view()),
     path('workspace/<str:workspace_id>/application/batch_portal_down', views.ApplicationAPI.BatchPortalDown.as_view()),
     path('workspace/<str:workspace_id>/application/batch_portal_category', views.ApplicationAPI.BatchPortalCategory.as_view()),
+    path('workspace/<str:workspace_id>/application/portal_category/options', views.ApplicationAPI.PortalCategoryOptions.as_view()),
     path('workspace/<str:workspace_id>/application/<str:application_id>', views.ApplicationAPI.Operate.as_view()),
     path('workspace/<str:workspace_id>/application/<str:application_id>/publish', views.ApplicationAPI.Publish.as_view()),
     path('workspace/<str:workspace_id>/application/<str:application_id>/portal_up', views.ApplicationAPI.PortalUp.as_view()),
