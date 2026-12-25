@@ -74,28 +74,23 @@ def require_workflow_tools(tool_ids, user_id, workspace_id):
         require_authorized_ids(tool_ids, get_authorized_tool_ids(user_id, workspace_id, tool_ids))
 
 
-def _detach_shared_tools(work_flow, unavailable_ids):
+def _detach_unavailable_tools(work_flow, unavailable_ids):
     from application.serializers.application import _workflow_nodes
 
-    # 以数据库中的共享范围为准，不能信任导入包里的 scope。
-    shared = Tool.objects.filter(id__in=unavailable_ids, scope=ToolScope.SHARED)
-    shared_ids = set(map(str, shared.values_list("id", flat=True)))
-    if not shared_ids:
-        return
     for node, data in _workflow_nodes(work_flow):
         node_type = node.get("type")
-        if node_type in ("tool-lib-node", "tool-workflow-lib-node") and str(data.get("tool_lib_id")) in shared_ids:
+        if node_type in ("tool-lib-node", "tool-workflow-lib-node") and str(data.get("tool_lib_id")) in unavailable_ids:
             # 保留节点、连线和输入配置，清除绑定及画布缓存的工具信息。
             for key in ("tool_lib_id", "id", "code", "init_params"):
                 data.pop(key, None)
             node["properties"]["status"] = 500
-        if str(data.get("mcp_tool_id")) in shared_ids:
+        if str(data.get("mcp_tool_id")) in unavailable_ids:
             data["mcp_tool_id"] = ""
             if node_type == "mcp-node" and data.get("mcp_source") == "referencing":
                 data["mcp_servers"] = ""
         for key in ("tool_ids", "mcp_tool_ids", "skill_tool_ids"):
             if data.get(key):
-                data[key] = [pk for pk in data[key] if str(pk) not in shared_ids]
+                data[key] = [pk for pk in data[key] if str(pk) not in unavailable_ids]
 
 
 def validate_workflow_references(work_flow, user_id, workspace_id, created_ids=(), *, is_import=False):
@@ -108,8 +103,12 @@ def validate_workflow_references(work_flow, user_id, workspace_id, created_ids=(
     if is_import and user_id and workspace_id and workspace_id != "None":
         authorized_ids = set(get_authorized_tool_ids(user_id, workspace_id, tool_ids))
         if unavailable_ids := tool_ids - authorized_ids:
-            _detach_shared_tools(work_flow, unavailable_ids)
-            require_authorized_ids(set(get_bound_tool_ids(bindings)) - created_ids, authorized_ids)
+            # 共享工具不随包导出，跳过导入的子工具也可能在目标环境中不存在。
+            # 已有非共享工具仍须授权，以数据库为准，不信任导入包中的 scope。
+            if not Tool.objects.filter(id__in=unavailable_ids).exclude(scope=ToolScope.SHARED).exists():
+                _detach_unavailable_tools(work_flow, unavailable_ids)
+                tool_ids = set(get_bound_tool_ids(bindings)) - created_ids
+            require_authorized_ids(tool_ids, authorized_ids)
     else:
         require_workflow_tools(tool_ids, user_id, workspace_id)
     validate_application_bindings(user_id, workspace_id, bindings)
