@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, inject, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
@@ -122,7 +122,24 @@ function removeKnowledge(knowledgeId: string) {
   submitKnowledge(selectedKnowledge.value.filter(({ id }) => id !== knowledgeId))
 }
 
+// 各分组独立折叠，按新增 ID 判断，替换相同数量的资源时也要展开。
+const expandedGroups = reactive({ mcp: false, tools: false, skills: false, applications: false, knowledge: false })
+
+function hasAddedResource(previousIds: string[], nextIds?: string[]) {
+  if (!nextIds?.length) return false
+  const previous = new Set(previousIds)
+  return nextIds.some((id) => !previous.has(id))
+}
+
 function updateSetting(changes: Partial<ResourceSetting>) {
+  const current = props.setting
+  if (hasAddedResource(current.mcp_tool_ids, changes.mcp_tool_ids) || (changes.mcp_servers && changes.mcp_servers !== current.mcp_servers)) {
+    expandedGroups.mcp = true
+  }
+  if (hasAddedResource(current.tool_ids, changes.tool_ids)) expandedGroups.tools = true
+  if (hasAddedResource(current.skill_tool_ids, changes.skill_tool_ids)) expandedGroups.skills = true
+  if (hasAddedResource(current.application_ids, changes.application_ids)) expandedGroups.applications = true
+  if (hasAddedResource(current.skill_knowledge_ids, changes.skill_knowledge_ids)) expandedGroups.knowledge = true
   emit('update', changes)
 }
 
@@ -134,7 +151,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
 <template>
   <div class="space-y-2">
     <!-- MCP -->
-    <MkCollapse>
+    <MkCollapse v-model:expanded="expandedGroups.mcp">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
@@ -175,7 +192,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
       </div>
     </MkCollapse>
     <!-- 工具 -->
-    <MkCollapse>
+    <MkCollapse v-model:expanded="expandedGroups.tools">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
@@ -206,7 +223,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
       </div>
     </MkCollapse>
     <!-- Skills -->
-    <MkCollapse>
+    <MkCollapse v-model:expanded="expandedGroups.skills">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
@@ -237,7 +254,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
       </div>
     </MkCollapse>
     <!-- 智能体 -->
-    <MkCollapse v-if="canSelectApplications">
+    <MkCollapse v-if="canSelectApplications" v-model:expanded="expandedGroups.applications">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
@@ -268,7 +285,7 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
       </div>
     </MkCollapse>
     <!-- 知识库 -->
-    <MkCollapse>
+    <MkCollapse v-model:expanded="expandedGroups.knowledge">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
