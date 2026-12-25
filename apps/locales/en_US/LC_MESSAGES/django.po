@@ -4427,6 +4427,10 @@ msgstr "Password and confirmation password are inconsistent"
 msgid "The nickname is already registered"
 msgstr "The nickname is already registered"
 
+#: apps/common/constants/exception_code_constants.py:46
+msgid "The new password cannot be the same as the default password"
+msgstr "The new password cannot be the same as the default password"
+
 #: apps/common/event/__init__.py:35
 msgid "The download process was interrupted, please try again"
 msgstr "The download process was interrupted, please try again"

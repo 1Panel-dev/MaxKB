@@ -1090,8 +1090,11 @@ class ResetCurrentUserPassword(serializers.Serializer):
         修改密码
         :return: 是否成功
         """
-        _ensure_local_user(User.objects.filter(id=user_id).first(), source)
+        user = User.objects.filter(id=user_id).first()
+        _ensure_local_user(user, source)
         if self.is_valid():
+            if self.data.get("password") == CONFIG.get("DEFAULT_PASSWORD", "MaxKB@123.."):
+                raise ExceptionCodeConstants.PASSWORD_SAME_AS_DEFAULT.value.to_app_api_exception()
             QuerySet(User).filter(id=user_id).update(password=password_encrypt(self.data.get("password")))
             return True
 
