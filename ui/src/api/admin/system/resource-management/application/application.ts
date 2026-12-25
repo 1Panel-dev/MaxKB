@@ -48,8 +48,8 @@ const putApplicationPortalUp = (applicationId: string, payload: ApplicationPorta
 /** System 资源管理智能体从门户下架。 */
 const putApplicationPortalDown = (applicationId: string) => put<Record<string, never>, ApplicationDetail>(`${prefix}/${applicationId}/portal_down`)
 
-/** 获取 System 资源管理可选的门户分类，沿用门户设置的分类选项接口。 */
-const getPortalCategoryOptions = () => get<PortalCategoryOption[]>('/portal/category/options')
+/** 获取 System 资源管理可选的门户分类。 */
+const getPortalCategoryOptions = () => get<PortalCategoryOption[]>(`${prefix}/portal_category/options`)
 
 // TODO：接口待联调  xinxinwu
 /** 单个编辑 System 资源管理智能体上架分类。 */

@@ -155,7 +155,7 @@ FormData；保存返回完整配置，页面以该返回值作为唯一数据来
 
 上架分类选项由 Workspace 与 System 资源管理的 Application API 各自提供 `getPortalCategoryOptions`，返回 `PortalCategoryOption[]`（`{ id, name }`），不使用 Chat 门户分类接口。
 Workspace 使用 `/workspace/<workspaceId>/application/portal_category/options`，具备上架、下架或编辑上架分类任一权限即可读取；
-System 使用 `/portal/category/options`，需要门户分类读取权限。
+System 使用 `/system/resource/application/portal_category/options`，具备资源管理的上架、下架或编辑上架分类任一权限即可读取。
 
 分类管理使用同文件的 Admin `/portal/category` 接口：GET 支持 `name` 模糊搜索，返回完整数组，
 每项包含 `id`、`name`、`sort_order`、`associated_count` 和 `create_time`，类型为 `PortalCategory`。
