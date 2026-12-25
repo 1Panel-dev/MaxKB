@@ -469,6 +469,9 @@ class KnowledgeWorkflowActionSerializer(serializers.Serializer):
 
         call_back = CallBack(on_next, on_complete)
         work_flow_manage = WorkflowManage(workflow, parameters, WorkflowType.KNOWLEDGE, call_back, get_start_node_fn)
+        # 知识库信息和文档设置字段统一放进 context['global'],对所有类型的数据源起点生效
+        for key, value in (instance.get("knowledge_base") or {}).items():
+            work_flow_manage.write_context("global", key, value)
         stop_heartbeat = start_sync_heartbeat(sync_log_id)
         try:
             WorkflowRunRegistry.register(str(knowledge_action_id), None, work_flow_manage)
