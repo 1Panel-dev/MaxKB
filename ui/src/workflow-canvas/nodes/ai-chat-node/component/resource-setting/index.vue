@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
-import { cloneDeep } from 'lodash'
+import { cloneDeep, difference } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { ApplicationResourceOption, ResourceSetting, ToolResourceOption } from '../../types'
 import type { ApplicationDetail, SkillKnowledge, ToolItem } from '@/api/types'
@@ -124,22 +124,20 @@ function removeKnowledge(knowledgeId: string) {
 
 // 各分组独立折叠，按新增 ID 判断，替换相同数量的资源时也要展开。
 const expandedGroups = reactive({ mcp: false, tools: false, skills: false, applications: false, knowledge: false })
-
-function hasAddedResource(previousIds: string[], nextIds?: string[]) {
-  if (!nextIds?.length) return false
-  const previous = new Set(previousIds)
-  return nextIds.some((id) => !previous.has(id))
-}
+const resourceGroupFields = [
+  ['mcp', 'mcp_tool_ids'],
+  ['tools', 'tool_ids'],
+  ['skills', 'skill_tool_ids'],
+  ['applications', 'application_ids'],
+  ['knowledge', 'skill_knowledge_ids'],
+] as const
 
 function updateSetting(changes: Partial<ResourceSetting>) {
   const current = props.setting
-  if (hasAddedResource(current.mcp_tool_ids, changes.mcp_tool_ids) || (changes.mcp_servers && changes.mcp_servers !== current.mcp_servers)) {
-    expandedGroups.mcp = true
+  for (const [group, field] of resourceGroupFields) {
+    if (difference(changes[field], current[field]).length) expandedGroups[group] = true
   }
-  if (hasAddedResource(current.tool_ids, changes.tool_ids)) expandedGroups.tools = true
-  if (hasAddedResource(current.skill_tool_ids, changes.skill_tool_ids)) expandedGroups.skills = true
-  if (hasAddedResource(current.application_ids, changes.application_ids)) expandedGroups.applications = true
-  if (hasAddedResource(current.skill_knowledge_ids, changes.skill_knowledge_ids)) expandedGroups.knowledge = true
+  if (changes.mcp_servers && changes.mcp_servers !== current.mcp_servers) expandedGroups.mcp = true
   emit('update', changes)
 }
 
