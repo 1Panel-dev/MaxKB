@@ -56,5 +56,6 @@ export interface ChatUserProfile {
   email: string
   language?: string | null
   source: string
+  is_edit_password?: boolean
   token_quota: Omit<ChatUserTokenQuota, 'period_end'> | null
 }
