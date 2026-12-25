@@ -44,23 +44,44 @@ v3 不再重复创建 `public_file_access` 和 `default_model_setting`；后者�
 
 ## v3.0.0 → v3.0.1
 
-保留 v3.0.0 已发布的迁移，每个有变更的 Django app 只新增一个迁移文件。
+保留 v3.0.0 已发布的迁移。每个版本中，每个有变更的 Django app 只新增一个迁移文件。
 执行 `python apps/manage.py migrate` 时，Django 按依赖顺序应用下列迁移。
 
 | app | 迁移 | 变更 |
 | --- | --- | --- |
-| application | `0017_v3_0_1_upgrade` | 增加对话记录的 `paragraph_list` 列，回填简易智能体的长期记忆配置 |
+| application | `0017_v3_0_1_upgrade` | 增加对话记录的 `paragraph_list`，回填简易智能体的知识库关联和长期记忆配置，增加技能知识库字段 |
 | knowledge | `0013_extend_document_name` | 将文档名称长度上限扩展到 256 个字符 |
 | portal | `0002_portalcategory_portalcategoryapplication_and_more` | 增加门户分类及其与智能体的关联 |
 
-已执行过独立建列迁移的开发库会保留现有列和数据。长期记忆回填仅处理已发布、已开启长期记忆、
+首次为应用增加 `knowledge_ids` 时，按资源映射的创建顺序去重并回填简易智能体的普通知识库。
+已发布版本原有的 `knowledge_ids` 保持不变。应用和版本新增的 `skill_knowledge_ids` 默认为空列表。
+长期记忆回填仅处理已发布、已开启长期记忆、
 发布后未修改且最新版本的五项记忆配置全为默认值的简易智能体。发布后编辑过的草稿需重新发布才能生效。
+
+### 已执行开发版迁移的数据库
+
+- 只执行过 `0017_chatrecord_paragraph_list` 的库直接运行 `migrate`，已有对话知识来源会保留。
+- 已执行过旧版 `0017_v3_0_1_upgrade` 的库，Django 会跳过同名迁移。如果还没有执行独立的
+  `0018_application_skill_knowledge_ids`，需在切换版本时补齐知识库字段。
+- 已执行过独立 `0018_application_skill_knowledge_ids` 的库无需补齐。已有普通知识库和技能知识库配置会保留。
+
+对于需要补齐的库，先备份并停止旧版服务和任务进程。使用新版代码在启动服务前执行以下命令。
+旧版代码仍从资源映射读写知识库，提前补列会影响旧版新建和发布智能体。
+
+```bash
+uv run python apps/manage.py shell -c "from importlib import import_module; import_module('application.migrations.0017_v3_0_1_upgrade').complete_legacy_0017()"
+uv run python apps/manage.py migrate
+```
+
+补齐操作只创建缺失的知识库字段，首次创建 `application.knowledge_ids` 时回填关联。
+重复执行不会覆盖已有列表，无需回退迁移、修改迁移记录或使用 `--fake`。
 
 ## 回归验证
 
 ```bash
 python apps/manage.py test common.tests.test_v2_migrations
 python apps/manage.py test application.tests.test_long_term_memory_migration
+python apps/manage.py test application.tests.test_simple_application_knowledge
 ```
 
 迁移回归需要独立的 PostgreSQL 测试实例、创建测试库权限和 `vector` 扩展。

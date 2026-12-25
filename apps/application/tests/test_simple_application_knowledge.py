@@ -1,8 +1,10 @@
+from importlib import import_module
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.recorder import MigrationRecorder
 from django.test import TestCase, TransactionTestCase
 
 from application.models import Application, ApplicationFolder, ApplicationVersion
@@ -104,27 +106,99 @@ class SimpleApplicationKnowledgeTests(TestCase):
 
 
 class SimpleApplicationKnowledgeMigrationTests(TransactionTestCase):
-    before = [("application", "0017_v3_0_1_upgrade")]
-    after = [("application", "0018_application_skill_knowledge_ids")]
+    before = [("application", "0016_v3_upgrade")]
+    after = [("application", "0017_v3_0_1_upgrade")]
 
-    def test_backfills_simple_applications_from_the_mapping(self):
+    def setUp(self):
         executor = MigrationExecutor(connection)
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
         executor.migrate(self.before)
-        apps = executor.loader.project_state([*self.before, ("system_manage", "0006_v3_upgrade")]).apps
-        folder = apps.get_model("application", "ApplicationFolder").objects.create(
+        self.apps = executor.loader.project_state(self.before).apps
+        self.folder = self.apps.get_model("application", "ApplicationFolder").objects.create(
             id="knowledge-upgrade", name="KB", lft=1, rght=2, tree_id=1, level=0
         )
-        create = apps.get_model("application", "Application").objects.create
-        simple, unlinked = create(folder=folder, type="SIMPLE"), create(folder=folder, type="SIMPLE")
-        workflow = create(folder=folder, type="WORK_FLOW")
-        mapping = apps.get_model("system_manage", "ResourceMapping").objects
+        self.mapping = self.apps.get_model("system_manage", "ResourceMapping").objects
+
+    def test_backfills_simple_applications_from_the_mapping(self):
+        create = self.apps.get_model("application", "Application").objects.create
+        simple, unlinked = create(folder=self.folder, type="SIMPLE"), create(folder=self.folder, type="SIMPLE")
+        workflow = create(folder=self.folder, type="WORK_FLOW")
+        version = self.apps.get_model("application", "ApplicationVersion").objects.create(
+            application=simple, knowledge_ids=["published"]
+        )
         for source, target in ((simple, "b"), (simple, "a"), (simple, "b"), (workflow, "c")):
-            mapping.create(
+            self.mapping.create(
                 source_type="APPLICATION", source_id=str(source.id), target_type="KNOWLEDGE", target_id=target
             )
 
+        current = MigrationExecutor(connection).migrate(self.after).apps
+        applications = current.get_model("application", "Application").objects
+        result = dict(applications.values_list("id", "knowledge_ids"))
+        self.assertEqual([result[a.id] for a in (simple, unlinked, workflow)], [["b", "a"], [], []])
+        self.assertEqual(applications.get(pk=simple.pk).skill_knowledge_ids, [])
+        published = current.get_model("application", "ApplicationVersion").objects.get(pk=version.pk)
+        self.assertEqual((published.knowledge_ids, published.skill_knowledge_ids), (["published"], []))
+
+    def apply_legacy_fields(self, migration_name, fields):
+        apps = MigrationExecutor(connection).loader.project_state(self.after).apps
+        with connection.schema_editor() as editor:
+            for model_name, field_name in fields:
+                model = apps.get_model("application", model_name)
+                editor.add_field(model, model._meta.get_field(field_name))
+        recorder = MigrationRecorder(connection)
+        recorder.record_applied("application", migration_name)
+        self.addCleanup(recorder.record_unapplied, "application", migration_name)
+
+    def test_completion_requires_an_applied_0017(self):
+        migration = import_module("application.migrations.0017_v3_0_1_upgrade")
+        with self.assertRaisesMessage(RuntimeError, "请直接运行 migrate"):
+            migration.complete_legacy_0017()
+
+    def test_same_name_0017_can_be_completed_without_changing_migration_history(self):
+        self.apply_legacy_fields("0017_v3_0_1_upgrade", [("ChatRecord", "paragraph_list")])
+        simple = self.apps.get_model("application", "Application").objects.create(folder=self.folder, type="SIMPLE")
+        self.mapping.create(
+            source_type="APPLICATION", source_id=str(simple.id), target_type="KNOWLEDGE", target_id="kb"
+        )
+
+        executor = MigrationExecutor(connection)
+        self.assertEqual(executor.migration_plan(self.after), [])
+        applied = MigrationRecorder(connection).applied_migrations()
+        migration = import_module("application.migrations.0017_v3_0_1_upgrade")
+        migration.complete_legacy_0017()
+        migration.complete_legacy_0017()
+
+        self.assertEqual(MigrationRecorder(connection).applied_migrations(), applied)
+        current = executor.loader.project_state(self.after).apps
+        upgraded = current.get_model("application", "Application").objects.get(pk=simple.pk)
+        self.assertEqual((upgraded.knowledge_ids, upgraded.skill_knowledge_ids), (["kb"], []))
+
+    def test_old_0018_preserves_separate_knowledge_lists(self):
+        self.apply_legacy_fields("0017_v3_0_1_upgrade", [("ChatRecord", "paragraph_list")])
+        self.apply_legacy_fields(
+            "0018_application_skill_knowledge_ids",
+            [
+                ("Application", "knowledge_ids"),
+                ("Application", "skill_knowledge_ids"),
+                ("ApplicationVersion", "skill_knowledge_ids"),
+            ],
+        )
+        apps = MigrationExecutor(connection).loader.project_state(self.after).apps
+        simple = apps.get_model("application", "Application").objects.create(
+            folder_id=self.folder.id, type="SIMPLE", knowledge_ids=[], skill_knowledge_ids=["skill"]
+        )
+        version = apps.get_model("application", "ApplicationVersion").objects.create(
+            application=simple, knowledge_ids=["published"], skill_knowledge_ids=["published-skill"]
+        )
+        self.mapping.create(
+            source_type="APPLICATION", source_id=str(simple.id), target_type="KNOWLEDGE", target_id="skill"
+        )
+
+        import_module("application.migrations.0017_v3_0_1_upgrade").complete_legacy_0017()
         MigrationExecutor(connection).migrate(self.after)
 
-        result = dict(Application.objects.values_list("id", "knowledge_ids"))
-        self.assertEqual([result[a.id] for a in (simple, unlinked, workflow)], [["b", "a"], [], []])
+        simple.refresh_from_db()
+        version.refresh_from_db()
+        self.assertEqual((simple.knowledge_ids, simple.skill_knowledge_ids), ([], ["skill"]))
+        self.assertEqual((version.knowledge_ids, version.skill_knowledge_ids), (["published"], ["published-skill"]))
+        self.assertEqual(MigrationExecutor(connection).migration_plan(self.after), [])
