@@ -157,6 +157,23 @@ class ProviderDefaultUrlTests(SimpleTestCase):
             ),
             # Qianfan reranker
             ("model_qianfan_provider", "RERANKER", "bce-reranker-base", "api_url", "https://qianfan.baidubce.com/v2"),
+            # Ainestra Cloud
+            ("model_ainestra_provider", "LLM", "claude-sonnet-5-6", "api_base", "https://api.ainestracloud.com/v1"),
+            ("model_ainestra_provider", "IMAGE", "claude-sonnet-5-6", "api_base", "https://api.ainestracloud.com/v1"),
+            (
+                "model_ainestra_provider",
+                "TTI",
+                "gpt-image-2.6-sunburst",
+                "api_base",
+                "https://api.ainestracloud.com/v1",
+            ),
+            (
+                "model_ainestra_provider",
+                "TTV",
+                "seedance-2.0-mini-720p",
+                "api_base",
+                "https://api.ainestracloud.com/v1",
+            ),
         )
 
         for provider_key, model_type, model_name, field, expected in cases:

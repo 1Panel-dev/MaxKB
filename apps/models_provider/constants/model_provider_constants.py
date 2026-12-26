@@ -244,4 +244,12 @@ ModelProvideConstants = (
         "minimax_icon_svg",
         ("LLM", "TTS", "TTI", "TTV", "ITV"),
     )
+    .register(
+        "model_ainestra_provider",
+        "ainestra_model_provider",
+        "AinestraModelProvider",
+        "Ainestra Cloud",
+        "ainestra_icon_svg",
+        ("LLM", "IMAGE", "TTI", "TTV"),
+    )
 )
