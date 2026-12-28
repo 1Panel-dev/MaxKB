@@ -30,7 +30,6 @@ function handleBatchPortalUp(payload: ApplicationPortalCategoryPayload) {
   return props.api
     .putBatchApplicationPortalUp({ id_list: [...selectedApplicationIds.value], category_ids: payload.category_ids })
     .then(({ success_count, failed_count }) => {
-      // TODO
       if (failed_count > 0) {
         MsgSuccess(t('application.portal.batchUpResult', { successCount: success_count, failedCount: failed_count }, success_count))
       } else {
