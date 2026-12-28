@@ -21,7 +21,6 @@ function handleBatchPortalDown() {
       if (loading.value) return
       loading.value = true
       return props.api.putBatchApplicationPortalDown({ id_list: applicationIds }).then(({ success_count, failed_count }) => {
-        // TODO
         if (failed_count > 0) {
           MsgSuccess(t('application.portal.batchDownResult', { successCount: success_count, failedCount: failed_count }, success_count))
         } else {
