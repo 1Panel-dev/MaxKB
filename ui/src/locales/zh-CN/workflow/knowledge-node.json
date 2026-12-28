@@ -27,11 +27,11 @@
   },
   "knowledgeTool": {
     "label": "知识库工具",
-    "description": "调用指定的知识库函数检索或读取分段",
+    "description": "调用指定的知识库工具检索或读取分段内容与上下文",
     "function": {
-      "label": "函数",
-      "searchKnowledge": "语义检索 (search_knowledge)",
-      "searchKeywords": "关键词检索 (search_keywords)",
+      "label": "工具",
+      "searchKnowledge": "向量检索 (search_knowledge)",
+      "searchKeywords": "全文检索 (search_keywords)",
       "readParagraph": "读取分段 (read_paragraph)",
       "readContext": "读取上下文 (read_context)"
     },
