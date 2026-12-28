@@ -6,7 +6,7 @@ from django.db.models import QuerySet
 
 from common.auth.constants.permission_constants import PermissionConstants
 from common.database_model_manage.database_model_manage import DatabaseModelManage
-from knowledge.models import Knowledge
+from knowledge.models import Knowledge, KnowledgeScope
 from portal.models import get_portal_setting
 from system_manage.models import ChatUser, ChatUserApiKey
 
@@ -99,6 +99,10 @@ def inherited_retrieval_context(parameters):
 
 
 def filter_admin_knowledge(knowledge, user_id):
+    """
+    调试时按登录用户的读权限过滤普通知识库。
+    共享知识库只看是否授权给应用所在工作空间，由调用方先用 filter_authorized_ids 校验。
+    """
     from common.auth.handle.impl.user_token import get_auth
     from common.exception.app_exception import AppUnauthorizedFailed
     from oss.serializers.file import _check_workspace_resource_permission
@@ -110,6 +114,9 @@ def filter_admin_knowledge(knowledge, user_id):
     auth = get_auth(user)
     allowed = []
     for item in knowledge:
+        if item.scope == KnowledgeScope.SHARED:
+            allowed.append(str(item.id))
+            continue
         try:
             _check_workspace_resource_permission(
                 auth,
