@@ -148,7 +148,7 @@ const handleClearGroupConversations = (group: PortalApplicationGroup) => {
     </div>
 
     <!-- 全部智能体 -->
-    <MkListItem :active="isApplicationListActive" @click="portalList.openApplicationList()">
+    <MkListItem :active="isApplicationListActive" @click="portalList.openApplicationList()" class="mb-1">
       <MkIcon :name="isApplicationListActive ? 'icon_card_filled' : 'icon_card_outlined'" :size="18" class="mr-2" />
       <span>{{ t('application.title') }}</span>
     </MkListItem>

@@ -183,9 +183,12 @@ const goLogin = () => {
       </div>
     </template>
   </MkDropdown>
-  <div v-else class="flex-center">
-    <!-- 匿名用户登录 -->
-    <el-button link type="primary" @click="goLogin">{{ t('auth.login.now') }}</el-button>
+  <!-- 匿名用户登录 -->
+  <div v-else class="flex-align-center cursor-pointer gap-2 rounded-md py-1 px-2 hover:bg-N900/10" @click="goLogin">
+    <el-avatar :size="32" class="bg-N400!">
+      <img src="@/assets/mk_icon_user_gradient.svg" alt="" style="width: 54%" />
+    </el-avatar>
+    <span class="font-medium">{{ t('auth.login.label') }}</span>
   </div>
   <ShareHistoryDrawer v-if="shareHistoryRendered" @closed="shareHistoryRendered = false" />
   <UserPwdDialog ref="userPwdDialogRef" />
