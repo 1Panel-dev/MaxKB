@@ -184,7 +184,7 @@ const goLogin = () => {
     </template>
   </MkDropdown>
   <!-- 匿名登陆 -->
-  <el-button v-else type="primary" class="w-full" @click="goLogin">{{ t('auth.login.now') }}</el-button>
+  <el-button v-else link type="primary" class="w-full" @click="goLogin">{{ t('auth.login.now') }}</el-button>
   <ShareHistoryDrawer v-if="shareHistoryRendered" @closed="shareHistoryRendered = false" />
   <UserPwdDialog ref="userPwdDialogRef" />
   <ApiKeyDialog ref="apiKeyDialogRef" />

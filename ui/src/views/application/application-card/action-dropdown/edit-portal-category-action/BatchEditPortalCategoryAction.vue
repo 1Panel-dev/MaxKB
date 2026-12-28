@@ -30,7 +30,6 @@ function handleBatchEditPortalCategory(payload: ApplicationPortalCategoryPayload
   return props.api
     .putBatchApplicationPortalCategories({ id_list: [...selectedApplicationIds.value], category_ids: payload.category_ids })
     .then(({ success_count, failed_count }) => {
-      // TODO
       if (failed_count > 0) {
         MsgSuccess(t('application.portal.batchEditResult', { successCount: success_count, failedCount: failed_count }, success_count))
       } else {
