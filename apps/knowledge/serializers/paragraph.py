@@ -281,7 +281,9 @@ class ParagraphSerializers(serializers.Serializer):
 
         @staticmethod
         def post_embedding(paragraph, instance, knowledge_id):
-            if "is_active" in instance and instance.get("is_active") is not None:
+            # 标题和正文都会进入索引，修改后需要重新向量化，启用状态随之写入
+            is_text_changed = any(instance.get(key) is not None for key in ["title", "content"])
+            if instance.get("is_active") is not None and not is_text_changed:
                 (enable_embedding_by_paragraph if instance.get("is_active") else disable_embedding_by_paragraph)(
                     paragraph.get("id")
                 )

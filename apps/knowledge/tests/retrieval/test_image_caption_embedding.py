@@ -22,6 +22,7 @@ class ImageCaptionEmbeddingTests(SimpleTestCase):
         self.enterContext(patch.dict(CONFIG, VECTOR_STORE_NAME="", MILVUS_URI=""))
         self.enterContext(patch.object(VectorStore, "instance", None))
         self.assets = []
+        self.enterContext(patch("knowledge.services.paragraph_assets.Termbase.objects"))
         query = self.enterContext(patch("knowledge.services.paragraph_assets.ParagraphAsset.objects.select_related"))
         query.return_value.filter.return_value.order_by.return_value = self.assets
         self.bulk_create = self.enterContext(patch("knowledge.services.paragraph_assets.Embedding.objects.bulk_create"))

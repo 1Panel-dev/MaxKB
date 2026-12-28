@@ -23,9 +23,14 @@ from common.db.sql_execute import select_list, sql_execute, update_execute
 from common.exception.app_exception import AppApiException
 from common.utils.common import get_file_content
 from common.utils.logger import maxkb_logger
-from common.utils.ts_vecto_util import to_ts_vector, to_query
+from common.utils.ts_vecto_util import to_ts_vector, to_tsquery
 from knowledge.models import Embedding, SearchMode, SourceType, Termbase
-from knowledge.vector.base_vector import BaseVectorStore, normalize_for_embedding, normalize_search_results
+from knowledge.vector.base_vector import (
+    BaseVectorStore,
+    build_search_vector,
+    normalize_for_embedding,
+    normalize_search_results,
+)
 from maxkb.conf import PROJECT_DIR
 
 
@@ -106,6 +111,10 @@ class PGVector(BaseVectorStore):
 
     def _batch_save(self, text_list: List[Dict], embedding: MaxKBBaseEmbeddingModel, is_the_task_interrupted):
         texts = [normalize_for_embedding(row.get("text")) for row in text_list]
+        terms = {
+            kid: list(QuerySet(Termbase).filter(knowledge_id=kid).values_list("content", flat=True))
+            for kid in {row["knowledge_id"] for row in text_list}
+        }
         embeddings = embedding.embed_documents(texts)
         if len(embeddings) != len(texts):
             raise AppApiException(500, _("The embedding model returned an incomplete result"))
@@ -119,18 +128,10 @@ class PGVector(BaseVectorStore):
                 source_id=text_list[index].get("source_id"),
                 source_type=text_list[index].get("source_type"),
                 embedding=[float(x) for x in embeddings[index]],
-                search_vector=SearchVector(
-                    Value(
-                        to_ts_vector(
-                            texts[index],
-                            user_words=list(
-                                QuerySet(Termbase)
-                                .filter(knowledge_id=text_list[index]["knowledge_id"])
-                                .values_list("content", flat=True)
-                            ),
-                        )
-                    ),
-                    config="simple",
+                search_vector=build_search_vector(
+                    texts[index],
+                    terms[text_list[index]["knowledge_id"]],
+                    text_list[index].get("title"),
                 ),
             )
             for index in range(0, len(texts))
@@ -407,12 +408,17 @@ class KeywordsSearch(ISearch):
             if knowledge_id_list
             else None
         )
+        ts_query, words = to_tsquery(query_text, user_words=terms)
+        if not words:
+            return []
         embedding_model = select_list(
             exec_sql,
             [
-                to_query(query_text, user_words=terms),
+                words,
+                len(words),
+                ts_query,
                 *exec_params,
-                to_query(query_text, user_words=terms),
+                ts_query,
                 similarity,
                 top_number,
             ],
@@ -444,6 +450,7 @@ class BlendSearch(ISearch):
             if knowledge_id_list
             else None
         )
+        ts_query, words = to_tsquery(query_text, user_words=terms)
         embedding_model = select_list(
             exec_sql,
             [
@@ -453,7 +460,10 @@ class BlendSearch(ISearch):
                 len(query_embedding),
                 json.dumps(query_embedding),
                 top_number,
-                to_query(query_text, user_words=terms),
+                ts_query,
+                words,
+                max(len(words), 1),
+                ts_query,
                 similarity,
                 top_number,
             ],

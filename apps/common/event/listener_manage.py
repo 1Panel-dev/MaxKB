@@ -10,10 +10,10 @@
 import os
 import threading
 import traceback
+from collections import defaultdict
 from typing import List
 
 import django.db.models
-from django.contrib.postgres.search import SearchVector
 from django.db.models import QuerySet, Value
 from django.db.models.functions import Coalesce, NullIf, Reverse, Substr
 from django.utils import timezone
@@ -22,6 +22,7 @@ from knowledge.models import (
     Document,
     Embedding,
     Paragraph,
+    ParagraphAsset,
     ProblemParagraphMapping,
     SearchMode,
     SourceType,
@@ -32,6 +33,7 @@ from knowledge.models import (
 )
 from knowledge.serializers.common import create_knowledge_index
 from knowledge.services.paragraph_assets import embed_paragraph_assets, process_pending_visual_assets
+from knowledge.vector.base_vector import build_search_vector, chunk_data_list, normalize_for_embedding
 from maxkb.conf import PROJECT_DIR
 from models_provider.base_model_provider import MaxKBBaseEmbeddingModel
 
@@ -41,7 +43,6 @@ from common.utils.common import get_file_content
 from common.utils.lock import RedisLock
 from common.utils.logger import maxkb_logger
 from common.utils.page_utils import page_desc
-from common.utils.ts_vecto_util import to_ts_vector
 
 lock = threading.Lock()
 
@@ -162,17 +163,7 @@ class ListenerManagement:
         ListenerManagement.update_status(QuerySet(Paragraph).filter(id=paragraph_id), TaskType.EMBEDDING, State.STARTED)
         try:
             process_pending_visual_assets([paragraph_id])
-            data_list = native_search(
-                {
-                    "problem": QuerySet(get_dynamics_model({"paragraph.id": django.db.models.CharField()})).filter(
-                        **{"paragraph.id": paragraph_id}
-                    ),
-                    "paragraph": QuerySet(Paragraph).filter(id=paragraph_id),
-                },
-                select_string=get_file_content(
-                    os.path.join(PROJECT_DIR, "apps", "common", "sql", "list_embedding_text.sql")
-                ),
-            )
+            data_list = ListenerManagement._list_embedding_text(paragraph_id)
             # 删除段落
             VectorStore.get_embedding_vector().delete_by_paragraph_id(paragraph_id)
 
@@ -218,6 +209,60 @@ class ListenerManagement:
         return embedding_paragraph_apply
 
     @staticmethod
+    def _list_embedding_text(paragraph_id):
+        return native_search(
+            {
+                "problem": QuerySet(get_dynamics_model({"paragraph.id": django.db.models.CharField()})).filter(
+                    **{"paragraph.id": paragraph_id}
+                ),
+                "paragraph": QuerySet(Paragraph).filter(id=paragraph_id),
+            },
+            select_string=get_file_content(
+                os.path.join(PROJECT_DIR, "apps", "common", "sql", "list_embedding_text.sql")
+            ),
+        )
+
+    @staticmethod
+    def _get_tokenize_texts(paragraph_id, embedding_list):
+        """
+        还原每条向量数据入库时的文本，返回与 embedding_list 顺序一致的 (文本, 标题)，不需要分词的返回 None
+        同一段落下有正文块、关联问题和图片三类数据，正文块按入库顺序（id 有序）与切块结果对应
+        """
+        texts = defaultdict(list)
+        # 与向量化使用相同的查询和切块方式
+        for item in chunk_data_list(ListenerManagement._list_embedding_text(paragraph_id)):
+            texts[(int(item["source_type"]), str(item["source_id"]))].append(
+                (normalize_for_embedding(item["text"]), item["title"])
+            )
+        assets = {str(asset.id): asset for asset in QuerySet(ParagraphAsset).filter(paragraph_id=paragraph_id)}
+
+        rows, result = defaultdict(list), {}
+        for data in embedding_list:
+            if int(data.source_type) != SourceType.IMAGE:
+                rows[(int(data.source_type), str(data.source_id))].append(data)
+                continue
+            asset = assets.get(str(data.source_id))
+            content_type = data.meta.get("content_type")
+            if data.meta.get("unit_type") != "text" or asset is None:
+                # 图片向量没有文本
+                result[data.id] = None
+            elif content_type == "image_caption":
+                result[data.id] = ((asset.caption or "").strip(), None)
+            else:
+                parts = [asset.caption, asset.ocr_text, asset.description]
+                text = "\n".join(part.strip() for part in parts if part and part.strip())
+                result[data.id] = (text, None)
+        for key, data_list in rows.items():
+            if len(data_list) != len(texts[key]):
+                # 向量化之后内容或切块方式已变化，无法对应时不写入，避免内容错位
+                raise ValueError(
+                    f"The text of {key} has changed since it was vectorized "
+                    f"({len(data_list)} rows, {len(texts[key])} chunks), please vectorize the paragraph again"
+                )
+            result.update({data.id: text for data, text in zip(data_list, texts[key])})
+        return [result[data.id] for data in embedding_list]
+
+    @staticmethod
     def tokenize_by_paragraph(paragraph_id):
         maxkb_logger.info(_("Start--->Tokenize paragraph: {paragraph_id}").format(paragraph_id=paragraph_id))
         # 更新到开始状态
@@ -226,14 +271,20 @@ class ListenerManagement:
             paragraph = QuerySet(Paragraph).filter(id=paragraph_id).first()
             if paragraph is None:
                 return
-            chunks = paragraph.chunks
             # 提前查询一次用户词汇，避免循环内重复查询
             user_words = list(
                 QuerySet(Termbase).filter(knowledge_id=paragraph.knowledge_id).values_list("content", flat=True)
             )
-            data_list = list(QuerySet(Embedding).filter(paragraph_id=paragraph_id))
-            for data, chunk in zip(data_list, chunks):
-                data.search_vector = SearchVector(Value(to_ts_vector(chunk, user_words=user_words)), config="simple")
+            embedding_list = list(QuerySet(Embedding).filter(paragraph_id=paragraph_id).order_by("id"))
+            data_list = []
+            for data, item in zip(
+                embedding_list, ListenerManagement._get_tokenize_texts(paragraph_id, embedding_list), strict=True
+            ):
+                if item is None:
+                    continue
+                text, title = item
+                data.search_vector = build_search_vector(text, user_words, title)
+                data_list.append(data)
             # 批量保存，减少数据库写入次数
             QuerySet(Embedding).filter(paragraph_id=paragraph_id).bulk_update(data_list, ["search_vector"])
 

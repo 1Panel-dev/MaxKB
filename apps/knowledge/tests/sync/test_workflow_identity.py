@@ -202,6 +202,7 @@ class WorkflowDocumentIdentityTests(SimpleTestCase):
         filter_authorized_ids.assert_called_once()
         tool_filter.assert_called_once_with(id__in=[], is_active=True)
 
+    @patch("knowledge.services.paragraph_assets.Termbase.objects", new=MagicMock())
     @patch("knowledge.services.paragraph_assets.VectorStore.get_embedding_vector")
     @patch("knowledge.services.paragraph_assets.ParagraphAsset.objects.select_related")
     def test_text_only_embedding_model_indexes_image_description(self, select_related, get_store):

@@ -18,13 +18,11 @@ import requests
 import uuid_utils.compat as uuid
 from common.exception.app_exception import AppApiException
 from common.utils.logger import maxkb_logger
-from common.utils.ts_vecto_util import to_ts_vector
-from django.contrib.postgres.search import SearchVector
 from django.db import transaction
-from django.db.models import F, QuerySet, Value
+from django.db.models import F, QuerySet
 from django.utils.translation import gettext_lazy as _
 from knowledge.models import Embedding, LocalState, SearchMode, Termbase
-from knowledge.vector.base_vector import BaseVectorStore, normalize_for_embedding
+from knowledge.vector.base_vector import BaseVectorStore, build_search_vector, normalize_for_embedding
 from knowledge.vector.pg_fulltext import text_rank_by_ids, pg_vector_recall
 from knowledge.vector.pg_vector import KeywordsSearch
 from models_provider.base_model_provider import MaxKBBaseEmbeddingModel
@@ -251,9 +249,7 @@ class MilvusVector(BaseVectorStore):
                 source_id=row.get("source_id"),
                 source_type=row.get("source_type"),
                 embedding=[float(x) for x in vector],
-                search_vector=SearchVector(
-                    Value(to_ts_vector(text, user_words=terms[row["knowledge_id"]])), config="simple"
-                ),
+                search_vector=build_search_vector(text, terms[row["knowledge_id"]], row.get("title")),
             )
             for row, text, vector in zip(text_list, texts, vectors)
         ]
