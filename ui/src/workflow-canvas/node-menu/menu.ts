@@ -65,9 +65,10 @@ export const menuNodes = reactive([
     list: [
       NodeData.searchKnowledgeNode,
       NodeData.searchDocumentNode,
-      NodeData.rerankerNode,
+
       NodeData.knowledgeToolNode,
       NodeData.documentExtractNode,
+      NodeData.rerankerNode,
     ],
   },
   {
