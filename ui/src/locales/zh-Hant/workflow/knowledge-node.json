@@ -27,11 +27,11 @@
   },
   "knowledgeTool": {
     "label": "知識庫工具",
-    "description": "調用指定的知識庫函數檢索或讀取分段",
+    "description": "調用指定的知識庫工具檢索或讀取分段內容與上下文",
     "function": {
-      "label": "函數",
-      "searchKnowledge": "語義檢索 (search_knowledge)",
-      "searchKeywords": "關鍵詞檢索 (search_keywords)",
+      "label": "工具",
+      "searchKnowledge": "向量檢索 (search_knowledge)",
+      "searchKeywords": "全文檢索 (search_keywords)",
       "readParagraph": "讀取分段 (read_paragraph)",
       "readContext": "讀取上下文 (read_context)"
     },

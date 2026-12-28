@@ -165,7 +165,7 @@ onBeforeUnmount(() => anchorGuard.reset())
           />
           <el-input-number
             v-else-if="field.type === 'number'"
-            :model-value="param.value as number"
+            :model-value="param.value"
             :min="field.min"
             :max="field.max"
             :precision="0"
@@ -173,7 +173,7 @@ onBeforeUnmount(() => anchorGuard.reset())
             controls-position="right"
             @update:model-value="param.value = $event ?? null"
           />
-          <el-input v-else v-model="param.value as string" :placeholder="t('common.placeholders.input')" />
+          <el-input v-else v-model="param.value" :placeholder="t('common.placeholders.input')" />
         </el-form-item>
       </div>
     </el-form>
