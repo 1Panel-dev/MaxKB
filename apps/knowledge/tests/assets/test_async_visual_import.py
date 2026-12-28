@@ -203,6 +203,7 @@ class PendingVisualEmbeddingTests(SimpleTestCase):
     def setUp(self):
         self.enterContext(patch("django.db.transaction.Atomic.__enter__"))
         self.enterContext(patch("django.db.transaction.Atomic.__exit__", return_value=False))
+        self.enterContext(patch("knowledge.services.paragraph_assets.Termbase.objects"))
         paragraphs = self.enterContext(patch("knowledge.services.paragraph_assets.Paragraph.objects.select_for_update"))
         paragraphs.return_value.filter.return_value.exists.return_value = True
         self.current_assets = self.enterContext(

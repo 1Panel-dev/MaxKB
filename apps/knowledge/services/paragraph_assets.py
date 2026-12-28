@@ -41,6 +41,7 @@ from knowledge.models import (
     ParagraphAsset,
     SourceType,
     SyncState,
+    Termbase,
 )
 from knowledge.services.document_strategy import document_source_hash, normalize_document_strategy, strategy_hashes
 from knowledge.services import validate_knowledge_file_size
@@ -684,6 +685,12 @@ def embed_paragraph_assets(paragraph_ids: Iterable[str], embedding_model) -> int
             # queries. Keep the caption independently searchable without losing details.
             text_units.append((asset, caption, "image_caption"))
 
+    terms = defaultdict(list)
+    for knowledge_id, content in Termbase.objects.filter(
+        knowledge_id__in={asset.knowledge_id for asset, _text, _content_type in text_units}
+    ).values_list("knowledge_id", "content"):
+        terms[knowledge_id].append(content)
+
     # Captions add another unit per image; use the same bounded batches as paragraph text.
     for batch in sub_array(text_units):
         text_inputs = [text for _, text, _ in batch]
@@ -701,7 +708,9 @@ def embed_paragraph_assets(paragraph_ids: Iterable[str], embedding_model) -> int
                     source_type=SourceType.IMAGE,
                     is_active=asset.paragraph.is_active,
                     embedding=[float(item) for item in vector],
-                    search_vector=SearchVector(Value(to_ts_vector(text)), config="simple"),
+                    search_vector=SearchVector(
+                        Value(to_ts_vector(text, user_words=terms[asset.knowledge_id])), config="simple"
+                    ),
                     meta={
                         "unit_type": "text",
                         "content_type": content_type,

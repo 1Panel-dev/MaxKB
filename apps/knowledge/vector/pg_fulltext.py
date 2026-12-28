@@ -13,7 +13,7 @@ from typing import Dict, List
 from common.db.search import generate_sql_by_query_dict
 from common.db.sql_execute import select_list
 from common.utils.common import get_file_content
-from common.utils.ts_vecto_util import to_query
+from common.utils.ts_vecto_util import to_tsquery
 from django.db.models import QuerySet
 from knowledge.models import Embedding, Termbase
 from knowledge.vector.base_vector import normalize_search_results
@@ -43,7 +43,8 @@ def text_rank_by_ids(embedding_ids: List[str], query_text: str, knowledge_id_lis
         if knowledge_id_list
         else None
     )
-    rows = select_list(exec_sql, [to_query(query_text, user_words=terms), *exec_params])
+    ts_query, words = to_tsquery(query_text, user_words=terms)
+    rows = select_list(exec_sql, [ts_query, words, max(len(words), 1), ts_query, *exec_params])
     return {row["id"]: row for row in rows}
 
 

@@ -23,7 +23,11 @@ FROM
 		e.source_id,
 		e.source_type,
 		e.meta,
-		(1 - vc.distance + COALESCE(ts_rank_cd(e.search_vector, websearch_to_tsquery('simple', %s), 32), 0)) AS comprehensive_score
+		-- 文本得分与 keywords_search.sql 一致，最多加 0.2，避免盖过语义相似度
+		(1 - vc.distance + CASE WHEN e.search_vector @@ %s::tsquery THEN 0.2 * (
+		    0.9 * (SELECT count(*) FROM unnest(%s::text[]::tsquery[]) AS word WHERE e.search_vector @@ word) / %s
+		      + 0.1 * ts_rank_cd(e.search_vector, %s::tsquery, 32)
+		) ELSE 0 END) AS comprehensive_score
 	FROM
 		vector_top vc
 	JOIN embedding e ON e.id = vc.id

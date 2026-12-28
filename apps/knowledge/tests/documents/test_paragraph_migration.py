@@ -3,6 +3,8 @@ from queue import Queue
 from time import monotonic, sleep
 
 from common.exception.app_exception import AppApiException
+from unittest.mock import patch
+
 from django.db import connection, connections, transaction
 from django.test import TestCase, TransactionTestCase
 from django.utils.translation import gettext as _
@@ -250,6 +252,11 @@ class ConcurrentParagraphMigrationTests(TransactionTestCase):
             "knowledge_id": str(self.knowledge.id),
             "document_id": str(self.source.id),
         }
+        # 修改标题会重新向量化，这里只验证并发
+        for name in ("get_embedding_model_id_by_knowledge_id", "embedding_by_paragraph"):
+            embedding = patch(f"knowledge.serializers.paragraph.{name}")
+            embedding.start()
+            self.addCleanup(embedding.stop)
 
     def migrate(self):
         ParagraphSerializers.Migrate(

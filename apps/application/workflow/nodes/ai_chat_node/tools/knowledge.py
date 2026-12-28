@@ -31,7 +31,7 @@ from common.config.embedding_config import VectorStore
 from common.utils.logger import maxkb_logger
 from common.utils.shared_resource_auth import filter_authorized_ids
 from common.utils.thread_pool import release_connection_before_wait
-from common.utils.ts_vecto_util import to_query
+from common.utils.ts_vecto_util import get_index_words, query_exclude_pattern
 from knowledge.models import Document, Knowledge, LocalState, Paragraph, SearchMode
 from knowledge.services.multimodal_retrieval import get_hit_asset_map
 from knowledge.services.retrieval_access import filter_workflow_knowledge
@@ -194,6 +194,8 @@ class Passage:
     def match_keywords(self, keywords):
         """优先按完整关键词匹配；某个关键词没有原样出现时，才用它的分词匹配，避免常见词命中过多的行。"""
         terms = set()
+        # 排除词不是命中内容；只有排除词时检索会按普通词处理
+        keywords = query_exclude_pattern.sub(" ", keywords).strip() or keywords
         for keyword in keywords.lower().split():
             keyword = keyword.strip("\"'")
             if keyword:
@@ -251,7 +253,7 @@ def _count(number, unit):
 
 def _get_terms(query):
     """用与全文索引相同的分词得到定位用的词；单字过于常见，仅在没有更长的词时使用。"""
-    words = {word.lower() for word in [*query.split(), *to_query(query).split()] if re.search(r"\w", word)}
+    words = {word.lower() for word in [*query.split(), *get_index_words(query)] if re.search(r"\w", word)}
     return {word for word in words if len(word) > 1} or words
 
 
@@ -711,7 +713,9 @@ def get_knowledge_tools(knowledge_ids, workspace_id, workflow_params, cancel_eve
         ),
         build_tool(
             retrieval.search_keywords,
-            "Full-text search of the same knowledge bases for exact terms. All keywords must occur close together. "
+            "Full-text search of the same knowledge bases for exact terms. Passages containing any keyword match; those "
+            "containing more of the keywords come first, so stop paging once the results lack a keyword you require. "
+            "Prefix a word with - to exclude it. "
             "Use it for codes, names and error messages, or to page through every passage containing a term: "
             "when next_offset is given, pass it as offset. Results are in grep style and list matching lines, not complete "
             "passages: `3:` is a matching line, `1-` a table header or context line, `--` a gap. Before listing, counting "

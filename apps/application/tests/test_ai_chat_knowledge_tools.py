@@ -159,6 +159,9 @@ class KnowledgeRetrievalLoopTests(SimpleTestCase):
     def test_keywords_prefer_exact_terms_over_their_segments(self):
         passage = module.Passage("产品化项目\n产品\n项目说明\n无关")
         self.assertEqual(list(passage.match_keywords("产品化项目")), [0])
+        # 排除词不标记为命中，只有排除词时按普通词处理
+        self.assertEqual(list(passage.match_keywords("说明 -产品")), [2])
+        self.assertEqual(list(passage.match_keywords("-无关")), [3])
         # 没有原样出现时退回分词
         self.assertEqual(list(module.Passage("产品说明\n无关").match_keywords("产品化项目")), [0])
 

@@ -8,6 +8,7 @@ SELECT
 	paragraph.is_active AS is_active,
 	paragraph.chunks AS chunks,
 	NULL::text AS paragraph_content,
+	NULL::text AS title,
 	256 AS child_length
 FROM
 	problem problem
@@ -35,6 +36,7 @@ SELECT
 	paragraph.is_active AS is_active,
 	paragraph.chunks AS chunks,
 	paragraph.content AS paragraph_content,
+	paragraph.title AS title,
 	COALESCE(
 		(SELECT (document.doc_strategy #>> '{split,child_length}')::integer
 		 FROM document WHERE document.id = paragraph.document_id),

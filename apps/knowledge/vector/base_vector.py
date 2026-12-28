@@ -18,6 +18,9 @@ from uuid import UUID
 
 from common.chunk import text_to_chunk
 from common.utils.common import sub_array
+from common.utils.ts_vecto_util import to_ts_vector
+from django.contrib.postgres.search import SearchVector
+from django.db.models import Value
 from models_provider.base_model_provider import MaxKBBaseEmbeddingModel
 
 from knowledge.models import Embedding, SearchMode, SourceType
@@ -71,6 +74,16 @@ def normalize_for_embedding(text: str) -> str:
     text = RE_EMOJI.sub("", text)
     text = RE_WHITESPACE.sub(" ", text)
     return text.strip()
+
+
+def build_search_vector(text: str, user_words: List[str] = None, title: str = None):
+    """生成全文索引，段落标题与正文同等对待"""
+
+    def to_vector(value):
+        return SearchVector(Value(to_ts_vector(value, user_words=user_words)), config="simple")
+
+    title = normalize_for_embedding(title)
+    return to_vector(text) + to_vector(title) if title else to_vector(text)
 
 
 def normalize_search_results(results: List[Dict]) -> List[Dict]:
