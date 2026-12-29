@@ -66,6 +66,11 @@ def _generate_loop_number(number, start_index=0):
 
 
 def _generate_loop_array(array, start_index=0):
+    # array 是引用字段的运行时值，类型不受 serializer 约束：
+    # 字符串会被逐字迭代、dict 迭代 key、数字/None 直接 TypeError 崩节点，
+    # 这里统一校验并给出明确报错。
+    if not isinstance(array, (list, tuple)):
+        raise AppApiException(500, _("Loop node array must be a list, got {type}").format(type=type(array).__name__))
     return iter([(item, i) for i, item in enumerate(array) if i >= start_index])
 
 
