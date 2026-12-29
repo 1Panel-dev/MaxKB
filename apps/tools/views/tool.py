@@ -31,7 +31,7 @@ from tools.api.tool import (
     ToolListResponse,
 )
 from tools.models import Tool, ToolScope
-from tools.permissions import get_tool_read_permission
+from tools.permissions import WORKSPACE_TOOL_EDIT_PERMISSIONS, get_tool_read_permission
 from tools.serializers.tool import ToolBatchOperateSerializer, ToolSerializer, ToolTreeSerializer
 
 
@@ -80,9 +80,9 @@ class ToolView(APIView):
     )
     def post(self, request: Request, workspace_id: str):
         return result.success(
-            ToolSerializer.Create(data={"user_id": request.user.id, "workspace_id": workspace_id}).insert(
-                {**request.data, "scope": ToolScope.WORKSPACE}
-            )
+            ToolSerializer.Create(
+                data={"user_id": request.user.id, "workspace_id": workspace_id}, context={"request": request}
+            ).insert({**request.data, "scope": ToolScope.WORKSPACE})
         )
 
     @extend_schema(
@@ -160,11 +160,7 @@ class ToolView(APIView):
             responses=ToolEditAPI.get_response(),
             tags=[_("Tool")],  # type: ignore
         )
-        @has_permissions(
-            PermissionConstants.TOOL_EDIT.get_workspace_tool_permission(),
-            PermissionConstants.TOOL_EDIT.get_workspace_permission_workspace_manage_role(),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(*WORKSPACE_TOOL_EDIT_PERMISSIONS)
         @log(
             menu="Tool",
             operate="Update tool",
@@ -802,11 +798,7 @@ class ToolView(APIView):
     class DownloadSkillFile(APIView):
         authentication_classes = [TokenAuth]
 
-        @has_permissions(
-            PermissionConstants.TOOL_EDIT.get_workspace_tool_permission(),
-            PermissionConstants.TOOL_EDIT.get_workspace_permission_workspace_manage_role(),
-            RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
-        )
+        @has_permissions(*WORKSPACE_TOOL_EDIT_PERMISSIONS)
         def get(self, request: Request, workspace_id: str, tool_id: str):
             return ToolSerializer.DownloadSkillFile(
                 data={

@@ -50,6 +50,7 @@ from system_manage.serializers.resource_mapping_serializers import ResourceMappi
 from system_manage.serializers.user_resource_permission import UserResourcePermissionSerializer
 from tools.models import Tool, ToolFolder, ToolRecord, ToolScope, ToolType, protect_skill_file
 from tools.models.tool_workflow import ToolWorkflow
+from tools.permissions import get_skill_source_file
 from tools.serializers.tool_icon import delete_tool_icon, download_tool_icon
 from trigger.models import Trigger, TriggerTask
 from users.serializers.user import is_workspace_manage, is_workspace_manage_permission_read
@@ -521,17 +522,37 @@ class ToolSerializer(serializers.Serializer):
                 return tool
 
             tool_id = uuid.uuid7()
+            code = instance.get("code")
+            scope = instance.get("scope", ToolScope.WORKSPACE)
+            if instance.get("tool_type") == ToolType.SKILL:
+                source = get_skill_source_file(
+                    code,
+                    user_id=self.data["user_id"],
+                    workspace_id=self.data["workspace_id"],
+                    scope=scope,
+                    request=self.context.get("request"),
+                )
+                # 新技能使用独立的文件记录，保留原文件的归属。
+                skill_file = File(
+                    file_name=source.file_name,
+                    source_type=FileSourceType.TOOL,
+                    source_id=tool_id,
+                    meta={**source.meta, "skill_file": True},
+                )
+                skill_file.save(source.get_bytes())
+                code = str(skill_file.id)
+
             Tool(
                 id=tool_id,
                 name=instance.get("name"),
                 desc=instance.get("desc"),
-                code=instance.get("code"),
+                code=code,
                 icon=instance.get("icon") or "",
                 user_id=self.data.get("user_id"),
                 workspace_id=self.data.get("workspace_id"),
                 input_field_list=instance.get("input_field_list", []),
                 init_field_list=instance.get("init_field_list", []),
-                scope=instance.get("scope", ToolScope.WORKSPACE),
+                scope=scope,
                 tool_type=instance.get("tool_type", ToolType.CUSTOM),
                 folder_id=instance.get("folder_id", self.data.get("workspace_id")),
                 is_active=False,
@@ -561,25 +582,6 @@ class ToolSerializer(serializers.Serializer):
             ).auth_resource(str(tool_id))
             if instance.get("tool_type") == ToolType.WORKFLOW:
                 ToolWorkflow(id=uuid.uuid7(), tool_id=tool_id, work_flow=instance.get("work_flow", {})).save()
-            # 如果是SKILL类型的工具，修改file表中对应的记录
-            if instance.get("tool_type") == ToolType.SKILL:
-                file_id = instance.get("code")
-                old_file = get_owned_upload(file_id, self.data.get("user_id"))
-                if old_file:
-                    # 创建新的文件副本,不复制实际文件内容
-                    new_file_id = uuid.uuid7()
-                    new_file = File(
-                        id=new_file_id,
-                        file_name=old_file.file_name,
-                        file_size=old_file.file_size,
-                        sha256_hash=old_file.sha256_hash,
-                        source_type=FileSourceType.TOOL,
-                        source_id=tool_id,
-                        meta={**old_file.meta, "skill_file": True},
-                    )
-                    new_file.save(old_file.get_bytes())
-                    # 更新工具的code为新的文件id
-                    QuerySet(Tool).filter(id=tool_id).update(code=str(new_file_id))
             return ToolSerializer.Operate(data={"id": tool_id, "workspace_id": self.data.get("workspace_id")}).one()
 
     class TestConnection(serializers.Serializer):
