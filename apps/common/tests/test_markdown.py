@@ -27,6 +27,18 @@ class MarkdownToPlainTextTestCase(SimpleTestCase):
             with self.subTest(markup=markup):
                 self.assertEqual(markdown_to_plain_text(markup), expected)
 
+    def test_removes_fenced_code_blocks_but_keeps_inline_code_text(self):
+        cases = {
+            "before\n```python\nprint('hello')\n```\nafter": "before after",
+            "before\n~~~\nprint('hello')\n~~~\nafter": "before after",
+            "before\n```python\nprint('hello')": "before",
+            "before `inline code` after": "before inline code after",
+            "before\n```\n`nested` and **bold**\n```\nafter `kept`": "before after kept",
+        }
+        for markup, expected in cases.items():
+            with self.subTest(markup=markup):
+                self.assertEqual(markdown_to_plain_text(markup), expected)
+
     def test_pathological_markup_does_not_trigger_quadratic_backtracking(self):
         cases = {
             "[" * 16384: "[" * 16384,
@@ -37,6 +49,8 @@ class MarkdownToPlainTextTestCase(SimpleTestCase):
             "![x](" * 3276: "![x](" * 3276,
             "<form_rander>" * 1024: "",
             "<img" * 4096: "<img" * 4096,
+            "```" + "a" * 16384: "",
+            "~~~" + "a" * 16384: "",
         }
 
         started = time.perf_counter()
