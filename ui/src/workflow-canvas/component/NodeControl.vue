@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type Dagre from '@/workflow-canvas/plugins/dagre'
 import type LogicFlow from '@logicflow/core'
 import type { BaseNodeModel } from '@logicflow/core'
-import type { SelectionSelect } from '@logicflow/extension'
+import { applySelectionMode, useSelectionMode } from '@/workflow-canvas/core/selection'
 import { WorkflowNodeType } from '@/workflow-canvas/types'
 import { MsgError } from '@/utils/message'
 
@@ -13,23 +13,16 @@ defineOptions({ name: 'WorkflowNodeControl' })
 const { t } = useI18n({ useScope: 'global' })
 
 const props = defineProps<{ logicFlow: LogicFlow }>()
-type ControlExtensions = { selectionSelect: SelectionSelect; dagre: Dagre }
+type ControlExtensions = { dagre: Dagre }
 type LoopLayoutNode = BaseNodeModel & { loopLayout?: () => void | Promise<unknown> }
 
-// 框选与平移只作用于当前画布，保留节点自身的编辑和拖拽。
-const selectionMode = ref(false)
+// 框选与平移作用于主画布及其循环体，保留节点自身的编辑和拖拽。
+const selectionMode = computed(() => useSelectionMode(props.logicFlow.graphModel).value)
 
 function changeCursor(select: boolean) {
-  const { selectionSelect } = props.logicFlow.extension as ControlExtensions
-  if (select) {
-    selectionSelect.setSelectionSense(true, false)
-    selectionSelect.openSelectionSelect()
-  } else {
-    selectionSelect.closeSelectionSelect()
-  }
-  selectionMode.value = select
-  const canvas = props.logicFlow.container.querySelector<HTMLElement>('.lf-drag-able')
-  if (canvas) canvas.style.cursor = select ? 'default' : 'grab'
+  applySelectionMode(props.logicFlow, select)
+  // 循环体监听共享状态，同步切换各自的嵌套画布。
+  useSelectionMode(props.logicFlow.graphModel).value = select
 }
 
 // 工具栏与快捷键共用当前画布的撤销和重做记录。
@@ -68,8 +61,8 @@ watch(
     logicFlow.on(events, syncCanvasState)
     onCleanup(() => {
       logicFlow.off(events, syncCanvasState)
-      const { selectionSelect } = logicFlow.extension as ControlExtensions
-      selectionSelect.closeSelectionSelect()
+      applySelectionMode(logicFlow, false)
+      useSelectionMode(logicFlow.graphModel).value = false
     })
   },
   { immediate: true, flush: 'post' },
