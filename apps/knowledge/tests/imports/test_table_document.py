@@ -1,3 +1,4 @@
+import csv
 import io
 import zipfile
 
@@ -124,6 +125,35 @@ class TableDocumentFileTests(UploadedDocumentFileTestsMixin, SimpleTestCase):
     parse_method = "parse_table_file"
     csv_bytes = b"name,value\na,1\n"
     expected_paragraph = {"title": "", "content": "name:a; value:1"}
+
+    def test_csv_quoted_commas_and_newlines_stay_in_their_cells(self):
+        file = ContentFile(b'name,notes,qty\nA,red,7\nA,"red,blue",7\nA,"red\nblue",7\n', name="quoted.csv")
+        documents = self.creator.parse_table_file(file, source_file_id=uuid4())
+        self.assertEqual(
+            documents[0]["paragraphs"],
+            [
+                {"title": "", "content": "name:A; notes:red; qty:7"},
+                {"title": "", "content": "name:A; notes:red,blue; qty:7"},
+                {"title": "", "content": "name:A; notes:red\nblue; qty:7"},
+            ],
+        )
+
+    def test_csv_quoted_headers_escaped_quotes_and_blank_lines(self):
+        file = ContentFile(b'"item,name",notes,qty\r\nA,"say ""hi""\r\nagain",7\r\n\r\nB,,0\r\n', name="table.csv")
+        documents = self.creator.parse_table_file(file, source_file_id=uuid4())
+        self.assertEqual(
+            documents[0]["paragraphs"],
+            [
+                {"title": "", "content": 'item,name:A; notes:say "hi"\r\nagain; qty:7'},
+                {"title": "", "content": "item,name:B; notes:; qty:0"},
+            ],
+        )
+
+    def test_csv_oversized_field_rejects_import_instead_of_creating_an_empty_document(self):
+        notes = b"x" * (csv.field_size_limit() + 1)
+        file = ContentFile(b'name,notes\nA,red\nB,"' + notes + b'"\n', name="large.csv")
+        with self.assertRaises(serializers.ValidationError):
+            self.creator.parse_table_file(file, source_file_id=uuid4())
 
 
 class QaDocumentFileTests(UploadedDocumentFileTestsMixin, SimpleTestCase):
