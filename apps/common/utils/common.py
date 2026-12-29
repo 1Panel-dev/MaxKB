@@ -13,6 +13,7 @@ import io
 import json
 import math
 import mimetypes
+import os
 import pickle
 import re
 import secrets
@@ -335,10 +336,18 @@ def any_to_mp3(any_path, mp3_path):
     if any_path.endswith(".mp3"):
         shutil.copy2(any_path, mp3_path)
         return
-    if any_path.endswith(".sil") or any_path.endswith(".silk") or any_path.endswith(".slk"):
-        sil_to_wav(any_path, any_path)
-        any_path = mp3_path
-    audio = AudioSegment.from_file(any_path)
+    if any_path.lower().endswith((".sil", ".silk", ".slk")):
+        # 先转成临时 wav 再读入转 mp3。旧代码把 wav 写回源文件、又把
+        # any_path 指向尚未生成的 mp3_path，from_file 必因文件不存在失败。
+        wav_path = mp3_path + ".wav"
+        sil_to_wav(any_path, wav_path)
+        try:
+            audio = AudioSegment.from_file(wav_path)
+        finally:
+            if os.path.exists(wav_path):
+                os.remove(wav_path)
+    else:
+        audio = AudioSegment.from_file(any_path)
     audio = audio.set_frame_rate(16000)
     audio.export(mp3_path, format="mp3")
 
