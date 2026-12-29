@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onMounted, onUnmounted, shallowRef, useTemplateRef } from 'vue'
+import { inject, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from 'vue'
 import LogicFlow from '@logicflow/core'
 import { SelectionSelect } from '@logicflow/extension'
 import { cloneDeep, set } from 'lodash'
@@ -10,6 +10,7 @@ import type { BaseNodeModel, GraphModel } from '@logicflow/core'
 import AppEdge from '@/workflow-canvas/core/edge/index'
 import LoopEdge from '@/workflow-canvas/core/edge/loop-edge'
 import { useCanvasHistory } from '@/workflow-canvas/core/history'
+import { applySelectionMode, useSelectionMode } from '@/workflow-canvas/core/selection'
 import { initDefaultShortcut } from '@/workflow-canvas/core/shortcut'
 import { disconnectByFlow } from '@/workflow-canvas/core/teleport'
 import { KnowledgeWorkFlowInstance, WorkFlowInstance } from '@/workflow-canvas/core/validate'
@@ -31,6 +32,16 @@ const modelParamsForm = inject<(modelId: string) => unknown>('getModelParamsForm
 const containerRef = useTemplateRef<HTMLDivElement>('containerRef')
 const lf = shallowRef<LogicFlow | null>(null)
 const { historyEvents, startHistory } = useCanvasHistory(lf)
+
+// 跟随主画布的框选/平移切换；中途新增的循环体在画布创建后同步当前状态。
+const selectionMode = useSelectionMode(model.graphModel)
+watch(
+  [lf, selectionMode],
+  ([logicFlow, enabled]) => {
+    if (logicFlow) applySelectionMode(logicFlow, enabled)
+  },
+  { flush: 'post' },
+)
 
 const nodeModules = import.meta.glob<{ default: LogicFlow.RegisterConfig }>('../*/index.ts', { eager: true })
 
@@ -134,6 +145,16 @@ const renderGraphData = (data?: LogicFlow.GraphConfigData) => {
     translateY *= parentTransform.SCALE_Y
     return [(x - translateX) / scaleX, (y - translateY) / scaleY]
   }
+  // domOverlayPosition 供框选等浮层定位，需从屏幕像素还原为嵌套画布自身的布局像素。
+  const nestedGraphModel = lfInstance.graphModel
+  const getPointByClient = nestedGraphModel.getPointByClient.bind(nestedGraphModel)
+  nestedGraphModel.getPointByClient = (point) => {
+    const { domOverlayPosition, canvasOverlayPosition } = getPointByClient(point)
+    return {
+      domOverlayPosition: { x: domOverlayPosition.x / parentTransform.SCALE_X, y: domOverlayPosition.y / parentTransform.SCALE_Y },
+      canvasOverlayPosition,
+    }
+  }
 
   initDefaultShortcut(lfInstance, lfInstance.graphModel)
   lfInstance.graphModel.get_provide = (node: LogicFlow.NodeData | null, graph: GraphModel | null) => ({
@@ -215,6 +236,7 @@ onUnmounted(() => {
   containerResizeObserver?.disconnect()
   containerResizeObserver = null
   if (centerTimer) clearTimeout(centerTimer)
+  if (lf.value) applySelectionMode(lf.value, false)
   disconnectByFlow(lf.value?.graphModel.flowId ?? '')
   lf.value = null
 })
