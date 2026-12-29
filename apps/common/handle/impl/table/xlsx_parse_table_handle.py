@@ -4,7 +4,7 @@ import traceback
 
 from openpyxl import load_workbook
 
-from common.handle.base_parse_table_handle import BaseParseTableHandle
+from common.handle.base_parse_table_handle import BaseParseTableHandle, dedupe_headers
 from common.handle.impl.common_handle import validate_xlsx_buffer
 from common.handle.impl.xlsx_utils import iter_sheet_content_rows, load_images, merged_row_values
 from common.utils.logger import maxkb_logger
@@ -32,6 +32,7 @@ class XlsxParseTableHandle(BaseParseTableHandle):
                 headers.append(" " * (idx + 1))
             else:
                 headers.append(cell.value)
+        headers = dedupe_headers(headers)
 
         # 从第二行开始遍历每一行
         for row in rows:
