@@ -30,13 +30,17 @@ def validate_trusted_url(url, allowed_hosts):
         return False
     try:
         parsed = urlparse(url)
+        # Accessing .port raises ValueError for a non-numeric or
+        # out-of-range port; treat that as an invalid URL instead of
+        # letting it bubble up as a 500 to the caller.
+        port = parsed.port
     except (ValueError, TypeError):
         return False
     if parsed.scheme != "https":
         return False
     if parsed.username or parsed.password:
         return False
-    if parsed.port is not None:
+    if port is not None:
         return False
     hostname = (parsed.hostname or "").lower()
     return hostname in allowed_hosts
