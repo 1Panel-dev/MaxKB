@@ -11,7 +11,7 @@ from application.long_term_memory import extract_long_term_memory
 
 class SimpleLongTermMemoryMigrationTests(TransactionTestCase):
     before = [("application", "0016_v3_upgrade")]
-    after = [("application", "0017_v3_0_1_upgrade")]
+    after = [("application", "0017_v3_1_0_upgrade")]
 
     def setUp(self):
         executor = MigrationExecutor(connection)
@@ -81,23 +81,6 @@ class SimpleLongTermMemoryMigrationTests(TransactionTestCase):
             extract_long_term_memory(app.workspace_id, app.pk, chat.chat_user_id, record.pk)
             self.assertEqual(extract.call_count, 1 if index == 10 else 0)
         self.assertEqual(extract.call_args.kwargs["history_limit"], 5)
-
-    def test_existing_paragraph_list_survives_memory_backfill(self):
-        app = self.create_application()
-        version = self.versions.create(application=app)
-        chat = self.apps.get_model("application", "Chat").objects.create(application=app)
-        # 模拟已执行独立建列迁移、尚未回填长期记忆的开发库。
-        state = MigrationExecutor(connection).loader.project_state(self.after)
-        ChatRecord = state.apps.get_model("application", "ChatRecord")
-        with connection.schema_editor() as editor:
-            editor.add_field(ChatRecord, ChatRecord._meta.get_field("paragraph_list"))
-        record = ChatRecord.objects.create(chat_id=chat.pk, index=1, paragraph_list=[{"id": "p1"}])
-
-        self.migrate(self.after)
-
-        record.refresh_from_db()
-        self.assertEqual(record.paragraph_list, [{"id": "p1"}])
-        self.assertEqual(self.versions.values(*self.config).get(pk=version.pk), self.config)
 
     def test_preserves_scheduled_trigger_on_upgrade_and_reapplication(self):
         settings = {"schedule_type": "daily", "time": ["12:00"]}

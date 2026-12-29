@@ -1,4 +1,4 @@
-"""Upgrade the actual v2 migration graph and preserve representative user data."""
+"""Verify upgrades from v2 and v3.0.0 and preserve representative user data."""
 
 from copy import deepcopy
 
@@ -21,9 +21,12 @@ V2_LATEST = [
     ("tools", "0008_toolworkflow_default_model_setting_and_more"),
     ("portal", None),
 ]
-V3_MIGRATIONS = [
+V3_0_0 = [
     ("application", "0016_v3_upgrade"),
     ("knowledge", "0012_v3_upgrade"),
+    ("models_provider", "0002_rename_wenxin_provider_to_qianfan"),
+    ("portal", "0001_initial"),
+    ("tools", "0009_toolworkflowversion_publish_desc"),
     ("users", "0002_v3_upgrade"),
     ("system_manage", "0006_v3_upgrade"),
 ]
@@ -259,10 +262,25 @@ class V2MigrationUpgradeTests(TransactionTestCase):
                 self.assertIn(expected, {column.name for column in columns})
         applied = MigrationRecorder(connection).applied_migrations()
         self.assertTrue(set(V2_BRANCH_MIGRATIONS).issubset(applied))
-        self.assertTrue(set(V3_MIGRATIONS).issubset(applied))
+        self.assertTrue(set(V3_0_0).issubset(applied))
         executor = MigrationExecutor(connection)
         self.assertEqual(executor.migration_plan(self.latest), [])
         executor.migrate(self.latest)
+
+    def test_v3_0_0_to_v3_1_0_records_one_migration_per_changed_app(self):
+        MigrationExecutor(connection).migrate(V3_0_0)
+        recorder = MigrationRecorder(connection)
+        before = set(recorder.applied_migrations())
+        targets = [
+            ("application", "0017_v3_1_0_upgrade"),
+            ("knowledge", "0013_v3_1_0_upgrade"),
+            ("portal", "0002_v3_1_0_upgrade"),
+        ]
+
+        MigrationExecutor(connection).migrate(targets)
+
+        self.assertEqual(set(recorder.applied_migrations()) - before, set(targets))
+        self.assertEqual(MigrationExecutor(connection).migration_plan(targets), [])
 
     def test_older_v2_database_without_default_model_migrations(self):
         targets = [
