@@ -134,17 +134,14 @@ def rsa_long_encrypt(message, public_key: str | None = None, length=200):
 
     cipher = _get_encrypt_cipher(public_key)
 
-    if len(message) <= length:
-        result = base64.b64encode(cipher.encrypt(message.encode("utf-8")))
-    else:
-        rsa_text = []
-        for i in range(0, len(message), length):
-            cont = message[i : i + length]
-            rsa_text.append(cipher.encrypt(cont.encode("utf-8")))
-        cipher_text = b"".join(rsa_text)
-        result = base64.b64encode(cipher_text)
-
-    return result.decode()
+    # 按 UTF-8 字节数分段，而不是字符数：PKCS1_v1_5 的单块上限是字节数
+    # （2048 位密钥为 245 字节），200 个中文字符编码后是 600 字节，
+    # 按字符分段会直接抛 "Plaintext is too long"。
+    # 解密端先拼接各块字节再整体解码，因此多字节字符被拆到两块也无妨；
+    # ASCII 文本的分段与旧实现完全一致，已存密文不受影响。
+    data = message.encode("utf-8")
+    rsa_text = [cipher.encrypt(data[i : i + length]) for i in range(0, len(data), length)] or [cipher.encrypt(b"")]
+    return base64.b64encode(b"".join(rsa_text)).decode()
 
 
 @lru_cache(maxsize=2)
