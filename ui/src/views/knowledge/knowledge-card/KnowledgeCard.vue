@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { KnowledgeItem } from '@/api/types'
 import { KNOWLEDGE_TYPE } from '@/api/enums'
@@ -18,8 +17,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{ click: []; selected: [selected: boolean] }>()
 defineSlots<{ 'action-dropdown'?: () => unknown }>()
-
-const documentCount = computed(() => (props.knowledge.document_count ?? 0) + (props.knowledge.image_count ?? 0))
 
 function handleOpen() {
   if (!props.selectable) emit('click')
@@ -51,8 +48,8 @@ function handleOpen() {
 
     <template #footer="{ Action, ActionDropdown }">
       <span class="text-N600">
-        <span class="font-semibold text-N900">{{ documentCount }}</span>
-        {{ t('knowledge.stats.documents', documentCount) }}
+        <span class="font-semibold text-N900">{{ numberFormat(props.knowledge.document_count ?? 0) }}</span>
+        {{ t('knowledge.stats.documents', props.knowledge.document_count ?? 0) }}
       </span>
       <el-divider direction="vertical" />
       <span class="text-N600">
