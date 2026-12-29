@@ -27,6 +27,7 @@
   },
   "skills": {
     "label": "Skills",
+    "aiKnowledgeRetrieval": "AI knowledge retrieval",
     "outputExecution": "Show execution process"
   },
   "prologue": {

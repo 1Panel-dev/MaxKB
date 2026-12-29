@@ -282,12 +282,12 @@ function removeId(field: 'application_ids' | 'mcp_tool_ids' | 'skill_tool_ids' |
         </template>
       </div>
     </MkCollapse>
-    <!-- 知识库 -->
+    <!-- AI知识检索 -->
     <MkCollapse v-model:expanded="expandedGroups.knowledge">
       <template #label>
         <div class="flex-between min-w-0 flex-1">
           <span>
-            {{ t('knowledge.title') }}
+            {{ t('application.skills.aiKnowledgeRetrieval') }}
             <span v-if="selectedKnowledge.length">（{{ selectedKnowledge.length }}）</span>
           </span>
           <!-- 添加关联知识库 -->

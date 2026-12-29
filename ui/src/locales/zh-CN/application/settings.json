@@ -27,6 +27,7 @@
   },
   "skills": {
     "label": "技能",
+    "aiKnowledgeRetrieval": "AI知识检索",
     "outputExecution": "输出执行过程"
   },
   "prologue": {
