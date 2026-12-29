@@ -191,11 +191,16 @@ def parse_partial_json(text: str, *, strict: bool = False):
     if not isinstance(text, str):
         raise ValueError("JSON text must be a string")
     try:
-        return json.loads(text, strict=strict)
-    except ValueError:
-        pass
-    parser = _Parser(text)
-    value = parser.value()
+        try:
+            return json.loads(text, strict=strict)
+        except ValueError:
+            pass
+        parser = _Parser(text)
+        value = parser.value()
+    except RecursionError:
+        # 畸形输出的深层嵌套(如截断的 [[[[...)会耗尽递归栈,
+        # 按约定统一抛 ValueError,调用方才能走兜底分支
+        raise ValueError("JSON is nested too deeply") from None
     if value is _MISSING:
         raise ValueError("Empty or incomplete JSON")
     return value
@@ -206,5 +211,5 @@ def complete_json(text: str) -> str:
     try:
         json.loads(text)
         return text
-    except ValueError:
+    except (ValueError, RecursionError):
         return json.dumps(parse_partial_json(text), ensure_ascii=False)
