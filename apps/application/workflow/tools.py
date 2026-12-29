@@ -135,14 +135,17 @@ class Reasoning:
         text = self._pending + text
         self._pending = ""
         if not self._in_reasoning:
-            if len(text) < len(self._start):
+            # 模型常在思考标签前输出换行/空格，跳过前导空白再判断，
+            # 否则整段思考会泄漏进正文；纯空白先缓存，等下一分片确认。
+            stripped = text.lstrip()
+            if len(stripped) < len(self._start):
                 self._pending = text
                 return "", ""
-            if not text.startswith(self._start):
+            if not stripped.startswith(self._start):
                 self._in_answer = True
                 return text, ""
             self._in_reasoning = True
-            text = text[len(self._start) :]
+            text = stripped[len(self._start) :]
 
         inline, end, answer = text.partition(self._end)
         if end:
