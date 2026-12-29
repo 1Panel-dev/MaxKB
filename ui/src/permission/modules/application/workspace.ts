@@ -30,6 +30,14 @@ const workspace = {
  */
   batchCleanStrategy: () => can(P.APPLICATION_CLEAR_POLICY),
 /**
+ * 工作空间「智能体」批量编辑上架权限
+ */
+  batchPortalUp: () => can(P.APPLICATION_PORTAL_UP),
+/**
+ * 工作空间「智能体」批量编辑下架权限
+ */
+  batchPortalDown: () => can(P.APPLICATION_PORTAL_DOWN),
+/**
  * 工作空间「智能体」批量编辑上架分类权限
  */
   batchPortalCategory: () => can(P.APPLICATION_PORTAL_CATEGORY),

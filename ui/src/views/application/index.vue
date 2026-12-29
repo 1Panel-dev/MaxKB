@@ -231,6 +231,8 @@ function handleBatchDelete() {
             v-if="
               perm.application.workspace.batchMove() ||
               perm.application.workspace.batchCleanStrategy() ||
+              perm.application.workspace.batchPortalUp() ||
+              perm.application.workspace.batchPortalDown() ||
               perm.application.workspace.batchPortalCategory() ||
               perm.application.workspace.batchDelete()
             "
@@ -386,9 +388,9 @@ function handleBatchDelete() {
             @refresh="handleBatchOperationSuccess"
           />
           <!-- 批量上架到门户 -->
-          <BatchPortalUpAction :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
+          <BatchPortalUpAction v-if="perm.application.workspace.batchPortalUp()" :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
           <!-- 批量从门户下架 -->
-          <BatchPortalDownAction :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
+          <BatchPortalDownAction v-if="perm.application.workspace.batchPortalDown()" :api="ApplicationApi" :application-ids="selectedApplicationIds" @refresh="handleBatchOperationSuccess" />
           <!-- 批量编辑上架分类 -->
           <BatchEditPortalCategoryAction
             v-if="perm.application.workspace.batchPortalCategory()"
