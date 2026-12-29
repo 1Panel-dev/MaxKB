@@ -7,9 +7,10 @@
 @desc:    线程层"业务完成 vs 取消"并发等待工具
 """
 
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-
 from django.db import close_old_connections, connection
+
+# 轮询间隔:取消信号的响应延迟上限。等待本身不占用额外线程。
+_POLL_INTERVAL_SECONDS = 0.01
 
 
 def release_connection_before_wait():
@@ -27,17 +28,19 @@ def await_complete_or_cancel(done_event, cancel_event, on_cancel):
     :return:是否取消
     """
 
-    ex = ThreadPoolExecutor(max_workers=2)
-    try:
-        f_done = ex.submit(done_event.wait)
-        f_cancel = ex.submit(cancel_event.wait)
-        wait({f_done, f_cancel}, return_when=FIRST_COMPLETED)
-    finally:
-        ex.shutdown(wait=False)
-    if cancel_event.is_set():
-        on_cancel()
-        return True
-    return False
+    # 不要用线程池并发 wait 两个 Event:先到的那个返回后,另一个线程仍永久
+    # 阻塞在 wait() 上,shutdown(wait=False) 也不会结束它,每次调用泄漏一个
+    # 线程(且会卡住进程退出时的线程回收)。改为当前线程带超时轮询,
+    # 语义不变:任一事件先到即返回,两者同时置位时取消优先。
+    while True:
+        if cancel_event.is_set():
+            on_cancel()
+            return True
+        if done_event.wait(_POLL_INTERVAL_SECONDS):
+            if cancel_event.is_set():
+                on_cancel()
+                return True
+            return False
 
 
 def run_db_task(fn, *args, **kwargs):
