@@ -235,7 +235,7 @@ export const systemRoutes: RouteRecordRaw = {
         activeIcon: 'icon_contacts_filled',
         order: 40,
         permission: () => {
-          return perm.system.chatUser.read() || perm.system.chatUserGroup.read() || perm.system.chatAuth.read() || perm.system.portal.read()
+          return perm.system.chatUser.read() || perm.system.chatUserGroup.read() || perm.system.chatAuth.read() || perm.system.portal.read() || perm.system.portal.application_category_read()
         },
         next: 'system-settings',
       },
