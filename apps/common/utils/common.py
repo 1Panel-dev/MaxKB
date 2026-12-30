@@ -518,7 +518,7 @@ def filter_special_character(_str):
     """
     过滤特殊字符
     """
-    s_list = ["\\u0000"]
+    s_list = ["\u0000"]
     for t in s_list:
         _str = _str.replace(t, "")
     return _str
