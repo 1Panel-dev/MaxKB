@@ -1453,7 +1453,12 @@ class KnowledgeSerializer(serializers.Serializer):
                 str(document.id)
                 for document in QuerySet(Document).filter(knowledge_id=data.get("knowledge_id"), is_active=False)
             ]
-            model = get_embedding_model_by_knowledge_id(data.get("knowledge_id"))
+            search_mode = SearchMode(data["search_mode"])
+            model = (
+                get_embedding_model_by_knowledge_id(data["knowledge_id"])
+                if search_mode != SearchMode.keywords
+                else None
+            )
             image_items = data.get("image_list") or []
             if image_items and not model.supports_image_embedding():
                 raise AppApiException(500, _("The current embedding model does not support image embedding"))
@@ -1465,7 +1470,7 @@ class KnowledgeSerializer(serializers.Serializer):
                 exclude_document_id_list,
                 data.get("top_number"),
                 data.get("similarity"),
-                SearchMode(data.get("search_mode")),
+                search_mode,
                 model,
                 image_inputs,
             )

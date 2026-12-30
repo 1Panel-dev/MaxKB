@@ -285,9 +285,13 @@ class SearchKnowledgeNode(INode):
             self._write_empty_result(question)
             return
 
-        model_id = _get_embedding_id(knowledge_id_list)
+        search_mode = SearchMode(knowledge_setting.get("search_mode"))
         self._check_cancelled()
-        embedding_model = get_model_instance_by_model_workspace_id(model_id, workspace_id)
+        embedding_model = None
+        if search_mode != SearchMode.keywords:
+            embedding_model = get_model_instance_by_model_workspace_id(
+                _get_embedding_id(knowledge_id_list), workspace_id
+            )
         vector = VectorStore.get_embedding_vector()
 
         exclude_document_id_list = [
@@ -296,7 +300,6 @@ class SearchKnowledgeNode(INode):
         ]
 
         self._check_cancelled()
-        search_mode = SearchMode(knowledge_setting.get("search_mode"))
         if image_items:
             if not isinstance(image_items, list) or any(
                 not isinstance(image, dict) or not image.get("file_id") for image in image_items
@@ -324,7 +327,7 @@ class SearchKnowledgeNode(INode):
         else:
             embedding_list = vector.query(
                 question,
-                embedding_model.embed_query(question),
+                [] if search_mode == SearchMode.keywords else embedding_model.embed_query(question),
                 knowledge_id_list,
                 document_id_list,
                 exclude_document_id_list,

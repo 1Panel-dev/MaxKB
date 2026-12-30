@@ -85,6 +85,41 @@ class SearchKnowledgeImageTests(SimpleTestCase):
 
         self.assertEqual(self.node.get_details()["query_image_list"], [])
 
+    def test_keywords_skip_model_lookup_and_keep_document_filters(self):
+        self.params["knowledge_setting"]["search_mode"] = "keywords"
+        self.params.update(
+            search_scope_type="referencing",
+            search_scope_source="document",
+            search_scope_reference=["upstream", "documents"],
+        )
+        self.documents.filter.return_value.values_list.return_value.distinct.return_value = self.params[
+            "knowledge_id_list"
+        ]
+
+        self.node.execute()
+
+        search_module._get_embedding_id.assert_not_called()
+        search_module.get_model_instance_by_model_workspace_id.assert_not_called()
+        self.model.embed_query.assert_not_called()
+        self.vector.query.assert_called_once_with(
+            "find this chart",
+            [],
+            self.params["knowledge_id_list"],
+            ["selected-document"],
+            ["disabled-document"],
+            [],
+            True,
+            3,
+            0.6,
+            SearchMode.keywords,
+        )
+
+    def test_blend_still_embeds_text(self):
+        self.params["knowledge_setting"]["search_mode"] = "blend"
+        self.node.execute()
+        self.model.embed_query.assert_called_once_with("find this chart")
+        self.assertEqual(self.vector.query.call_args.args[1], [1.0, 0.0])
+
     def test_image_only_query_is_recorded_in_details_even_without_matches(self):
         self.params["image_list"] = ["start-node", "image"]
         self.images[0].update({"name": "query.png", "url": "/oss/file/query", "size": 42})
