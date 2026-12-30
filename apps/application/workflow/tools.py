@@ -58,7 +58,8 @@ class Reasoning:
     def __init__(self, reasoning_content_start, reasoning_content_end):
         self.content = ""
         self.reasoning_content = ""
-        self._start = reasoning_content_start
+        # 匹配时会忽略模型输出的前导空白，标签自身的前导空白也要去掉，否则永远匹配不上
+        self._start = (reasoning_content_start or "").lstrip()
         self._end = reasoning_content_end
         self._in_reasoning = False
         self._in_answer = not self._start
@@ -135,14 +136,16 @@ class Reasoning:
         text = self._pending + text
         self._pending = ""
         if not self._in_reasoning:
-            if len(text) < len(self._start):
+            # 模型可能在思考标签前输出换行或空格；不是思考内容时仍原样返回这些空白
+            stripped = text.lstrip()
+            if len(stripped) < len(self._start):
                 self._pending = text
                 return "", ""
-            if not text.startswith(self._start):
+            if not stripped.startswith(self._start):
                 self._in_answer = True
                 return text, ""
             self._in_reasoning = True
-            text = text[len(self._start) :]
+            text = stripped[len(self._start) :]
 
         inline, end, answer = text.partition(self._end)
         if end:
