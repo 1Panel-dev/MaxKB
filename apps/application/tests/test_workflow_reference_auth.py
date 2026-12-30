@@ -94,9 +94,8 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         folder = ApplicationFolder.objects.create(id="team", name="Apps", workspace_id="team")
         self.app = Application.objects.create(name="Agent", type="WORK_FLOW", workspace_id="team", folder=folder)
         self.tool_folder = ToolFolder.objects.create(id="team", name="Tools", workspace_id="team")
-        self.operate = ApplicationOperateSerializer(
-            data={"application_id": str(self.app.id), "user_id": str(user.id), "workspace_id": "team"}
-        )
+        self.actor = {"user_id": str(user.id), "workspace_id": "team"}
+        self.operate = ApplicationOperateSerializer(data={**self.actor, "application_id": str(self.app.id)})
         self.auth = self.enterContext(
             patch("common.utils.workflow_reference.get_auth", return_value=Auth({"WORKSPACE_MANAGE:w:team"}, {}))
         )
@@ -117,6 +116,18 @@ class ApplicationWorkflowToolBindingTests(TestCase):
     def graph(**data):
         agent = {"id": "agent", "type": "ai-chat-node", "properties": {"node_data": data}}
         return {"nodes": [agent], "edges": []}
+
+    def skill_bindings(self):
+        return {
+            "tool_ids": [self.tool_id(ToolType.CUSTOM)],
+            "mcp_tool_ids": [self.tool_id(ToolType.MCP)],
+            "skill_tool_ids": [self.tool_id(ToolType.SKILL)],
+        }
+
+    def assert_edit_denied(self, **changes):
+        with self.assertRaises(AppApiException) as error:
+            self.operate.edit(changes)
+        self.assertEqual(error.exception.code, 403)
 
     def test_open_and_resave_v2_draft_with_missing_mcp_and_skills(self):
         tool = self.tool_id(ToolType.CUSTOM)
@@ -162,22 +173,123 @@ class ApplicationWorkflowToolBindingTests(TestCase):
 
     def test_new_unauthorized_mcp_and_skill_bindings_are_rejected(self):
         for field in ("mcp_tool_ids", "skill_tool_ids"):
-            with self.subTest(field=field), self.assertRaises(AppApiException) as error:
-                self.operate.edit({"work_flow": self.graph(**{field: [str(uuid4())]})})
-            self.assertEqual(error.exception.code, 403)
+            with self.subTest(field=field):
+                self.assert_edit_denied(work_flow=self.graph(**{field: [str(uuid4())]}))
         self.app.refresh_from_db()
         self.assertEqual(self.app.work_flow, {})
 
-    def test_workspace_tools_remain_in_draft_when_editor_lacks_personal_access(self):
-        original = self.graph(mcp_tool_ids=[self.tool_id(ToolType.MCP)], skill_tool_ids=[self.tool_id(ToolType.SKILL)])
+    def test_editor_can_resave_ai_chat_tools_without_personal_access(self):
+        bindings = self.skill_bindings()
+        original = self.graph(**bindings)
         Application.objects.filter(pk=self.app.pk).update(work_flow=original)
         self.auth.return_value = Auth({"USER:w:team"}, {})
 
         draft = self.operate.one()["work_flow"]
         self.assertEqual(draft, original)
-        with self.assertRaises(AppApiException) as error:
+        self.operate.edit({"work_flow": draft})
+        draft["nodes"][0]["properties"]["node_data"]["prompt"] = "Updated prompt"
+        self.operate.edit({"work_flow": draft})
+
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.work_flow, draft)
+        mappings = ResourceMapping.objects.filter(source_id=self.app.pk, target_type="TOOL")
+        self.assertCountEqual(mappings.values_list("target_id", flat=True), [ids[0] for ids in bindings.values()])
+
+    def test_editor_can_keep_and_remove_simple_agent_tools_without_personal_access(self):
+        bindings = self.skill_bindings()
+        Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", **bindings)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+
+        detail = self.operate.one()
+        self.assertEqual({key: detail[key] for key in bindings}, bindings)
+        self.operate.edit({**bindings, "dialogue_number": 3})
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.dialogue_number, 3)
+        self.assertEqual({key: getattr(self.app, key) for key in bindings}, bindings)
+
+        self.operate.edit({"tool_ids": []})
+        mappings = ResourceMapping.objects.filter(source_id=self.app.pk, target_type="TOOL")
+        self.assertCountEqual(
+            mappings.values_list("target_id", flat=True), bindings["mcp_tool_ids"] + bindings["skill_tool_ids"]
+        )
+        self.assert_edit_denied(tool_ids=bindings["tool_ids"])
+
+    def test_simple_agent_cannot_swap_or_replace_unreadable_tools(self):
+        bindings = self.skill_bindings()
+        Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", **bindings)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        self.assert_edit_denied(tool_ids=bindings["skill_tool_ids"])
+        self.assert_edit_denied(mcp_tool_ids=[self.tool_id(ToolType.MCP)])
+        self.app.refresh_from_db()
+        self.assertEqual({key: getattr(self.app, key) for key in bindings}, bindings)
+
+    def test_simple_agent_creation_requires_personal_access_to_all_tools(self):
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        create = ApplicationSerializer(data=self.actor)
+        payload = {
+            "name": "New agent",
+            "type": "SIMPLE",
+            "desc": "Test agent",
+            "prologue": "Hello",
+            "folder_id": self.app.folder_id,
+            "dialogue_number": 1,
+            "knowledge_id_list": [],
+            "knowledge_setting": self.app.knowledge_setting,
+            "model_setting": self.app.model_setting,
+            "problem_optimization": False,
+        }
+        for field, ids in self.skill_bindings().items():
+            with self.subTest(field=field):
+                with self.assertRaises(AppApiException) as error:
+                    create.insert_simple({**payload, field: ids})
+                self.assertEqual(error.exception.code, 403)
+        self.assertFalse(Application.objects.filter(name="New agent").exists())
+
+    def test_adding_an_authorized_tool_does_not_require_access_to_a_retained_tool(self):
+        hidden = self.tool_id(ToolType.CUSTOM)
+        added = self.tool_id(ToolType.CUSTOM)
+        Application.objects.filter(pk=self.app.pk).update(work_flow=self.graph(tool_ids=[hidden]))
+        draft = self.graph(tool_ids=[added, hidden])
+
+        with patch("application.serializers.application.get_authorized_tool_ids", return_value=[added]) as authorize:
             self.operate.edit({"work_flow": draft})
-        self.assertEqual(error.exception.code, 403)
+        authorize.assert_called_once_with(self.actor["user_id"], "team", [added])
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.work_flow, draft)
+
+    def test_existing_tool_cannot_be_rebound_to_a_different_node_or_field(self):
+        tool = self.tool_id(ToolType.CUSTOM)
+        original = self.graph(tool_ids=[tool])
+        Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        copied = self.graph(tool_ids=[tool])
+        copied["nodes"].append({**original["nodes"][0], "id": "other"})
+
+        self.assert_edit_denied(work_flow=copied)
+        self.assert_edit_denied(work_flow=self.graph(tool_ids=[tool, tool]))
+        self.assert_edit_denied(work_flow=self.graph(skill_tool_ids=[tool]))
+        self.assert_edit_denied(work_flow=self.graph(tool_ids=[self.tool_id(ToolType.CUSTOM)]))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.work_flow, original)
+
+    def test_legacy_mcp_binding_can_be_normalized_only_in_the_same_loop(self):
+        def loop(node_id, body):
+            return {"nodes": [{"id": node_id, "type": "loop-node", "properties": {"node_data": {"loop_body": body}}}]}
+
+        mcp = self.tool_id(ToolType.MCP)
+        original = loop("loop", self.graph(mcp_tool_id=mcp))
+        Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        normalized = self.graph(mcp_tool_ids=[mcp])
+        self.operate.edit({"work_flow": loop("loop", normalized)})
+        self.assert_edit_denied(work_flow=loop("other", normalized))
+
+    def test_retained_tool_still_requires_workspace_access(self):
+        shared = self.tool_id(ToolType.SKILL, shared=True)
+        original = self.graph(skill_tool_ids=[shared])
+        Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+        with patch.dict(DatabaseModelManage.model_dict, {"get_authorized_tool": lambda qs, ws: qs.none()}):
+            self.assert_edit_denied(work_flow=original)
         self.app.refresh_from_db()
         self.assertEqual(self.app.work_flow, original)
 

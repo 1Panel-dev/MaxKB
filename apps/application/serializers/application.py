@@ -16,6 +16,7 @@ import pickle
 import re
 import tempfile
 import zipfile
+from collections import Counter
 from functools import reduce
 from typing import Dict, List
 from uuid import UUID
@@ -89,12 +90,19 @@ from users.models import User
 from users.serializers.user import is_workspace_manage_permission_read
 
 
-def _workflow_nodes(work_flow):
+def _workflow_nodes_with_path(work_flow, parent_path=()):
     for node in (work_flow or {}).get("nodes", []) or []:
         node_data = (node.get("properties") or {}).get("node_data") or {}
-        yield node, node_data
+        node_id = node.get("id")
+        path = (*parent_path, node_id) if parent_path is not None and isinstance(node_id, str) and node_id else None
+        yield path, node, node_data
         if node.get("type") == "loop-node":
-            yield from _workflow_nodes(node_data.get("loop_body"))
+            yield from _workflow_nodes_with_path(node_data.get("loop_body"), path)
+
+
+def _workflow_nodes(work_flow):
+    for _path, node, node_data in _workflow_nodes_with_path(work_flow):
+        yield node, node_data
 
 
 def workflow_model_fields(work_flow, default_model_setting=None):
@@ -243,31 +251,50 @@ def get_speech_model(model_id, workspace_id, field, params):
         raise BadRequest400(400, message) from exc
 
 
+TOOL_ID_LIST_FIELDS = ("tool_ids", "skill_tool_ids", "mcp_tool_ids")
+
+
+def _tool_bindings(instance: Dict):
+    """按节点路径、技能分组和工具 ID 标识绑定。空路径表示顶层，None 表示始终校验个人权限。"""
+
+    def collect(data, path):
+        for field in TOOL_ID_LIST_FIELDS:
+            for tool_id in data.get(field) or []:
+                yield path, field, str(tool_id)
+        if data.get("mcp_tool_id"):
+            # AI 对话节点打开旧草稿时会把单个 MCP 转为列表。
+            yield path or None, "mcp_tool_ids", str(data["mcp_tool_id"])
+
+    yield from collect(instance, ())
+    for path, node, data in _workflow_nodes_with_path(instance.get("work_flow")):
+        if data.get("tool_lib_id"):
+            yield None, "tool_lib_id", str(data["tool_lib_id"])
+        yield from collect(data, path if node.get("type") == "ai-chat-node" else None)
+
+
 def get_bound_tool_ids(instance: Dict) -> List[str]:
-    """
-    收集应用配置(含工作流节点)中引用的所有工具id,用于绑定前的权限校验
-    """
-    tool_ids = set()
-    for key in ("tool_ids", "skill_tool_ids", "mcp_tool_ids"):
-        for tool_id in instance.get(key) or []:
-            tool_ids.add(str(tool_id))
-    if instance.get("mcp_tool_id"):
-        tool_ids.add(str(instance.get("mcp_tool_id")))
+    return list({tool_id for _, _, tool_id in _tool_bindings(instance)})
 
-    for _node, node_data in _workflow_nodes(instance.get("work_flow")):
-        for key in ("tool_lib_id", "mcp_tool_id"):
-            if node_data.get(key):
-                tool_ids.add(str(node_data.get(key)))
-        for key in ("mcp_tool_ids", "tool_ids", "skill_tool_ids"):
-            for tool_id in node_data.get(key) or []:
-                tool_ids.add(str(tool_id))
 
-    return list(tool_ids)
+def _split_edited_tool_ids(instance: Dict, application: Application) -> tuple[set[str], set[str]]:
+    """只允许简易智能体和 AI 对话节点在原位置保留草稿已有的技能绑定。"""
+    submitted = Counter(_tool_bindings(instance))
+    if not submitted:
+        return set(), set()
+    if application.type == ApplicationTypeChoices.SIMPLE:
+        stored = {field: getattr(application, field) for field in TOOL_ID_LIST_FIELDS}
+    else:
+        stored = {"work_flow": application.work_flow}
+    previous = Counter(binding for binding in _tool_bindings(stored) if binding[0] is not None)
+    # 先按绑定位置和次数求差，再按 ID 去重。同一工具出现在新位置时仍需个人授权。
+    added = {tool_id for _, _, tool_id in submitted - previous}
+    retained = {tool_id for _, _, tool_id in submitted} - added
+    return added, retained
 
 
 def clear_unavailable_ai_chat_tools(work_flow, workspace_id):
     # v2 草稿可能残留已删除或不再共享给该工作空间的工具。仅按工作空间过滤，
-    # 不因当前编辑者缺少个人权限而删除有效绑定，保存时仍逐项校验使用权限。
+    # 不因当前编辑者缺少个人权限而删除有效绑定。
     chat_nodes = [data for node, data in _workflow_nodes(work_flow) if node.get("type") == "ai-chat-node"]
     tool_ids = {pk for data in chat_nodes for pk in get_bound_tool_ids(data)}
     if not tool_ids:
@@ -276,7 +303,7 @@ def clear_unavailable_ai_chat_tools(work_flow, workspace_id):
     for data in chat_nodes:
         if data.get("mcp_tool_id") and str(data["mcp_tool_id"]) not in available:
             data.pop("mcp_tool_id")
-        for field in ("mcp_tool_ids", "skill_tool_ids", "tool_ids"):
+        for field in TOOL_ID_LIST_FIELDS:
             if data.get(field):
                 data[field] = [pk for pk in data[field] if str(pk) in available]
 
@@ -316,20 +343,25 @@ def validate_application_bindings(user_id, workspace_id, instance):
     require_authorized_ids(ids, get_authorized_application_ids(user_id, workspace_id, ids))
 
 
-def validate_bound_tool_permissions(user_id: str, workspace_id: str, instance: Dict):
-    """
-    校验应用/工作流中绑定的工具和子应用,当前用户是否都有权限使用,防止低权限成员
-    绑定自己被禁止访问的资源,并通过应用/工作流执行绕过单独授权控制。
-    """
-    tool_ids = get_bound_tool_ids(instance)
-    if tool_ids:
-        authorized_tool_ids = set(get_authorized_tool_ids(user_id, workspace_id, tool_ids))
-        unauthorized_tool_ids = [tool_id for tool_id in tool_ids if tool_id not in authorized_tool_ids]
-        if unauthorized_tool_ids:
-            message = lazy_format(
-                _("No permission to use tool(s): {tool_ids}"), tool_ids=", ".join(unauthorized_tool_ids)
-            )
-            raise AppApiException(403, str(message))
+def validate_bound_tool_permissions(
+    user_id: str, workspace_id: str, instance: Dict, *, stored_application: Application | None = None
+):
+    """新增工具绑定和子应用校验个人权限，保留的技能绑定仍需对当前工作空间可用。"""
+    if stored_application is not None and stored_application.workspace_id == workspace_id:
+        added, retained = _split_edited_tool_ids(instance, stored_application)
+    else:
+        added, retained = set(get_bound_tool_ids(instance)), set()
+    unauthorized_tool_ids = set()
+    if added:
+        unauthorized_tool_ids = added.difference(get_authorized_tool_ids(user_id, workspace_id, list(added)))
+    if retained:
+        available = filter_authorized_ids("tool", [pk for pk in retained if is_valid_uuid(pk)], workspace_id)
+        unauthorized_tool_ids.update(retained.difference(available))
+    if unauthorized_tool_ids:
+        message = lazy_format(
+            _("No permission to use tool(s): {tool_ids}"), tool_ids=", ".join(sorted(unauthorized_tool_ids))
+        )
+        raise AppApiException(403, str(message))
 
     application_ids = get_bound_application_ids(instance)
     if application_ids:
@@ -1019,6 +1051,9 @@ class ApplicationSerializer(serializers.Serializer):
         user_id = self.data.get("user_id")
         workspace_id = self.data.get("workspace_id")
         ApplicationCreateSerializer.SimplateRequest(data=instance).is_valid(user_id=user_id, raise_exception=True)
+        validate_bound_tool_permissions(
+            user_id, workspace_id, {field: instance.get(field) for field in TOOL_ID_LIST_FIELDS}
+        )
         application_model = ApplicationCreateSerializer.SimplateRequest.to_application_model(
             user_id, workspace_id, instance
         )
@@ -1645,7 +1680,9 @@ class ApplicationOperateSerializer(serializers.Serializer):
             return self.update_template_workflow(instance, application)
 
         if check_bound_resource_permissions:
-            validate_bound_tool_permissions(self.data.get("user_id"), self.data.get("workspace_id"), instance)
+            validate_bound_tool_permissions(
+                self.data.get("user_id"), self.data.get("workspace_id"), instance, stored_application=application
+            )
 
         if "work_flow" in instance:
             # 把工作流中的字段提取到表上
