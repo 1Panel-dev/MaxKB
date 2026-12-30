@@ -24,14 +24,13 @@ class XlsParseTableHandle(BaseParseTableHandle):
             for sheet in sheets:
                 # 获取合并单元格的范围信息
                 merged_cells = sheet.merged_cells
-                data = []
                 paragraphs = []
                 # 获取第一行作为标题行
                 headers = [sheet.cell_value(0, col_idx) for col_idx in range(sheet.ncols)]
                 # 从第二行开始遍历每一行（跳过标题行）
                 for row_idx in range(1, sheet.nrows):
-                    row_data = {}
-                    for col_idx in range(sheet.ncols):
+                    fields = []
+                    for col_idx, header in enumerate(headers):
                         cell_value = sheet.cell_value(row_idx, col_idx)
 
                         # 检查是否为空单元格，如果为空检查是否在合并区域中
@@ -43,14 +42,8 @@ class XlsParseTableHandle(BaseParseTableHandle):
                                     cell_value = sheet.cell_value(rlo, clo)
                                     break
 
-                        # 将标题作为键，单元格的值作为值存入字典
-                        row_data[headers[col_idx]] = cell_value
-                    data.append(row_data)
-
-                for row in data:
-                    row_output = "; ".join([f"{key}: {value}" for key, value in row.items()])
-                    # print(row_output)
-                    paragraphs.append({"title": "", "content": row_output})
+                        fields.append(f"{header}: {cell_value}")
+                    paragraphs.append({"title": "", "content": "; ".join(fields)})
 
                 result.append({"name": sheet.name, "paragraphs": paragraphs})
 

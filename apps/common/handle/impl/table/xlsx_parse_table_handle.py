@@ -18,26 +18,15 @@ class XlsxParseTableHandle(BaseParseTableHandle):
         return False
 
     def fill_merged_cells(self, sheet, image_dict, drawings):
-        data = []
-
-        # 获取第一行作为标题行
-        headers = []
         rows = iter_sheet_content_rows(sheet, drawings=drawings)
-        try:
-            title_row = next(rows)
-        except StopIteration:
-            return data
-        for idx, cell in enumerate(title_row):
-            if cell.value is None:
-                headers.append(" " * (idx + 1))
-            else:
-                headers.append(cell.value)
-
-        # 从第二行开始遍历每一行
+        title_row = next(rows, ())
+        # 表头可能重名，按列位置对应表头和单元格值。
+        headers = [cell.value if cell.value is not None else " " * idx for idx, cell in enumerate(title_row, 1)]
+        data = []
         for row in rows:
             values = merged_row_values(sheet, row, image_dict, drawings)
-            data.append({header: value if value is not None else "" for header, value in zip(headers, values)})
-        return data
+            data.append([value if value is not None else "" for value in values])
+        return headers, data
 
     def handle(self, file, get_buffer, save_image):
         buffer = get_buffer(file)
@@ -49,11 +38,10 @@ class XlsxParseTableHandle(BaseParseTableHandle):
             for sheetname in wb.sheetnames:
                 paragraphs = []
                 ws = wb[sheetname]
-                data = self.fill_merged_cells(ws, image_dict, drawings.get(sheetname, {}))
+                headers, rows = self.fill_merged_cells(ws, image_dict, drawings.get(sheetname, {}))
 
-                for row in data:
-                    row_output = "; ".join([f"{key}: {value}" for key, value in row.items()])
-                    # print(row_output)
+                for row in rows:
+                    row_output = "; ".join(f"{header}: {value}" for header, value in zip(headers, row))
                     paragraphs.append({"title": "", "content": row_output})
 
                 result.append({"name": sheetname, "paragraphs": paragraphs})
@@ -73,21 +61,21 @@ class XlsxParseTableHandle(BaseParseTableHandle):
             # 遍历所有工作表
             for sheetname in workbook.sheetnames:
                 sheet = workbook[sheetname]
-                rows = self.fill_merged_cells(sheet, image_dict, drawings.get(sheetname, {}))
-                if len(rows) == 0:
+                headers, rows = self.fill_merged_cells(sheet, image_dict, drawings.get(sheetname, {}))
+                if not rows:
                     continue
 
                 # 添加 sheet 名称作为标题
                 md_tables += f"## {sheetname}\n\n"
 
                 # 提取表头和内容
-                headers = [str(key).replace("|", "&#124;").replace("\n", "<br>") for key in rows[0]]
+                headers = [str(header).replace("|", "&#124;").replace("\n", "<br>") for header in headers]
 
                 # 构建 Markdown 表格
                 md_table = "| " + " | ".join(headers) + " |\n"
                 md_table += "| " + " | ".join(["---"] * len(headers)) + " |\n"
                 for row in rows:
-                    cells = [str(value).replace("|", "&#124;").replace("\n", "<br>") for value in row.values()]
+                    cells = [str(value).replace("|", "&#124;").replace("\n", "<br>") for value in row]
                     md_table += "| " + " | ".join(cells) + " |\n"
 
                 md_tables += md_table + "\n\n"

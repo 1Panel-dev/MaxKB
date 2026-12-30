@@ -96,6 +96,24 @@ class WorkflowExcelSplitTests(SimpleTestCase):
         node.execute()
         return context["paragraph_list"]
 
+    def test_xlsx_extraction_preserves_duplicate_headers_in_column_order(self):
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.title = "库存表"
+        sheet.append(["库存", "商品", "库存"])
+        sheet.append([3, "A", 7])
+        sheet.append([0, "B", None])
+        workbook.create_sheet("仅表头").append(["库存", "库存"])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+
+        (document,) = self.extract_file("stock.xlsx", buffer.getvalue())
+
+        self.assertEqual(
+            document["content"].strip(),
+            "## 库存表\n\n| 库存 | 商品 | 库存 |\n| --- | --- | --- |\n| 3 | A | 7 |\n| 0 | B |  |",
+        )
+
     def test_smart_split_keeps_each_sheet_and_its_source_file_separate(self):
         for suffix in (".xlsx", ".XLSX", ".xls"):
             with self.subTest(suffix=suffix):

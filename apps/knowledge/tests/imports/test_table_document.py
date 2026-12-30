@@ -3,6 +3,7 @@ import io
 import zipfile
 
 import openpyxl
+import xlwt
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -125,6 +126,57 @@ class TableDocumentFileTests(UploadedDocumentFileTestsMixin, SimpleTestCase):
     parse_method = "parse_table_file"
     csv_bytes = b"name,value\na,1\n"
     expected_paragraph = {"title": "", "content": "name:a; value:1"}
+
+    def test_xlsx_preserves_duplicate_headers_in_column_order(self):
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.title = "重复表头"
+        sheet.append(["商品", "库存", "库存"])
+        sheet.append(["A", 3, 7])
+        sheet.append(["B", 7, 3])
+        sheet.append(["C", None, 0])
+        other = workbook.create_sheet("不同表头")
+        other.append(["商品", "库存A", "库存B"])
+        other.append(["A", 3, 7])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+
+        file = ContentFile(buffer.getvalue(), name="stock.xlsx")
+        repeated, distinct = self.creator.parse_table_file(file, source_file_id=uuid4())
+
+        self.assertEqual(
+            repeated["paragraphs"],
+            [
+                {"title": "", "content": "商品: A; 库存: 3; 库存: 7"},
+                {"title": "", "content": "商品: B; 库存: 7; 库存: 3"},
+                {"title": "", "content": "商品: C; 库存: ; 库存: 0"},
+            ],
+        )
+        self.assertEqual(distinct["paragraphs"], [{"title": "", "content": "商品: A; 库存A: 3; 库存B: 7"}])
+
+    def test_xls_preserves_duplicate_headers_with_merged_cells(self):
+        workbook = xlwt.Workbook()
+        sheet = workbook.add_sheet("库存表")
+        for column, header in enumerate(["库存", "商品", "库存"]):
+            sheet.write(0, column, header)
+        sheet.write_merge(1, 2, 1, 1, "A")
+        sheet.write(1, 0, 3)
+        sheet.write(1, 2, 7)
+        sheet.write(2, 0, 0)
+        sheet.write(2, 2, 5)
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+
+        file = ContentFile(buffer.getvalue(), name="stock.xls")
+        (document,) = self.creator.parse_table_file(file, source_file_id=uuid4())
+
+        self.assertEqual(
+            document["paragraphs"],
+            [
+                {"title": "", "content": "库存: 3.0; 商品: A; 库存: 7.0"},
+                {"title": "", "content": "库存: 0.0; 商品: A; 库存: 5.0"},
+            ],
+        )
 
     def test_csv_quoted_commas_and_newlines_stay_in_their_cells(self):
         file = ContentFile(b'name,notes,qty\nA,red,7\nA,"red,blue",7\nA,"red\nblue",7\n', name="quoted.csv")
