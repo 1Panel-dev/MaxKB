@@ -247,7 +247,12 @@ sys.stdout.flush()
                         return _is_safe_annotation(node_ann.left) and _is_safe_annotation(node_ann.right)
                     return False
 
-                for arg in node.args.args:
+                all_args = node.args.posonlyargs + node.args.args + node.args.kwonlyargs
+                if node.args.vararg:
+                    all_args.append(node.args.vararg)
+                if node.args.kwarg:
+                    all_args.append(node.args.kwarg)
+                for arg in all_args:
                     if not _is_safe_annotation(arg.annotation):
                         arg.annotation = ast.Name(id="Any", ctx=ast.Load())
                 # 修改返回类型注解为 Result
@@ -258,7 +263,21 @@ sys.stdout.flush()
                     def __init__(self, func_name):
                         self.func_name = func_name
 
-                    def visit_Return(self, node):
+                    # Only the tool function's own returns are wrapped; nested
+                # helpers, class methods and lambdas keep their returns.
+                def visit_FunctionDef(self, node):
+                    return node
+
+                def visit_AsyncFunctionDef(self, node):
+                    return node
+
+                def visit_ClassDef(self, node):
+                    return node
+
+                def visit_Lambda(self, node):
+                    return node
+
+                def visit_Return(self, node):
                         if node.value is None:
                             # return 语句没有返回值
                             new_return = ast.Return(
@@ -286,12 +305,12 @@ sys.stdout.flush()
                         return ast.copy_location(new_return, node)
 
                 transformer = ReturnTransformer(node.name)
-                node = transformer.visit(node)
+                node.body = [transformer.visit(stmt) for stmt in node.body]
                 ast.fix_missing_locations(node)
                 func_code = ast.unparse(node)
                 # 有些模型不支持name是中文,例如: deepseek, 其他模型未知
-                escaped_desc = (name + " " + description).replace("\n", " ").replace("'", " ")
-                functions.append(f"@mcp.tool(description='{escaped_desc}')\n{func_code}\n")
+                escaped_desc = f"{name or ''} {description or ''}".strip().replace("\n", " ")
+                functions.append(f"@mcp.tool(description={escaped_desc!r})\n{func_code}\n")
             else:
                 other_code.append(ast.unparse(node))
         # 构建完整的 MCP 服务器代码
