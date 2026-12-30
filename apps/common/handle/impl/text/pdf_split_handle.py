@@ -303,10 +303,12 @@ class PdfSplitHandle(BaseSplitHandle):
                 position = (page_number, top)
                 position_counts[position] = position_counts.get(position, 0) + 1
 
-        ambiguous_tops = {top for (_page_number, top), count in position_counts.items() if count > 1}
+        # Ambiguity is per (page, top): the same top on another page is a
+        # perfectly usable chapter boundary and must not be discarded.
+        ambiguous_positions = {position for position, count in position_counts.items() if count > 1}
 
         return [
-            (level, title, page_number, None if top in ambiguous_tops else top)
+            (level, title, page_number, None if (page_number, top) in ambiguous_positions else top)
             for level, title, page_number, top in toc
         ]
 
