@@ -83,7 +83,7 @@ defineExpose({ zoom })
         </div>
         <div class="flex-align-center gap-1" @pointerdown.stop @mousedown.stop @keydown.stop @click.stop>
           <el-button text @click="enlargeHandle">
-            <MkIcon name="icon_magnify_outlined" :size="20" />
+            <MkIcon :name="enlarge ? 'icon_minify_outlined' : 'icon_magnify_outlined'" :size="20" />
           </el-button>
           <!-- 展开或收起节点 -->
           <el-button text @click="showNode = !showNode">
