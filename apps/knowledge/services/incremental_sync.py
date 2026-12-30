@@ -1,12 +1,12 @@
 """Stable-ID, three-way paragraph synchronization for external documents."""
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional
 
 import uuid_utils.compat as uuid
 from common.chunk import text_to_chunk
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Sum
 from django.db.models.functions import Length
 from django.utils import timezone
@@ -80,6 +80,41 @@ class MergeResult:
         return [*self.created_ids, *self.updated_ids]
 
 
+class _ParagraphIndex:
+    """Keep source order and uniqueness checks current as matches consume candidates."""
+
+    def __init__(self, paragraphs):
+        self.remaining = {}
+        self.by_key = {}
+        self.by_hash = defaultdict(OrderedDict)
+        self.by_title = defaultdict(OrderedDict)
+        for paragraph in paragraphs:
+            if paragraph.origin != ContentOrigin.SYNCED:
+                continue
+            digest = paragraph.source_hash or paragraph_hash(paragraph.title, paragraph.content)
+            title = _normalized_title(paragraph.title)
+            self.remaining[paragraph.id] = (paragraph, digest, title)
+            if paragraph.source_key:
+                self.by_key[paragraph.source_key] = paragraph
+            self.by_hash[digest][paragraph.id] = paragraph
+            self.by_title[title][paragraph.id] = paragraph
+
+    def __iter__(self):
+        return (row[0] for row in self.remaining.values())
+
+    def remove(self, paragraph):
+        _, digest, title = self.remaining.pop(paragraph.id)
+        self.by_key.pop(paragraph.source_key, None)
+        del self.by_hash[digest][paragraph.id]
+        del self.by_title[title][paragraph.id]
+
+    def match_hash(self, digest, *, unique=False):
+        candidates = self.by_hash.get(digest)
+        if candidates and (not unique or len(candidates) == 1):
+            return next(iter(candidates.values()))
+        return None
+
+
 class IncrementalDocumentSync:
     def __init__(
         self,
@@ -100,39 +135,29 @@ class IncrementalDocumentSync:
     def _snapshot(item: Dict) -> Dict:
         return {"title": item.get("title") or "", "content": item.get("content") or ""}
 
-    def _match(self, remote: Dict, unmatched: List[Paragraph]) -> Optional[Paragraph]:
-        unmatched = [p for p in unmatched if p.origin == ContentOrigin.SYNCED]
-        if self.source_authoritative:
-            by_hash = next(
-                (
-                    p
-                    for p in unmatched
-                    if (p.source_hash or paragraph_hash(p.title, p.content)) == remote["source_hash"]
-                ),
-                None,
-            )
-            if by_hash is not None:
-                return by_hash
-            by_title = [p for p in unmatched if _normalized_title(p.title) == _normalized_title(remote["title"])]
-            # Repeated headings are paired in source order after unchanged chunks are reserved.
-            return next(
-                (p for p in by_title if p.source_key == remote["source_key"]), by_title[0] if by_title else None
-            )
-        exact = next((p for p in unmatched if p.source_key and p.source_key == remote["source_key"]), None)
-        if exact:
+    def _match(self, remote: Dict, unmatched: _ParagraphIndex | List[Paragraph]) -> Optional[Paragraph]:
+        if not isinstance(unmatched, _ParagraphIndex):
+            unmatched = _ParagraphIndex(unmatched)
+        exact = unmatched.by_key.get(remote["source_key"])
+        if exact is not None and not self.source_authoritative:
             return exact
-        # Legacy paragraphs have no stable key. Exact content is safe; title/position is only used when unique.
-        by_hash = [
-            p for p in unmatched if (p.source_hash or paragraph_hash(p.title, p.content)) == remote["source_hash"]
-        ]
-        if len(by_hash) == 1:
-            return by_hash[0]
-        by_title = [p for p in unmatched if _normalized_title(p.title) == _normalized_title(remote["title"])]
-        if len(by_title) == 1 and abs((by_title[0].position or 0) - remote["position"]) <= 2:
-            return by_title[0]
+        by_hash = unmatched.match_hash(remote["source_hash"], unique=not self.source_authoritative)
+        if by_hash is not None:
+            return by_hash
+        by_title = unmatched.by_title.get(_normalized_title(remote["title"]))
+        if not by_title:
+            return None
+        first = next(iter(by_title.values()))
+        if self.source_authoritative:
+            # Repeated headings prefer an unchanged key, then the first remaining source position.
+            return exact if exact is not None and exact.id in by_title else first
+        if len(by_title) == 1 and abs((first.position or 0) - remote["position"]) <= 2:
+            return first
         return None
 
-    def _merge_matched(self, paragraph: Paragraph, remote: Dict, result: MergeResult):
+    def _merge_matched(self, paragraph: Paragraph, remote: Dict, result: MergeResult, *, child_length_changed=None):
+        if child_length_changed is None:
+            child_length_changed = self._child_length_changed()
         if self.source_authoritative:
             # An unchanged source chunk must not overwrite a user's local edits.
             if (
@@ -145,8 +170,7 @@ class IncrementalDocumentSync:
                 if paragraph.source_key != remote["source_key"]:
                     paragraph.source_key = remote["source_key"]
                     updated_fields.append("source_key")
-                old_split = normalize_document_strategy(self.document.doc_strategy)["split"]
-                if old_split["child_length"] != self.strategy["split"]["child_length"]:
+                if child_length_changed:
                     paragraph.chunks = text_to_chunk(paragraph.content, self.strategy["split"]["child_length"])
                     updated_fields.append("chunks")
                     result.updated_ids.append(str(paragraph.id))
@@ -192,6 +216,22 @@ class IncrementalDocumentSync:
             }
         local_changed = paragraph.local_state == LocalState.MODIFIED or (local != base and local != comparable_base)
         remote_changed = incoming != base
+
+        if (
+            not local_changed
+            and not remote_changed
+            and not child_length_changed
+            and paragraph.local_state == LocalState.CLEAN
+            and paragraph.sync_state == SyncState.ACTIVE
+            and paragraph.is_active
+            and paragraph.source_key == remote["source_key"]
+            and paragraph.source_hash == remote["source_hash"]
+            and paragraph.source_updated_at == remote.get("source_updated_at")
+            and paragraph.source_snapshot == incoming
+            and paragraph.chunks
+        ):
+            result.unchanged_ids.append(str(paragraph.id))
+            return
 
         paragraph.source_key = remote["source_key"]
         paragraph.source_hash = remote["source_hash"]
@@ -239,6 +279,10 @@ class IncrementalDocumentSync:
                 "update_time",
             ]
         )
+
+    def _child_length_changed(self):
+        previous = normalize_document_strategy(self.document.doc_strategy)["split"]["child_length"]
+        return previous != self.strategy["split"]["child_length"]
 
     def _create(self, remote: Dict, result: MergeResult) -> Paragraph:
         paragraph = Paragraph.objects.create(
@@ -318,40 +362,80 @@ class IncrementalDocumentSync:
                 paragraph.position = position
                 paragraph.save(update_fields=["position", "update_time"])
 
+    @transaction.atomic(savepoint=False)
     def _sync_title_questions(self, paragraphs: List[Paragraph]):
-        auto_mappings = ProblemParagraphMapping.objects.filter(
-            document_id=self.document.id, meta__index_source="paragraph_title"
-        )
+        knowledge_id, document_id = self.document.knowledge_id, self.document.id
+        mappings = ProblemParagraphMapping.objects.filter(knowledge_id=knowledge_id, document_id=document_id)
         if self.source_authoritative:
-            auto_mappings = auto_mappings.filter(paragraph__origin=ContentOrigin.SYNCED)
+            mappings = mappings.filter(paragraph__origin=ContentOrigin.SYNCED)
+        automatic = mappings.filter(meta__index_source="paragraph_title")
+        needed = {}
+
         if not self.strategy["index"]["title_as_question"]:
-            problem_ids = list(auto_mappings.values_list("problem_id", flat=True))
-            auto_mappings.delete()
-            Problem.objects.filter(id__in=problem_ids, problemparagraphmapping__isnull=True).delete()
+            stale = dict(automatic.values_list("id", "problem_id"))
+        else:
+            titles = {
+                str(p.id): (p.title or "").strip()[:256]
+                for p in paragraphs
+                if not self.source_authoritative or p.origin == ContentOrigin.SYNCED
+            }
+            if not titles:
+                return
+            needed = {pk: title for pk, title in titles.items() if title}
+            stale = {}
+            for mapping_id, paragraph_id, problem_id, content, source in mappings.filter(
+                paragraph_id__in=titles
+            ).values_list("id", "paragraph_id", "problem_id", "problem__content", "meta__index_source"):
+                key = str(paragraph_id)
+                if content and content == titles[key]:
+                    # A manual link already covers this title. Never convert it into an automatic link.
+                    needed.pop(key, None)
+                elif source == "paragraph_title":
+                    stale[mapping_id] = problem_id
+
+        if not needed and not stale:
             return
-        for paragraph in paragraphs:
-            title = (paragraph.title or "").strip()
-            stale = auto_mappings.filter(paragraph_id=paragraph.id).exclude(problem__content=title[:256])
-            stale_problem_ids = list(stale.values_list("problem_id", flat=True))
-            stale.delete()
-            Problem.objects.filter(id__in=stale_problem_ids, problemparagraphmapping__isnull=True).delete()
-            if not title:
-                continue
-            problem, _ = Problem.objects.get_or_create(
-                knowledge_id=self.document.knowledge_id,
-                content=title[:256],
-                defaults={"id": uuid.uuid7()},
+        # Different documents can add the same title concurrently. There is no unique
+        # constraint on (knowledge, content), so serialize title writes within this knowledge base.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                ["knowledge.title_questions", str(knowledge_id)],
             )
-            mapping, created = ProblemParagraphMapping.objects.get_or_create(
-                knowledge_id=self.document.knowledge_id,
-                document_id=self.document.id,
-                paragraph_id=paragraph.id,
-                problem_id=problem.id,
-                defaults={"id": uuid.uuid7()},
-            )
-            if created:
-                mapping.meta = {**mapping.meta, "index_source": "paragraph_title"}
-                mapping.save(update_fields=["meta", "update_time"])
+        if needed:
+            self._add_title_questions(needed)
+
+        # Create links first so a title moving between paragraphs keeps its problem ID and statistics.
+        if stale:
+            automatic.filter(id__in=stale).delete()
+            Problem.objects.filter(
+                knowledge_id=knowledge_id, id__in=set(stale.values()), problemparagraphmapping__isnull=True
+            ).delete()
+
+    def _add_title_questions(self, titles):
+        knowledge_id = self.document.knowledge_id
+        contents = dict.fromkeys(titles.values())
+        by_content = {}
+        problems = Problem.objects.filter(knowledge_id=knowledge_id, content__in=contents).order_by("id")
+        for content, pk in problems.values_list("content", "id"):
+            by_content.setdefault(content, pk)
+        missing = [Problem(knowledge_id=knowledge_id, content=title) for title in contents if title not in by_content]
+        if missing:
+            Problem.objects.bulk_create(missing, batch_size=500)
+            by_content.update((problem.content, problem.id) for problem in missing)
+        ProblemParagraphMapping.objects.bulk_create(
+            [
+                ProblemParagraphMapping(
+                    knowledge_id=knowledge_id,
+                    document_id=self.document.id,
+                    paragraph_id=paragraph_id,
+                    problem_id=by_content[title],
+                    meta={"index_source": "paragraph_title"},
+                )
+                for paragraph_id, title in titles.items()
+            ],
+            batch_size=500,
+        )
 
     @transaction.atomic
     def merge(self, paragraphs: Iterable[Dict]) -> MergeResult:
@@ -365,7 +449,7 @@ class IncrementalDocumentSync:
             for paragraph in existing
         ):
             raise ValueError("Remote synchronization returned an empty paragraph snapshot")
-        unmatched = [paragraph for paragraph in existing if paragraph.origin == ContentOrigin.SYNCED]
+        unmatched = _ParagraphIndex(existing)
         ordered_synced, result = [], MergeResult()
         matches = [None] * len(remote_list)
         is_web = self.document.type == KnowledgeType.WEB
@@ -373,14 +457,7 @@ class IncrementalDocumentSync:
             # Reserve every unchanged chunk before matching changed chunks by title. Otherwise
             # an inserted chunk under a repeated heading could consume an unchanged old chunk.
             for index, remote in enumerate(remote_list):
-                paragraph = next(
-                    (
-                        p
-                        for p in unmatched
-                        if (p.source_hash or paragraph_hash(p.title, p.content)) == remote["source_hash"]
-                    ),
-                    None,
-                )
+                paragraph = unmatched.match_hash(remote["source_hash"])
                 if paragraph is not None:
                     matches[index] = paragraph
                     unmatched.remove(paragraph)
@@ -408,6 +485,7 @@ class IncrementalDocumentSync:
                     matches[index] = paragraph
                     unmatched.remove(paragraph)
 
+        unmatched = list(unmatched)
         if self.source_authoritative:
             preserve_incoming_image_files(
                 [paragraph.id for paragraph in unmatched], self.document.knowledge_id, remote_list
@@ -427,11 +505,12 @@ class IncrementalDocumentSync:
                 rekey_ids.extend(p.id for p in unmatched if p.source_key in incoming_keys)
             if rekey_ids:
                 Paragraph.objects.filter(document=self.document, id__in=rekey_ids).update(source_key="")
+        child_length_changed = self._child_length_changed()
         for remote, paragraph in zip(remote_list, matches):
             if paragraph is None:
                 paragraph = self._create(remote, result)
             else:
-                self._merge_matched(paragraph, remote, result)
+                self._merge_matched(paragraph, remote, result, child_length_changed=child_length_changed)
             ordered_synced.append(paragraph)
         if not self.source_authoritative:
             self._handle_remote_deletes(unmatched, result)
@@ -447,9 +526,10 @@ class IncrementalDocumentSync:
             active_paragraphs = Paragraph.objects.filter(document=self.document, is_active=True)
             if self.source_authoritative:
                 active_paragraphs = active_paragraphs.filter(origin=ContentOrigin.SYNCED)
+            already_scheduled = set(result.reembed_ids)
             for paragraph_id in active_paragraphs.values_list("id", flat=True):
                 value = str(paragraph_id)
-                if value not in result.reembed_ids:
+                if value not in already_scheduled:
                     result.updated_ids.append(value)
         self.document.doc_strategy = self.strategy
         self.document.source_hash = document_source_hash(remote_list)
