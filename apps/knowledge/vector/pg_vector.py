@@ -23,7 +23,7 @@ from common.db.sql_execute import select_list, sql_execute, update_execute
 from common.exception.app_exception import AppApiException
 from common.utils.common import get_file_content
 from common.utils.logger import maxkb_logger
-from common.utils.ts_vecto_util import to_ts_vector, to_tsquery
+from common.utils.ts_vecto_util import to_ts_vector
 from knowledge.models import Embedding, SearchMode, SourceType, Termbase
 from knowledge.vector.base_vector import (
     BaseVectorStore,
@@ -31,7 +31,15 @@ from knowledge.vector.base_vector import (
     normalize_for_embedding,
     normalize_search_results,
 )
+from knowledge.vector.pg_fulltext import prepare_text_query
 from maxkb.conf import PROJECT_DIR
+
+
+def _shared_text_query(query_text, knowledge_id_list, search_mode):
+    # 仅在本次分库召回之间共享，避免缓存过期术语或在图片查询中分词。
+    if len(knowledge_id_list) > 1 and search_mode in (SearchMode.keywords, SearchMode.blend):
+        return prepare_text_query(query_text, knowledge_id_list)
+    return None
 
 
 class PGVector(BaseVectorStore):
@@ -200,6 +208,7 @@ class PGVector(BaseVectorStore):
             if search_handle is None:
                 continue
 
+            text_query = _shared_text_query(query_text, knowledge_id_list, unit_search_mode)
             # Query per knowledge base to leverage per-KB partial HNSW indexes
             # (WHERE knowledge_id = '{k_id}'), which won't be used with knowledge_id__in.
             for knowledge_id in knowledge_id_list:
@@ -218,6 +227,7 @@ class PGVector(BaseVectorStore):
                     similarity,
                     unit_search_mode,
                     knowledge_id_list,
+                    text_query=text_query,
                 )
                 all_results.extend(
                     {
@@ -284,11 +294,19 @@ class PGVector(BaseVectorStore):
                         query_set, query_text, query_embedding, top_n, similarity, search_mode, knowledge_id_list
                     )
                 else:
+                    text_query = _shared_text_query(query_text, knowledge_id_list, search_mode)
                     all_results = []
                     for kid in knowledge_id_list:
                         query_set = build_query_set(kid)
                         results = search_handle.handle(
-                            query_set, query_text, query_embedding, top_n, similarity, search_mode, knowledge_id_list
+                            query_set,
+                            query_text,
+                            query_embedding,
+                            top_n,
+                            similarity,
+                            search_mode,
+                            knowledge_id_list,
+                            text_query=text_query,
                         )
                         all_results.extend(results)
                     all_results.sort(key=lambda x: x.get("similarity", x.get("comprehensive_score", 0)), reverse=True)
@@ -344,6 +362,7 @@ class ISearch(ABC):
         similarity: float,
         search_mode: SearchMode,
         knowledge_id_list: list[str] = None,
+        text_query: tuple[str, list[str]] | None = None,
     ):
         pass
 
@@ -358,6 +377,7 @@ class EmbeddingSearch(ISearch):
         similarity: float,
         search_mode: SearchMode,
         knowledge_id_list: list[str] = None,
+        text_query: tuple[str, list[str]] | None = None,
     ):
         exec_sql, exec_params = generate_sql_by_query_dict(
             {"embedding_query": query_set},
@@ -395,6 +415,7 @@ class KeywordsSearch(ISearch):
         similarity: float,
         search_mode: SearchMode,
         knowledge_id_list: list[str] = None,
+        text_query: tuple[str, list[str]] | None = None,
     ):
         exec_sql, exec_params = generate_sql_by_query_dict(
             {"keywords_query": query_set},
@@ -403,12 +424,7 @@ class KeywordsSearch(ISearch):
             ),
             with_table_name=True,
         )
-        terms = (
-            list(QuerySet(Termbase).filter(knowledge_id__in=knowledge_id_list).values_list("content", flat=True))
-            if knowledge_id_list
-            else None
-        )
-        ts_query, words = to_tsquery(query_text, user_words=terms)
+        ts_query, words = text_query or prepare_text_query(query_text, knowledge_id_list)
         if not words:
             return []
         embedding_model = select_list(
@@ -439,18 +455,14 @@ class BlendSearch(ISearch):
         similarity: float,
         search_mode: SearchMode,
         knowledge_id_list: list[str] = None,
+        text_query: tuple[str, list[str]] | None = None,
     ):
         exec_sql, exec_params = generate_sql_by_query_dict(
             {"embedding_query": query_set},
             select_string=get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "blend_search.sql")),
             with_table_name=True,
         )
-        terms = (
-            list(QuerySet(Termbase).filter(knowledge_id__in=knowledge_id_list).values_list("content", flat=True))
-            if knowledge_id_list
-            else None
-        )
-        ts_query, words = to_tsquery(query_text, user_words=terms)
+        ts_query, words = text_query or prepare_text_query(query_text, knowledge_id_list)
         embedding_model = select_list(
             exec_sql,
             [

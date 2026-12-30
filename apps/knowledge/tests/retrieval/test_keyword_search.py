@@ -10,12 +10,13 @@ from django.test import TestCase
 
 from common.chunk import text_to_chunk
 from common.event.listener_manage import ListenerManagement
-from common.utils.ts_vecto_util import to_ts_vector
+from common.utils.ts_vecto_util import to_ts_vector, to_tsquery
 from knowledge.models import (
     Document,
     Embedding,
     File,
     Knowledge,
+    KnowledgeFolder,
     Paragraph,
     ParagraphAsset,
     Problem,
@@ -37,6 +38,10 @@ SERIALIZER = "knowledge.serializers.paragraph"
 
 
 class KeywordSearchTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        KnowledgeFolder.objects.get_or_create(id="default", defaults={"name": "Root"})
+
     def setUp(self):
         self.knowledge = self.create_knowledge()
         self.model = MagicMock()
@@ -75,6 +80,39 @@ class KeywordSearchTestCase(TestCase):
 
 
 class KeywordSearchTests(KeywordSearchTestCase):
+    def test_multiple_knowledge_bases_share_one_text_query_per_request(self):
+        other = self.create_knowledge()
+        ids = [str(self.knowledge.id), str(other.id)]
+        Termbase.objects.create(knowledge=self.knowledge, content="智能体平台")
+        Termbase.objects.create(knowledge=other, content="知识库")
+        first = self.add("智能体平台的知识库介绍")
+        second = self.add("知识库与智能体平台", knowledge=other)
+        vector = PGVector()
+        text = "智能体平台 知识库"
+        for mode in (SearchMode.keywords, SearchMode.blend):
+            for method in ("query", "hit_test"):
+                with (
+                    self.subTest(method=method, mode=mode),
+                    patch("knowledge.vector.pg_fulltext.to_tsquery", wraps=to_tsquery) as tokenize,
+                    self.assertNumQueries(3),  # 一次术语查询，每个知识库各一次召回
+                ):
+                    if method == "query":
+                        hits = vector.query(text, [1.0, 0.0], ids, None, [], [], True, 10, 0, mode)
+                    else:
+                        hits = vector.hit_test(text, ids, [], 10, 0, mode, self.model)
+                    self.assertCountEqual([str(hit["paragraph_id"]) for hit in hits], [str(first.id), str(second.id)])
+                    tokenize.assert_called_once()
+                    self.assertCountEqual(tokenize.call_args.kwargs["user_words"], ["智能体平台", "知识库"])
+
+    def test_vector_only_requests_do_not_load_terms(self):
+        ids = [str(self.knowledge.id), str(self.create_knowledge().id)]
+        self.model.supports_image_embedding.return_value = True
+        self.model.embed_images.return_value = [[1.0, 0.0]]
+        with self.assertNumQueries(2):
+            PGVector().query("chart", [1.0, 0.0], ids, None, [], [], True, 10, 0, SearchMode.embedding)
+        with self.assertNumQueries(2):
+            PGVector().hit_test("", ids, [], 10, 0, SearchMode.blend, self.model, ["image"])
+
     def test_codes_match_exactly(self):
         docs = ["错误码 ERR-1024 表示连接超时", "错误码 ERR 说明总览", "ERR-2048 磁盘空间不足", "支持 gpt-4 与 gpt-5"]
         docs += ["MaxKB v2.10.3 升级说明", "MaxKB v2.10.4 升级说明", "字段 user_id 用于标识用户", "user 表的 id 说明"]

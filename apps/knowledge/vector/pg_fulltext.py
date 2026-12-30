@@ -20,6 +20,16 @@ from knowledge.vector.base_vector import normalize_search_results
 from maxkb.conf import PROJECT_DIR
 
 
+def prepare_text_query(query_text: str, knowledge_id_list: list[str] | None) -> tuple[str, list[str]]:
+    """使用本次检索范围的全部术语生成全文查询。"""
+    terms = (
+        list(QuerySet(Termbase).filter(knowledge_id__in=knowledge_id_list).values_list("content", flat=True))
+        if knowledge_id_list
+        else None
+    )
+    return to_tsquery(query_text, user_words=terms)
+
+
 def text_rank_by_ids(embedding_ids: List[str], query_text: str, knowledge_id_list: list[str] | None) -> Dict[str, dict]:
     """
     给定一批 embedding id，计算其在 PG tsvector 上的文本相关性得分，
@@ -38,12 +48,7 @@ def text_rank_by_ids(embedding_ids: List[str], query_text: str, knowledge_id_lis
         select_string=get_file_content(os.path.join(PROJECT_DIR, "apps", "knowledge", "sql", "blend_text_rank.sql")),
         with_table_name=True,
     )
-    terms = (
-        list(QuerySet(Termbase).filter(knowledge_id__in=knowledge_id_list).values_list("content", flat=True))
-        if knowledge_id_list
-        else None
-    )
-    ts_query, words = to_tsquery(query_text, user_words=terms)
+    ts_query, words = prepare_text_query(query_text, knowledge_id_list)
     rows = select_list(exec_sql, [ts_query, words, max(len(words), 1), ts_query, *exec_params])
     return {row["id"]: row for row in rows}
 

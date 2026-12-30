@@ -155,6 +155,7 @@ class VectorSearchMetadataTests(SimpleTestCase):
                 with (
                     self.subTest(vector=type(vector).__name__, mode=mode),
                     patch("knowledge.vector.pg_vector.QuerySet"),
+                    patch("knowledge.vector.pg_vector.prepare_text_query", return_value=("chart", ["chart"])),
                     patch.object(MilvusVector, "_has_collection", return_value=False),
                     patch("knowledge.vector.pg_fulltext.select_list", side_effect=lambda *args: [dict(sql_rows[0])]),
                     patch("knowledge.vector.milvus_vector.text_rank_by_ids", return_value={}),
