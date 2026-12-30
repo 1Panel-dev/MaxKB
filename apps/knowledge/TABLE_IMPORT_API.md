@@ -33,6 +33,11 @@ missing, invalid, duplicate, or inaccessible IDs. Uploaded source IDs are reused
 associated with the knowledge base so temporary-file cleanup does not remove them.
 The response uses the existing success envelope and created-document list.
 
+For both QA endpoints, each ZIP must contain at least one CSV file or XLS/XLSX sheet
+with a nonblank answer. Questions are optional. Empty sheets, empty files and
+attachments are skipped. If an archive has no importable answers, the request
+returns an error before any documents are created.
+
 The original multipart `document/table` and `document/qa` endpoints remain available.
 After upload, the frontend calls `document/table_by_file_ids` or `document/qa_by_file_ids`
 with the same JSON body shown above instead of posting the file bytes again.
