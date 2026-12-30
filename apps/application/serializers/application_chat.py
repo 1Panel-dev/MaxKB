@@ -8,6 +8,7 @@
 """
 
 import datetime
+import json
 import os
 import re
 from tempfile import TemporaryFile
@@ -241,6 +242,8 @@ class ApplicationChatQuerySerializers(serializers.Serializer):
             reasoning = node.get("reasoning_content") or ""
         if not answer:
             answer = node.get("answer") or ""
+        if not isinstance(answer, str):
+            answer = json.dumps(answer, ensure_ascii=False)
         return reasoning, answer
 
     @staticmethod
