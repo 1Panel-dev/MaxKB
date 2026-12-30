@@ -250,6 +250,7 @@ watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
             controls-position="right"
             align="left"
             :step="1"
+            :max="10"
             :step-strictly="true"
           />
         </el-form-item>
