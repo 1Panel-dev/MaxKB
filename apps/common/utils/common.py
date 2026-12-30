@@ -225,10 +225,12 @@ def markdown_to_plain_text(md: str) -> str:
     # 移除斜体 *text* 或 _text_
     text = re.sub(r"\*(.*?)\*", r"\1", text)
     text = re.sub(r"_(.*?)_", r"\1", text)
+    # 移除代码块 ```code``` / ~~~code~~~（含未闭合围栏到文末）。
+    # 必须在行内代码之前处理：行内代码正则会先吃掉围栏的前两个反引号，
+    # 使代码块正则永远匹配不到，代码内容被当作正文朗读。
+    text = re.sub(r"```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)", "", text, flags=re.DOTALL)
     # 移除行内代码 `code`
     text = re.sub(r"`(.*?)`", r"\1", text)
-    # 移除代码块 ```code```
-    text = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
     # 移除多余的换行符
     text = re.sub(r"\n{2,}", "\n", text)
     # 使用正则表达式去除所有 HTML 标签
