@@ -54,7 +54,7 @@ const apiQuery = computed(() => {
   const query = application.value?.work_flow?.nodes
     ?.find((n) => n.id === 'base-node')
     ?.properties?.api_input_field_list?.map((f: ApiInputField) => {
-      return `${f.variable}=${f.default_value}`
+      return `${encodeURIComponent(f.variable)}=${encodeURIComponent(f.default_value ?? '')}`
     })
     .join('&')
   if (query) {

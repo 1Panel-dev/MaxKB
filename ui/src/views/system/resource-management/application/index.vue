@@ -34,8 +34,8 @@ const chatBasePath = CHAT_API_BASE_PATH.replace(/\/api$/, '')
 function apiQuery(application: ApplicationDetail) {
   const query = application?.work_flow?.nodes
     ?.find((n) => n.id === 'base-node')
-    ?.properties?.api_input_field_list.map((field: ApiInputField) => {
-      return `${field.variable}=${field.default_value}`
+    ?.properties?.api_input_field_list?.map((field: ApiInputField) => {
+      return `${encodeURIComponent(field.variable)}=${encodeURIComponent(field.default_value ?? '')}`
     })
     .join('&')
   if (query) {
