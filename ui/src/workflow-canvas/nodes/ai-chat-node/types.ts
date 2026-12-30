@@ -1,4 +1,4 @@
-import type { ApplicationDetail, SkillKnowledge, ToolItem } from '@/api/types'
+import type { ApplicationDetail, ToolItem } from '@/api/types'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 
 export type AiModelSource = 'custom' | 'default' | 'reference'
@@ -38,7 +38,6 @@ export interface ResourceSetting extends McpSetting {
   application_ids: string[]
   mcp_output_enable: boolean
   skill_knowledge_ids: string[]
-  skill_knowledge_list: SkillKnowledge[]
   skill_tool_ids: string[]
   tool_ids: string[]
 }

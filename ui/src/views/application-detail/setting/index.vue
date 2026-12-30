@@ -450,6 +450,7 @@ onMounted(() => {
                 <ResourceSetting
                   :setting="settings"
                   :application-options="applicationOptions"
+                  :knowledge-options="settings.skill_knowledge_list"
                   :tool-options="toolOptions"
                   :skill-options="toolOptions"
                   :mcp-options="toolOptions"

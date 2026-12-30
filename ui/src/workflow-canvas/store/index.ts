@@ -3,6 +3,7 @@ import type {
   ChatCompletionPayload,
   Dict,
   DynamicFormField,
+  KnowledgeItem,
   KnowledgeTagGroup,
   KnowledgeWorkflowAction,
   ModelItem,
@@ -37,6 +38,10 @@ type ApiModule = {
   getAllTool?: (query?: Dict<unknown>) => Promise<ToolItem[]>
   /** 共享给当前范围的工具不分页列表，与工具选择弹窗共享目录一致 */
   getAllSharedTool?: (query?: Dict<unknown>) => Promise<ToolItem[]>
+  /** 当前范围自有知识库的不分页列表 */
+  getAllKnowledge?: () => Promise<KnowledgeItem[]>
+  /** 共享给当前范围的知识库不分页列表 */
+  getAllSharedKnowledge?: () => Promise<KnowledgeItem[]>
   getToolById?: (toolId: string) => Promise<ToolItem>
   getLatestKnowledgeAction?: (knowledgeId: string) => Promise<KnowledgeWorkflowAction | null>
   postPromptGenerate: (modelId: string, payload: PromptGeneratePayload) => Promise<Response>
@@ -64,6 +69,10 @@ export type WorkflowStoreApi = {
   getSharedSkillToolList: () => Promise<ToolItem[]>
   /** 查询已发布智能体，可按文件夹筛选，当前范围不支持查询时返回空数组。 */
   getAllApplication: (folderId?: string) => Promise<ApplicationDetail[]>
+  /** 当前范围的自有知识库；不支持查询时返回空数组 */
+  getKnowledgeList: () => Promise<KnowledgeItem[]>
+  /** 共享给当前范围的知识库；当前范围或版本不支持共享时返回空数组 */
+  getSharedKnowledgeList: () => Promise<KnowledgeItem[]>
   getToolById: (toolId: string) => Promise<ToolItem>
   getKnowledgeTags: (knowledgeIds: string[]) => Promise<KnowledgeTagGroup[]>
   /** 知识库工作流最近一次执行（调试或导入）的详情，不缓存；当前范围不支持或没有记录时为 null */
@@ -219,6 +228,14 @@ export function useWorkflowStore(resourceScope: string): WorkflowStore {
         if (!scopeQuery) return Promise.resolve([])
         const query = { ...scopeQuery, publish_status: 'published' }
         return withCache(`application-list:${JSON.stringify(query)}`, () => requestApi.getAllApplication!(query), force)
+      },
+      getKnowledgeList(): Promise<KnowledgeItem[]> {
+        if (!requestApi.getAllKnowledge) return Promise.resolve([])
+        return withCache(`knowledge-all:${getResourceWorkspaceId() ?? ''}`, () => requestApi.getAllKnowledge!(), force)
+      },
+      getSharedKnowledgeList(): Promise<KnowledgeItem[]> {
+        if (!requestApi.getAllSharedKnowledge) return Promise.resolve([])
+        return withCache(`knowledge-shared:${getResourceWorkspaceId() ?? ''}`, () => requestApi.getAllSharedKnowledge!(), force)
       },
       getToolById(toolId: string): Promise<ToolItem> {
         if (!requestApi.getToolById) return Promise.resolve({} as ToolItem)
