@@ -17,7 +17,7 @@ from typing import List, Dict
 from django.utils.translation import gettext as _
 from common.exception.app_exception import AppApiException
 from common.utils.common import group_by
-from common.utils.thread_pool import release_connection_before_wait
+from common.utils.thread_pool import CancelEvent, release_connection_before_wait
 
 
 class Node:
@@ -300,7 +300,7 @@ class AsyncRunner:
     """跨线程取消感知地运行异步协程;cancel() 置位事件使阻塞中的流式中断并抛 CancelledException。"""
 
     def __init__(self):
-        self.cancel_event = threading.Event()
+        self.cancel_event = CancelEvent()
         self._lock = threading.Lock()
         self._loop = None
         self._task = None
