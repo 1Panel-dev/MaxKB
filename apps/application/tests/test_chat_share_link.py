@@ -275,3 +275,12 @@ class ChatShareLinkManageTests(TestCase):
     def test_delete_rejects_malformed_link(self):
         with self.assertRaises(AppApiException):
             self.delete("not-a-valid-link!")
+
+    def test_detail_rejects_malformed_link(self):
+        # A malformed public share link must surface the same friendly
+        # "Share link does not exist" error as the delete path, not an
+        # unhandled ValueError from the base62 decoder.
+        for link in ("not-a-valid-link!", "z" * 30):
+            with self.subTest(link=link):
+                with self.assertRaises(AppApiException):
+                    ChatShareLinkDetailSerializer(data={"link": link}).get_record_list()
