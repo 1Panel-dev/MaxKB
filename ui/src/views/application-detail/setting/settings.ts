@@ -165,6 +165,7 @@ export function createSettingsPayload(settings: ApplicationSettings): Applicatio
     'application_list',
     'tool_list',
     'skill_tool_list',
+    'skill_knowledge_list',
     'work_flow',
     'create_time',
     'update_time',

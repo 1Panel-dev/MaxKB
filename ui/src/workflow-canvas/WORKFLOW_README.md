@@ -181,7 +181,7 @@ System 资源管理合并普通与共享模型，System 共享范围仅返回标
 `system-resource` 与 `system-shared` 独立提供系统模型、供应商、参数表单、工具选项与详情、MCP 和标签查询，
 两者不继承 Workspace 适配器；`system-resource` 另提供智能体列表查询，其工具和智能体查询需要路由中的资源所属工作空间，`system-shared` 不依赖路由工作空间。System MCP 查询要求部署提供对应
 `/system/resource/<resourceType>/<id>/mcp_tools` 或 `/system/shared/<resourceType>/<id>/mcp_tools` 扩展接口，尚未完成运行验证。
-`workspace-shared` 仍为空占位。选择弹窗的资源范围和交互以组件文档为准。
+`workspace-shared` 仅提供共享知识库查询，其余资源查询未适配。选择弹窗的资源范围和交互以组件文档为准。
 节点资源查询可调用此适配器或既有业务 API；工作流加载、保存与发布仍由 View 编排，核心层不承载请求。
 
 ### 表格文本省略
@@ -355,16 +355,16 @@ AI 对话节点的 `component/resource-setting` 渲染技能卡片内的 MCP、�
 资源选择弹窗从 System 资源管理路由读取所属工作空间，简易智能体与 AI 对话节点共用此流程。
 System 共享资源不展示智能体分组，也不挂载智能体选择弹窗。
 知识库分组位于智能体下方，复用 `SelectKnowledgeDialog` 添加关联知识库。
-AI 对话节点和简易智能体通过 `setting` 和 `update` 读写 `skill_knowledge_ids` 和 `skill_knowledge_list`。
-知识库直接从保存的关联列表回显，缺少详情时显示 ID。
+AI 对话节点和简易智能体通过 `setting` 和 `update` 读写 `skill_knowledge_ids`，不保存回显快照。
+AI 对话节点通过 Store 的 `getKnowledgeList` / `getSharedKnowledgeList` 查询自有和共享知识库，简易智能体使用详情返回的列表。
 简易智能体的技能区字段与独立知识库设置分开，见[简易智能体设置](../views/VIEW_README.md#简易智能体设置)。
 技能区沿用上层注入的 `resourceScope`，在 Workspace 共享画布隐藏添加入口和对应弹窗，保留已选资源的回显。
-Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。工具、Skills 和智能体选择确认后只更新关联的
+Skills 仅查询 SKILL 类型，选择器排除当前路由对应的智能体或工具。工具、Skills、智能体和知识库选择确认后只更新关联的
 ID 数组，不在节点中保存回显快照；节点加载时清除旧数据遗留的 `tool_list`、`skill_tool_list`、
-`application_list`。取消不更新节点。
+`skill_knowledge_list`、`application_list`。取消不更新节点。
 标题、输出执行过程开关与 `mk-white-card` 由节点入口维护。组件通过 `setting`
 读取资源配置、通过 `update` 提交局部变更；资源选项由 Props 传入，未接入数据源时默认为空数组。
-工具、Skills 和智能体按 ID 先查资源选项，再查本组件内记住的弹窗返回结果（不写入节点），都缺失时显示 ID。
+工具、Skills、智能体和知识库按 ID 先查资源选项，再查本组件内记住的弹窗返回结果（不写入节点），都缺失时显示 ID。
 
 AI 对话节点的工具和智能体选项来自工作流 Store。`getToolList` / `getSkillToolList`
 通过各范围的 `getAllTool` 查询自有工具和 Skills（Workspace 带根目录 `folder_id`，System 资源管理带

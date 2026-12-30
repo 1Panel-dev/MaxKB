@@ -2,6 +2,7 @@ import type { KnowledgeTagGroup } from '@/api/types'
 import type { McpTool } from '@/workflow-canvas/store'
 import { get, post } from '@/api/admin/core/request'
 import ProviderApi from '@/api/admin/model-provider'
+import KnowledgeApi from '@/api/admin/system/shared-resources/knowledge/knowledge'
 import KnowledgeWorkflowApi from '@/api/admin/system/shared-resources/knowledge/workflow'
 import ModelApi from '@/api/admin/system/shared-resources/model'
 import ToolApi from '@/api/admin/system/shared-resources/tool/tool'
@@ -31,5 +32,6 @@ export default {
   getModelParamsForm: ModelApi.getModelParamsForm,
   getToolListWithShared: ToolApi.getToolListWithShared,
   getAllTool: ToolApi.getAllTool,
+  getAllKnowledge: () => KnowledgeApi.getAllKnowledge(),
   getToolById: ToolApi.getToolDetail,
 }

@@ -19,6 +19,7 @@ const { t } = useI18n({ useScope: 'global' })
 const props = withDefaults(
   defineProps<{
     applicationOptions?: ApplicationResourceOption[]
+    knowledgeOptions?: SkillKnowledge[]
     mcpOptions?: ToolResourceOption[]
     setting: ResourceSetting
     showApplications?: boolean
@@ -27,6 +28,7 @@ const props = withDefaults(
   }>(),
   {
     applicationOptions: () => [],
+    knowledgeOptions: () => [],
     mcpOptions: () => [],
     showApplications: true,
     skillOptions: () => [],
@@ -60,8 +62,9 @@ function submitToolDialog(tools: (Partial<ToolItem> & { id: string })[]) {
   else submitTools(tools)
 }
 
-// 工具和智能体只保存关联 ID，弹窗返回的资源用于补足选项列表尚未包含的新选资源。
+// 工具、智能体和知识库只保存关联 ID，弹窗返回的资源用于补足选项列表尚未包含的新选资源。
 const pickedTools = ref<(Partial<ToolItem> & { id: string })[]>([])
+const pickedKnowledge = ref<SkillKnowledge[]>([])
 const pickedApplications = ref<(Partial<ApplicationDetail> & { id: string })[]>([])
 
 function rememberPicked<T extends { id: string }>(picked: T[], resources: T[]) {
@@ -107,19 +110,17 @@ const selectedApplications = computed(() =>
   }),
 )
 
-// 知识库直接使用随配置保存的关联信息，缺少详情时显示 ID。
 const selectedKnowledge = computed<SkillKnowledge[]>(() => {
-  const knowledgeById = new Map(props.setting.skill_knowledge_list.map((knowledge) => [knowledge.id, knowledge]))
+  // 查询结果优先于弹窗返回的资源，均缺失时显示 ID。
+  const knowledgeById = new Map([...pickedKnowledge.value, ...props.knowledgeOptions].map((knowledge) => [knowledge.id, knowledge]))
   return props.setting.skill_knowledge_ids.map((id) => knowledgeById.get(id) ?? { id })
 })
 function submitKnowledge(knowledge: SkillKnowledge[]) {
-  updateSetting({
-    skill_knowledge_ids: knowledge.map(({ id }) => id),
-    skill_knowledge_list: knowledge.map(({ id, name, type, embedding_model_id }) => ({ id, name, type, embedding_model_id })),
-  })
+  pickedKnowledge.value = rememberPicked(pickedKnowledge.value, knowledge)
+  updateSetting({ skill_knowledge_ids: knowledge.map(({ id }) => id) })
 }
 function removeKnowledge(knowledgeId: string) {
-  submitKnowledge(selectedKnowledge.value.filter(({ id }) => id !== knowledgeId))
+  updateSetting({ skill_knowledge_ids: props.setting.skill_knowledge_ids.filter((id) => id !== knowledgeId) })
 }
 
 // 各分组独立折叠，按新增 ID 判断，替换相同数量的资源时也要展开。

@@ -3,7 +3,7 @@ import { computed, inject, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { cloneDeep } from 'lodash'
 import { useI18n } from 'vue-i18n'
 import type { AiChatNodeForm } from './types'
-import type { ApplicationDetail, ModelItem, ModelProviderItem, ToolItem } from '@/api/types'
+import type { ApplicationDetail, KnowledgeItem, ModelItem, ModelProviderItem, ToolItem } from '@/api/types'
 import type { WorkflowNodeModel } from '@/workflow-canvas/core/workflow-node'
 import type { ReasoningSettingData } from '@/workflow-canvas/types'
 import type { FormInstance } from 'element-plus'
@@ -44,6 +44,9 @@ const applicationOptions = ref<ApplicationDetail[]>([])
 const toolOptions = computed(() => [...ownToolOptions.value, ...sharedToolOptions.value])
 const skillOptions = computed(() => [...ownSkillOptions.value, ...sharedSkillOptions.value])
 const mcpOptions = ref<ToolItem[]>([])
+const ownKnowledgeOptions = ref<KnowledgeItem[]>([])
+const sharedKnowledgeOptions = ref<KnowledgeItem[]>([])
+const knowledgeOptions = computed(() => [...ownKnowledgeOptions.value, ...sharedKnowledgeOptions.value])
 
 const defaultThinkingSetting: ReasoningSettingData = {
   reasoning_content_enable: false,
@@ -68,7 +71,6 @@ const defaultForm: AiChatNodeForm = {
   model_setting: cloneDeep(defaultThinkingSetting),
   prompt: START_NODE_REFERENCES.question,
   skill_knowledge_ids: [],
-  skill_knowledge_list: [],
   skill_tool_ids: [],
   system: '',
   tool_ids: [],
@@ -81,10 +83,11 @@ function normalizeMcpServers(value: unknown) {
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
 
-// 工具和智能体仅保存 ID，知识库保留选中时的回显信息。
+// 工具、智能体和知识库仅保存 ID，旧数据遗留的回显快照在加载时清除。
 type LegacyAiChatNodeForm = Partial<AiChatNodeForm> & {
   application_list?: unknown
   mcp_tool_id?: string
+  skill_knowledge_list?: unknown
   skill_tool_list?: unknown
   tool_list?: unknown
 }
@@ -113,7 +116,6 @@ const normalizedForm = {
   },
   prompt: savedForm?.prompt ?? defaultForm.prompt,
   skill_knowledge_ids: Array.isArray(savedForm?.skill_knowledge_ids) ? savedForm.skill_knowledge_ids : [],
-  skill_knowledge_list: Array.isArray(savedForm?.skill_knowledge_list) ? savedForm.skill_knowledge_list : [],
   skill_tool_ids: Array.isArray(savedForm?.skill_tool_ids) ? savedForm.skill_tool_ids : [],
   system: savedForm?.system ?? defaultForm.system,
   tool_ids: Array.isArray(savedForm?.tool_ids) ? savedForm.tool_ids : [],
@@ -123,6 +125,7 @@ const normalizedForm = {
 delete normalizedForm.mcp_tool_id
 delete normalizedForm.tool_list
 delete normalizedForm.skill_tool_list
+delete normalizedForm.skill_knowledge_list
 delete normalizedForm.application_list
 model.properties.node_data = normalizedForm
 
@@ -160,6 +163,8 @@ function loadResourceOptions() {
   store.getSharedSkillToolList().then((tools) => (sharedSkillOptions.value = tools))
   store.getToolListWithShared({ tool_type: TOOL_TYPE.MCP }).then((tools) => (mcpOptions.value = tools))
   store.getAllApplication().then((applications) => (applicationOptions.value = applications))
+  store.getKnowledgeList().then((knowledge) => (ownKnowledgeOptions.value = knowledge))
+  store.getSharedKnowledgeList().then((knowledge) => (sharedKnowledgeOptions.value = knowledge))
 }
 watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
 </script>
@@ -303,6 +308,7 @@ watch(getResourceWorkspaceId, loadResourceOptions, { immediate: true })
           <ResourceSetting
             :setting="formData"
             :application-options="applicationOptions"
+            :knowledge-options="knowledgeOptions"
             :skill-options="skillOptions"
             :tool-options="toolOptions"
             :mcp-options="mcpOptions"
