@@ -490,9 +490,6 @@ class KnowledgeWorkflowActionSerializer(serializers.Serializer):
         has_fail = any(d.get("status") == Status.FAIL.value and not d.get("enableException") for d in details)
         if error or has_fail:
             return State.FAILURE
-        write_exist = any(d.get("type") == "knowledge-write-node" for d in details)
-        if not write_exist:
-            return State.FAILURE
         return State.SUCCESS
 
     def upload_document(self, instance: Dict, user, with_valid=True):
