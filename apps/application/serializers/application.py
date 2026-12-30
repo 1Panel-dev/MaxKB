@@ -252,6 +252,7 @@ def get_speech_model(model_id, workspace_id, field, params):
 
 
 TOOL_ID_LIST_FIELDS = ("tool_ids", "skill_tool_ids", "mcp_tool_ids")
+SKILL_BINDING_FIELDS = (*TOOL_ID_LIST_FIELDS, "application_ids")
 
 
 def _tool_bindings(instance: Dict):
@@ -276,19 +277,31 @@ def get_bound_tool_ids(instance: Dict) -> List[str]:
     return list({tool_id for _, _, tool_id in _tool_bindings(instance)})
 
 
-def _split_edited_tool_ids(instance: Dict, application: Application) -> tuple[set[str], set[str]]:
+def _application_bindings(instance: Dict):
+    for app_id in instance.get("application_ids") or []:
+        yield (), "application_ids", str(app_id)
+    for path, node, data in _workflow_nodes_with_path(instance.get("work_flow")):
+        if data.get("application_id"):
+            # 独立的智能体节点仍需完整校验。
+            yield None, "application_id", str(data["application_id"])
+        binding_path = path if node.get("type") == "ai-chat-node" else None
+        for app_id in data.get("application_ids") or []:
+            yield binding_path, "application_ids", str(app_id)
+
+
+def get_bound_application_ids(instance: Dict) -> List[str]:
+    return list({app_id for _, _, app_id in _application_bindings(instance)})
+
+
+def _split_binding_ids(submitted, stored) -> tuple[set[str], set[str]]:
     """只允许简易智能体和 AI 对话节点在原位置保留草稿已有的技能绑定。"""
-    submitted = Counter(_tool_bindings(instance))
-    if not submitted:
+    current = Counter(submitted)
+    if not current:
         return set(), set()
-    if application.type == ApplicationTypeChoices.SIMPLE:
-        stored = {field: getattr(application, field) for field in TOOL_ID_LIST_FIELDS}
-    else:
-        stored = {"work_flow": application.work_flow}
-    previous = Counter(binding for binding in _tool_bindings(stored) if binding[0] is not None)
-    # 先按绑定位置和次数求差，再按 ID 去重。同一工具出现在新位置时仍需个人授权。
-    added = {tool_id for _, _, tool_id in submitted - previous}
-    retained = {tool_id for _, _, tool_id in submitted} - added
+    previous = Counter(binding for binding in stored if binding[0] is not None)
+    # 先按绑定位置和次数求差，再按 ID 去重。同一资源出现在新位置时仍需个人授权。
+    added = {pk for _, _, pk in current - previous}
+    retained = {pk for _, _, pk in current} - added
     return added, retained
 
 
@@ -306,24 +319,6 @@ def clear_unavailable_ai_chat_tools(work_flow, workspace_id):
         for field in TOOL_ID_LIST_FIELDS:
             if data.get(field):
                 data[field] = [pk for pk in data[field] if str(pk) in available]
-
-
-def get_bound_application_ids(instance: Dict) -> List[str]:
-    """
-    收集应用配置(含工作流节点)中引用的所有 application_id,用于绑定前的权限校验。
-    ai-chat-node 的 node_data 包含 application_ids 列表。
-    """
-    application_ids = set()
-    for app_id in instance.get("application_ids") or []:
-        application_ids.add(str(app_id))
-
-    for _node, node_data in _workflow_nodes(instance.get("work_flow")):
-        if node_data.get("application_id"):
-            application_ids.add(str(node_data["application_id"]))
-        for app_id in node_data.get("application_ids") or []:
-            application_ids.add(str(app_id))
-
-    return list(application_ids)
 
 
 def get_authorized_application_ids(user_id: str, workspace_id: str, application_ids: List[str]) -> List[str]:
@@ -346,11 +341,15 @@ def validate_application_bindings(user_id, workspace_id, instance):
 def validate_bound_tool_permissions(
     user_id: str, workspace_id: str, instance: Dict, *, stored_application: Application | None = None
 ):
-    """新增工具绑定和子应用校验个人权限，保留的技能绑定仍需对当前工作空间可用。"""
+    """新增工具或子智能体绑定校验个人权限，原位保留的绑定仍需对当前工作空间可用。"""
+    stored = {}
     if stored_application is not None and stored_application.workspace_id == workspace_id:
-        added, retained = _split_edited_tool_ids(instance, stored_application)
-    else:
-        added, retained = set(get_bound_tool_ids(instance)), set()
+        if stored_application.type == ApplicationTypeChoices.SIMPLE:
+            stored = {field: getattr(stored_application, field) for field in SKILL_BINDING_FIELDS}
+        else:
+            stored = {"work_flow": stored_application.work_flow}
+
+    added, retained = _split_binding_ids(_tool_bindings(instance), _tool_bindings(stored))
     unauthorized_tool_ids = set()
     if added:
         unauthorized_tool_ids = added.difference(get_authorized_tool_ids(user_id, workspace_id, list(added)))
@@ -363,18 +362,23 @@ def validate_bound_tool_permissions(
         )
         raise AppApiException(403, str(message))
 
-    application_ids = get_bound_application_ids(instance)
-    if application_ids:
-        authorized_application_ids = set(get_authorized_application_ids(user_id, workspace_id, application_ids))
-        unauthorized_application_ids = [
-            app_id for app_id in application_ids if app_id not in authorized_application_ids
-        ]
-        if unauthorized_application_ids:
-            message = lazy_format(
-                _("No permission to use application(s): {application_ids}"),
-                application_ids=", ".join(unauthorized_application_ids),
-            )
-            raise AppApiException(403, str(message))
+    added, retained = _split_binding_ids(_application_bindings(instance), _application_bindings(stored))
+    unauthorized_application_ids = set()
+    if added:
+        unauthorized_application_ids = added.difference(
+            get_authorized_application_ids(user_id, workspace_id, list(added))
+        )
+    if retained:
+        available = Application.objects.filter(
+            workspace_id=workspace_id, pk__in=[pk for pk in retained if is_valid_uuid(pk)]
+        ).values_list("pk", flat=True)
+        unauthorized_application_ids.update(retained.difference(map(str, available)))
+    if unauthorized_application_ids:
+        message = lazy_format(
+            _("No permission to use application(s): {application_ids}"),
+            application_ids=", ".join(sorted(unauthorized_application_ids)),
+        )
+        raise AppApiException(403, str(message))
 
 
 def get_base_node_work_flow(work_flow):
@@ -1052,7 +1056,7 @@ class ApplicationSerializer(serializers.Serializer):
         workspace_id = self.data.get("workspace_id")
         ApplicationCreateSerializer.SimplateRequest(data=instance).is_valid(user_id=user_id, raise_exception=True)
         validate_bound_tool_permissions(
-            user_id, workspace_id, {field: instance.get(field) for field in TOOL_ID_LIST_FIELDS}
+            user_id, workspace_id, {field: instance.get(field) for field in SKILL_BINDING_FIELDS}
         )
         application_model = ApplicationCreateSerializer.SimplateRequest.to_application_model(
             user_id, workspace_id, instance

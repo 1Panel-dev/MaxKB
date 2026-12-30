@@ -13,9 +13,12 @@ from application.serializers.application import (
     MKInstance,
     validate_application_bindings,
 )
+from application.workflow.nodes.ai_chat_node.tools.application import get_application_tools
 from common.auth.struct.auth import Auth
 from common.database_model_manage.database_model_manage import DatabaseModelManage
 from common.exception.app_exception import AppApiException
+from knowledge.models import Knowledge, KnowledgeFolder
+from models_provider.models import Model
 from system_manage.models.resource_mapping import ResourceMapping
 from tools.models import Tool, ToolFolder, ToolScope, ToolType, ToolWorkflow
 from users.models import User
@@ -117,12 +120,38 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         agent = {"id": "agent", "type": "ai-chat-node", "properties": {"node_data": data}}
         return {"nodes": [agent], "edges": []}
 
-    def skill_bindings(self):
+    def tool_bindings(self):
         return {
             "tool_ids": [self.tool_id(ToolType.CUSTOM)],
             "mcp_tool_ids": [self.tool_id(ToolType.MCP)],
             "skill_tool_ids": [self.tool_id(ToolType.SKILL)],
         }
+
+    def child_id(self):
+        child = Application.objects.create(name="Child", workspace_id="team", folder=self.app.folder, is_publish=True)
+        return str(child.pk)
+
+    def all_skill_bindings(self):
+        folder = KnowledgeFolder.objects.create(id="team", name="Knowledge", workspace_id="team")
+        model = Model.objects.create(name="embedding", workspace_id="team")
+        kb = Knowledge.objects.create(name="KB", workspace_id="team", folder=folder, embedding_model=model)
+        self.operate.list_knowledge.return_value = [
+            {"id": str(kb.id), "name": kb.name, "type": kb.type, "embedding_model_id": str(model.id)}
+        ]
+        return {**self.tool_bindings(), "application_ids": [self.child_id()], "skill_knowledge_ids": [str(kb.id)]}
+
+    def assert_skill_mappings(self, bindings):
+        mappings = ResourceMapping.objects.filter(source_id=self.app.pk)
+        self.assertCountEqual(
+            mappings.values_list("target_type", "target_id"),
+            [
+                ("TOOL", bindings["tool_ids"][0]),
+                ("TOOL", bindings["mcp_tool_ids"][0]),
+                ("TOOL", bindings["skill_tool_ids"][0]),
+                ("APPLICATION", bindings["application_ids"][0]),
+                ("KNOWLEDGE", bindings["skill_knowledge_ids"][0]),
+            ],
+        )
 
     def assert_edit_denied(self, **changes):
         with self.assertRaises(AppApiException) as error:
@@ -178,8 +207,8 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         self.app.refresh_from_db()
         self.assertEqual(self.app.work_flow, {})
 
-    def test_editor_can_resave_ai_chat_tools_without_personal_access(self):
-        bindings = self.skill_bindings()
+    def test_editor_can_resave_ai_chat_skills_without_tool_or_child_access(self):
+        bindings = self.all_skill_bindings()
         original = self.graph(**bindings)
         Application.objects.filter(pk=self.app.pk).update(work_flow=original)
         self.auth.return_value = Auth({"USER:w:team"}, {})
@@ -192,11 +221,10 @@ class ApplicationWorkflowToolBindingTests(TestCase):
 
         self.app.refresh_from_db()
         self.assertEqual(self.app.work_flow, draft)
-        mappings = ResourceMapping.objects.filter(source_id=self.app.pk, target_type="TOOL")
-        self.assertCountEqual(mappings.values_list("target_id", flat=True), [ids[0] for ids in bindings.values()])
+        self.assert_skill_mappings(bindings)
 
-    def test_editor_can_keep_and_remove_simple_agent_tools_without_personal_access(self):
-        bindings = self.skill_bindings()
+    def test_editor_can_keep_and_remove_simple_agent_skills_without_tool_or_child_access(self):
+        bindings = self.all_skill_bindings()
         Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", **bindings)
         self.auth.return_value = Auth({"USER:w:team"}, {})
 
@@ -206,16 +234,19 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         self.app.refresh_from_db()
         self.assertEqual(self.app.dialogue_number, 3)
         self.assertEqual({key: getattr(self.app, key) for key in bindings}, bindings)
+        self.assert_skill_mappings(bindings)
 
-        self.operate.edit({"tool_ids": []})
+        self.operate.edit({"tool_ids": [], "application_ids": []})
         mappings = ResourceMapping.objects.filter(source_id=self.app.pk, target_type="TOOL")
         self.assertCountEqual(
             mappings.values_list("target_id", flat=True), bindings["mcp_tool_ids"] + bindings["skill_tool_ids"]
         )
+        self.assertFalse(ResourceMapping.objects.filter(source_id=self.app.pk, target_type="APPLICATION").exists())
         self.assert_edit_denied(tool_ids=bindings["tool_ids"])
+        self.assert_edit_denied(application_ids=bindings["application_ids"])
 
     def test_simple_agent_cannot_swap_or_replace_unreadable_tools(self):
-        bindings = self.skill_bindings()
+        bindings = self.tool_bindings()
         Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", **bindings)
         self.auth.return_value = Auth({"USER:w:team"}, {})
         self.assert_edit_denied(tool_ids=bindings["skill_tool_ids"])
@@ -223,7 +254,7 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         self.app.refresh_from_db()
         self.assertEqual({key: getattr(self.app, key) for key in bindings}, bindings)
 
-    def test_simple_agent_creation_requires_personal_access_to_all_tools(self):
+    def test_simple_agent_creation_requires_personal_access_to_tools_and_children(self):
         self.auth.return_value = Auth({"USER:w:team"}, {})
         create = ApplicationSerializer(data=self.actor)
         payload = {
@@ -238,12 +269,78 @@ class ApplicationWorkflowToolBindingTests(TestCase):
             "model_setting": self.app.model_setting,
             "problem_optimization": False,
         }
-        for field, ids in self.skill_bindings().items():
+        for field, ids in {**self.tool_bindings(), "application_ids": [self.child_id()]}.items():
             with self.subTest(field=field):
                 with self.assertRaises(AppApiException) as error:
                     create.insert_simple({**payload, field: ids})
                 self.assertEqual(error.exception.code, 403)
         self.assertFalse(Application.objects.filter(name="New agent").exists())
+
+    def test_adding_a_child_only_checks_personal_access_to_the_new_child(self):
+        hidden, added = self.child_id(), self.child_id()
+        Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", application_ids=[hidden])
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        self.assert_edit_denied(application_ids=[added])
+        self.assert_edit_denied(application_ids=[hidden, hidden])
+        with patch("application.serializers.application.get_authorized_application_ids", return_value=[added]) as check:
+            self.operate.edit({"application_ids": [added, hidden]})
+        check.assert_called_once_with(self.actor["user_id"], "team", [added])
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.application_ids, [added, hidden])
+
+    def test_retained_child_cannot_be_copied_or_replaced_without_access(self):
+        child = self.child_id()
+        original = self.graph(application_ids=[child])
+        Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        copied = self.graph(application_ids=[child])
+        copied["nodes"].append({**original["nodes"][0], "id": "other"})
+        self.assert_edit_denied(work_flow=copied)
+        self.assert_edit_denied(work_flow=self.graph(application_ids=[self.child_id()]))
+        self.app.refresh_from_db()
+        self.assertEqual(self.app.work_flow, original)
+
+    def test_nested_child_can_only_be_retained_in_the_same_loop(self):
+        body = self.graph(application_ids=[self.child_id()])
+        loop = {"id": "loop", "type": "loop-node", "properties": {"node_data": {"loop_body": body}}}
+        Application.objects.filter(pk=self.app.pk).update(work_flow={"nodes": [loop]})
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        self.operate.edit({"work_flow": {"nodes": [loop]}})
+        self.assert_edit_denied(work_flow={"nodes": [{**loop, "id": "other"}]})
+
+    def test_standalone_application_node_still_requires_personal_access(self):
+        node = {
+            "id": "child",
+            "type": "application-node",
+            "properties": {"node_data": {"application_id": self.child_id()}},
+        }
+        Application.objects.filter(pk=self.app.pk).update(work_flow={"nodes": [node]})
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        self.assert_edit_denied(work_flow={"nodes": [node]})
+
+    def test_saving_a_child_binding_does_not_grant_publish_or_runtime_access(self):
+        child = self.child_id()
+        original = self.graph(application_ids=[child])
+        Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+        self.operate.edit({"work_flow": original})
+        with self.assertRaises(AppApiException) as error:
+            self.operate.publish({"publish_name": "v1"})
+        self.assertEqual(error.exception.code, 403)
+        with self.assertRaises(AppApiException) as error:
+            get_application_tools(
+                "APPLICATION", str(self.app.pk), [child], "team", {"workflow_user_id": self.actor["user_id"]}, None
+            )
+        self.assertEqual(error.exception.code, 403)
+
+    def test_retained_child_must_still_exist_in_the_workspace(self):
+        child = self.child_id()
+        Application.objects.filter(pk=child).update(workspace_id="other")
+        for unavailable in (child, str(uuid4())):
+            with self.subTest(child=unavailable):
+                original = self.graph(application_ids=[unavailable])
+                Application.objects.filter(pk=self.app.pk).update(work_flow=original)
+                self.assert_edit_denied(work_flow=original)
 
     def test_adding_an_authorized_tool_does_not_require_access_to_a_retained_tool(self):
         hidden = self.tool_id(ToolType.CUSTOM)
