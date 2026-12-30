@@ -81,8 +81,11 @@ class ChatAuthProfileSerializer(serializers.Serializer):
         login_value = application_access_token.authentication_value.get("login_value", [])
         chat_platform = DatabaseModelManage.get_model("chat_platform")
         if chat_platform is not None:
-            types = QuerySet(chat_platform).filter(is_active=True, is_valid=True).values_list("auth_type", flat=True)
-            login_value = list(set(login_value) & set(types))
+            available_types = {
+                "LOCAL",
+                *QuerySet(chat_platform).filter(is_active=True, is_valid=True).values_list("auth_type", flat=True),
+            }
+            login_value = [value for value in login_value if value in available_types]
         configured_login_value = list(login_value)
         if not application_access_token.authentication:
             if "LOCAL" not in login_value:
