@@ -66,6 +66,8 @@ def _generate_loop_number(number, start_index=0):
 
 
 def _generate_loop_array(array, start_index=0):
+    if not isinstance(array, (list, tuple)):
+        raise AppApiException(500, _("The loop array must be a list, but got {type}").format(type=type(array).__name__))
     return iter([(item, i) for i, item in enumerate(array) if i >= start_index])
 
 

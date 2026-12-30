@@ -15905,6 +15905,10 @@ msgstr "截斷對話記錄"
 msgid "Loop variable name is reserved: {field}"
 msgstr "循環變量名已被佔用：{field}"
 
+#, python-brace-format
+msgid "The loop array must be a list, but got {type}"
+msgstr "循環陣列必須是列表，目前類型為 {type}"
+
 
 #: community/apps/chat/views/v2/chat.py:172
 #: community/apps/chat/views/v3/chat.py:182

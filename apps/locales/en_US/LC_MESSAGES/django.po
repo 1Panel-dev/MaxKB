@@ -16130,6 +16130,10 @@ msgstr "Truncate conversation records"
 msgid "Loop variable name is reserved: {field}"
 msgstr "Loop variable name is reserved: {field}"
 
+#, python-brace-format
+msgid "The loop array must be a list, but got {type}"
+msgstr "The loop array must be a list, but got {type}"
+
 
 #: community/apps/chat/views/v2/chat.py:172
 #: community/apps/chat/views/v3/chat.py:182
