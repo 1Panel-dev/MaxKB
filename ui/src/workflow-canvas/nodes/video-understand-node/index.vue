@@ -198,6 +198,7 @@ onMounted(() => {
           <el-input-number
             v-model="formData.dialogue_number"
             :min="0"
+            :max="10"
             :value-on-clear="0"
             controls-position="right"
             align="left"
