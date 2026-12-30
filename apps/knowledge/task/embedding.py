@@ -1,6 +1,7 @@
 # coding=utf-8
 
 import traceback
+from itertools import batched
 from typing import List
 
 from celery import current_task
@@ -22,7 +23,7 @@ from models_provider.models import Model
 from models_provider.tools import get_model, get_model_default_params
 from ops import celery_app
 
-from knowledge.models import Document, Paragraph, State, TaskType
+from knowledge.models import Document, Paragraph, State, Status, TaskType
 from knowledge.serializers.common import drop_knowledge_index
 from knowledge.services.embedding_recovery import EMBEDDING_GENERATION
 
@@ -123,49 +124,71 @@ def embedding_by_document(document_id, model_id, state_list=None):
     ListenerManagement.embedding_by_document(document_id, embedding_model, state_list)
 
 
+@transaction.atomic
+def _fail_pending_embeddings(documents, failed_generations=None):
+    # 首次导入的任务位可能还是 n。重试、取消或已开始的任务不能被旧投递覆盖。
+    waiting = f"[{State.PENDING.value}{State.IGNORED.value}]$"
+    if failed_generations is not None:
+        documents = documents.filter(id__in=failed_generations)
+    # Lock by identity first. Filtering on the uncommitted PENDING state would skip a fast
+    # delivery failure when the previous version of the document still shows SUCCESS.
+    current = documents.select_for_update().order_by("id").values_list("id", "status", f"meta__{EMBEDDING_GENERATION}")
+    ids = [
+        pk
+        for pk, status, generation in current
+        if Status(status)[TaskType.EMBEDDING] in (State.PENDING, State.IGNORED)
+        and (failed_generations is None or failed_generations[pk] == generation)
+    ]
+    if not ids:
+        return
+    affected = Document.objects.filter(id__in=ids)
+    paragraphs = Paragraph.objects.filter(document_id__in=ids, status__regex=waiting)
+    ListenerManagement.update_status(affected, TaskType.EMBEDDING, State.FAILURE)
+    ListenerManagement.update_status(paragraphs, TaskType.EMBEDDING, State.FAILURE)
+    ListenerManagement.get_aggregation_document_status_by_query_set(affected)()
+
+
+def _dispatch_document_embeddings(documents, model_id):
+    rows = documents.values_list("id", f"meta__{EMBEDDING_GENERATION}")
+    failures = 0
+    for batch in batched(rows.iterator(), 500):
+        failed = {}
+        for document_id, generation in batch:
+            try:
+                embedding_by_document.apply_async(
+                    args=(document_id, model_id), headers={EMBEDDING_GENERATION: generation}
+                )
+            except AlreadyQueued:
+                continue
+            except Exception:
+                maxkb_logger.exception(f"Failed to queue embedding for document {document_id}")
+                failed[document_id] = generation
+        if failed:
+            _fail_pending_embeddings(documents, failed)
+            failures += len(failed)
+    if failures:
+        raise RuntimeError(f"Failed to queue embedding for {failures} document(s)")
+
+
 @celery_app.task(name="celery:embedding_by_document_list")
 def embedding_by_document_list(document_id_list, model_id):
-    """
-    向量化文档
-    @param document_id_list: 文档id列表
-    @param model_id 向量模型
-    :return: None
-    """
-    for document_id in document_id_list:
-        embedding_by_document.delay(document_id, model_id)
+    _dispatch_document_embeddings(Document.objects.filter(id__in=document_id_list), model_id)
 
 
 @celery_app.task(base=QueueOnce, once={"keys": ["knowledge_id"]}, name="celery:embedding_by_knowledge")
 def embedding_by_knowledge(knowledge_id, model_id):
-    """
-    向量化知识库
-    @param knowledge_id: 知识库id
-    @param model_id 向量模型
-    :return: None
-    """
+    """整库刷新先清理旧模型的向量及索引，再按文档投递。"""
+    documents = Document.objects.filter(knowledge_id=knowledge_id)
     maxkb_logger.info(_("Start--->Vectorized knowledge: {knowledge_id}").format(knowledge_id=knowledge_id))
     try:
         ListenerManagement.delete_embedding_by_knowledge(knowledge_id)
         drop_knowledge_index(knowledge_id=knowledge_id)
-        document_list = QuerySet(Document).filter(knowledge_id=knowledge_id)
-        maxkb_logger.info(
-            _("Knowledge documentation: {document_names}").format(
-                document_names=", ".join([d.name for d in document_list])
-            )
-        )
-        for document in document_list:
-            try:
-                embedding_by_document.delay(document.id, model_id)
-            except Exception:
-                pass
-    except Exception as e:
-        maxkb_logger.error(
-            _("Vectorized knowledge: {knowledge_id} error {error} {traceback}").format(
-                knowledge_id=knowledge_id, error=str(e), traceback=traceback.format_exc()
-            )
-        )
-    finally:
-        maxkb_logger.info(_("End--->Vectorized knowledge: {knowledge_id}").format(knowledge_id=knowledge_id))
+    except Exception:
+        maxkb_logger.exception(f"Failed to prepare embedding for knowledge {knowledge_id}")
+        _fail_pending_embeddings(documents)
+        raise
+    _dispatch_document_embeddings(documents, model_id)
+    maxkb_logger.info(_("End--->Vectorized knowledge: {knowledge_id}").format(knowledge_id=knowledge_id))
 
 
 def embedding_by_problem(args, model_id):
