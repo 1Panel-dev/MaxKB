@@ -174,7 +174,7 @@ class ChatShareLinkDetailSerializer(serializers.Serializer):
         super().is_valid(raise_exception=True)
 
         link = self.data.get("link")
-        share_link_id = UUIDEncoder.decode_to_str(link)
+        share_link_id = decode_share_link(link)
 
         share_link_query_set = ChatShareLink.objects.filter(
             id=share_link_id, share_type=ShareLinkType.PUBLIC, application_id=F("chat__application_id")
