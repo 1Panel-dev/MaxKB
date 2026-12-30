@@ -214,8 +214,8 @@ class MCPToolHandler:
 class ChatUserMCPToolHandler:
     """
     对话用户 API Key（chat-xxx）的 MCP 接口，以对话用户身份调用其有权限访问的已发布应用：
-    - 单应用地址：暴露该应用的 agent_<id> 工具和上传文件工具；
-    - 全局地址：暴露 list_agents（列出可访问的应用）、call_agent（按 application_id 调用）和上传文件工具，
+    - 单应用地址：暴露该应用的 agent_<id> 工具和上传文件工具，应用无需在门户上架；
+    - 全局地址（门户）：仅限已上架的应用，暴露 list_agents（列出可访问的应用）、call_agent（按 application_id 调用）和上传文件工具，
       应用再多工具数量也固定。
     传入上一次返回的 chat_id 即可续聊；上传的文件挂在 chat_id 下，调用应用时通过 image_list 等附件字段携带。
     """
@@ -239,11 +239,10 @@ class ChatUserMCPToolHandler:
         return application_ids
 
     def get_applications(self):
-        return (
-            QuerySet(Application)
-            .filter(id__in=self.get_application_ids(), is_portal=True, is_publish=True)
-            .order_by("name")
-        )
+        applications = QuerySet(Application).filter(id__in=self.get_application_ids(), is_publish=True)
+        if not self.application_id:
+            applications = applications.filter(is_portal=True)
+        return applications.order_by("name")
 
     def is_accessible_application(self, application_id):
         try:
