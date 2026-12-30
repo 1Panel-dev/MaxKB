@@ -173,38 +173,48 @@ sys.stdout.flush()
         for node in tree.body:
             if isinstance(node, ast.Import) or isinstance(node, ast.ImportFrom):
                 imports.append(ast.unparse(node))
-            elif isinstance(node, ast.FunctionDef):
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 if node.name.startswith("_"):
                     other_code.append(ast.unparse(node))
                     continue
+
                 # 修改函数参数以包含 params 中的默认值
-                arg_names = [arg.arg for arg in node.args.args]
-                # 为参数添加默认值,确保参数顺序正确
-                defaults = []
-                num_defaults = 0
-                # 从后往前检查哪些参数有默认值
-                for i, arg_name in enumerate(arg_names):
-                    if arg_name in params:
-                        num_defaults = len(arg_names) - i
-                        break
-                # 为有默认值的参数创建默认值列表
-                if num_defaults > 0:
-                    for i in range(len(arg_names) - num_defaults, len(arg_names)):
-                        arg_name = arg_names[i]
-                        if arg_name in params:
-                            default_value = params[arg_name]
-                            if isinstance(default_value, str):
-                                defaults.append(ast.Constant(value=default_value))
-                            elif isinstance(default_value, (int, float, bool)):
-                                defaults.append(ast.Constant(value=default_value))
-                            elif default_value is None:
-                                defaults.append(ast.Constant(value=None))
-                            else:
-                                defaults.append(ast.Constant(value=str(default_value)))
-                        else:
-                            # 如果某个参数没有默认值,需要添加 None 占位
-                            defaults.append(ast.Constant(value=None))
-                    node.args.defaults = defaults
+                def _default_node(value):
+                    # list/dict/tuple/set 等字面量保留原类型,不能降级成字符串
+                    if isinstance(value, (str, int, float, bool)) or value is None:
+                        return ast.Constant(value=value)
+                    try:
+                        return ast.parse(repr(value), mode="eval").body
+                    except (SyntaxError, ValueError):
+                        return ast.Constant(value=str(value))
+
+                # 位置参数(含 posonly):params 覆盖,未覆盖的保留原有默认值,
+                # 不能用 None 占位把已有默认值冲掉
+                positional_args = [*node.args.posonlyargs, *node.args.args]
+                existing_defaults = {}
+                if node.args.defaults:
+                    for arg, default in zip(positional_args[-len(node.args.defaults) :], node.args.defaults):
+                        existing_defaults[arg.arg] = default
+                desired_defaults = {}
+                for arg in positional_args:
+                    if arg.arg in params:
+                        desired_defaults[arg.arg] = _default_node(params[arg.arg])
+                    elif arg.arg in existing_defaults:
+                        desired_defaults[arg.arg] = existing_defaults[arg.arg]
+                first_default_index = next(
+                    (i for i, arg in enumerate(positional_args) if arg.arg in desired_defaults),
+                    None,
+                )
+                if first_default_index is not None:
+                    node.args.defaults = [
+                        desired_defaults.get(arg.arg, ast.Constant(value=None))
+                        for arg in positional_args[first_default_index:]
+                    ]
+                # keyword-only 参数:params 覆盖,未覆盖的保留原有默认值
+                node.args.kw_defaults = [
+                    _default_node(params[arg.arg]) if arg.arg in params else default
+                    for arg, default in zip(node.args.kwonlyargs, node.args.kw_defaults)
+                ]
                 # 将不支持 JSON Schema 的参数类型注解替换为 Any，
                 # 避免 FastMCP/Pydantic 生成 schema 时崩溃（如 requests.Response）
                 _safe_annotation_names = {
@@ -246,7 +256,14 @@ sys.stdout.flush()
                         return _is_safe_annotation(node_ann.left) and _is_safe_annotation(node_ann.right)
                     return False
 
-                for arg in node.args.args:
+                all_args = [
+                    *node.args.posonlyargs,
+                    *node.args.args,
+                    *node.args.kwonlyargs,
+                    *([node.args.vararg] if node.args.vararg else []),
+                    *([node.args.kwarg] if node.args.kwarg else []),
+                ]
+                for arg in all_args:
                     if not _is_safe_annotation(arg.annotation):
                         arg.annotation = ast.Name(id="Any", ctx=ast.Load())
                 # 修改返回类型注解为 Result
@@ -256,6 +273,22 @@ sys.stdout.flush()
                 class ReturnTransformer(ast.NodeTransformer):
                     def __init__(self, func_name):
                         self.func_name = func_name
+                        self._scope_depth = 0
+
+                    def _visit_scope(self, node):
+                        # 只改写工具函数自身的 return;嵌套函数/类方法里的
+                        # return 属于内层作用域,包装成 Result 会破坏其返回值
+                        if self._scope_depth > 0:
+                            return node
+                        self._scope_depth += 1
+                        try:
+                            return self.generic_visit(node)
+                        finally:
+                            self._scope_depth -= 1
+
+                    visit_FunctionDef = _visit_scope
+                    visit_AsyncFunctionDef = _visit_scope
+                    visit_ClassDef = _visit_scope
 
                     def visit_Return(self, node):
                         if node.value is None:
@@ -289,8 +322,9 @@ sys.stdout.flush()
                 ast.fix_missing_locations(node)
                 func_code = ast.unparse(node)
                 # 有些模型不支持name是中文,例如: deepseek, 其他模型未知
-                escaped_desc = (name + " " + description).replace("\n", " ").replace("'", " ")
-                functions.append(f"@mcp.tool(description='{escaped_desc}')\n{func_code}\n")
+                # 用 repr 生成字符串字面量,引号/反斜杠/换行都不会破坏生成代码
+                escaped_desc = f"{name or ''} {description or ''}".replace("\n", " ").strip()
+                functions.append(f"@mcp.tool(description={escaped_desc!r})\n{func_code}\n")
             else:
                 other_code.append(ast.unparse(node))
         # 构建完整的 MCP 服务器代码
