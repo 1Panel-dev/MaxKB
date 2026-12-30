@@ -542,8 +542,17 @@ def common_convert_value(_type, value):
     if _type == "int":
         return int(value)
     if _type == "boolean":
-        if isinstance(value, str) and value.lower() in ("false", "0", "[]", ""):
-            return False
+        if isinstance(value, str):
+            # Values rendered from prompt templates may carry surrounding
+            # whitespace; normalize before matching, and reject strings that
+            # are not a recognizable boolean instead of treating every
+            # non-empty string as True.
+            normalized = value.strip().lower()
+            if normalized in ("true", "1", "yes", "on"):
+                return True
+            if normalized in ("false", "0", "no", "off", "[]", ""):
+                return False
+            raise Exception(_("type error"))
         return bool(value)
     if _type == "float":
         return float(value)
