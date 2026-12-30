@@ -32,7 +32,9 @@ class MemCache(LocMemCache):
 
     def clear_by_application_id(self, application_id):
         delete_keys = []
-        for key in self._cache.keys():
+        # Snapshot the keys first: other threads may set/delete entries
+        # while we iterate, which would raise RuntimeError.
+        for key in list(self._cache.keys()):
             value = self._cache.get(key)
             if (hasattr(value,
                         'application') and value.application is not None and value.application.id is not None and
@@ -43,5 +45,8 @@ class MemCache(LocMemCache):
             self._delete(key)
 
     def clear_timeout_data(self):
-        for key in self._cache.keys():
+        # Snapshot the keys first: get() deletes expired entries (and
+        # reorders live ones), mutating the dict during iteration and
+        # raising RuntimeError as soon as any entry has expired.
+        for key in list(self._cache.keys()):
             self.get(key)
