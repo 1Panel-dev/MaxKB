@@ -273,10 +273,10 @@ onMounted(() => {
                   :api="SystemResourceApplicationApi"
                   :application="row"
                   @refresh="loadApplicationPage"
-                    v-if="
-                      (!row.is_portal && perm.application.system.portalUp() && row.is_publish) ||
-                      (row.is_portal && perm.application.system.portalDown())
-                    "
+                  v-if="
+                    (!row.is_portal && perm.application.system.portalUp() && row.is_publish) ||
+                    (row.is_portal && perm.application.system.portalDown())
+                  "
                 />
                 <!-- 导出 -->
                 <ExportApplicationAction
