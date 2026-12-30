@@ -95,9 +95,12 @@ def _json_loads(response, variable_list):
     for strategy in extraction_strategies:
         try:
             result = strategy()
-            return result
         except:
             continue
+        # 模型可能返回合法 JSON 但不是对象（如 []、"text"、123），
+        # 调用方按 dict 使用结果，非 dict 继续尝试后续提取策略，最终回退为全 null
+        if isinstance(result, dict):
+            return result
     return _generate_example(variable_list)
 
 
