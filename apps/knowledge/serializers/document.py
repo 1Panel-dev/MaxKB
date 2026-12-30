@@ -1475,6 +1475,15 @@ class DocumentSerializers(serializers.Serializer):
             return knowledge, source_files
 
         def parse_qa_file(self, file, source_file_id=None):
+            get_buffer = FileBufferHandle().get_buffer
+            for parse_qa_handle in parse_qa_handle_list:
+                if parse_qa_handle.support(file, get_buffer):
+                    documents = parse_qa_handle.handle(file, get_buffer, self.save_image)
+                    break
+            else:
+                raise AppApiException(500, _("Unsupported file format"))
+
+            # 解析成功后再保存直传的源文件，避免无效压缩包留在知识库中。
             if source_file_id is None:
                 source_file_id = uuid.uuid7()
                 source_file = File(
@@ -1484,18 +1493,11 @@ class DocumentSerializers(serializers.Serializer):
                     source_id=self.data.get("knowledge_id"),
                     meta={},
                 )
-                source_file.save(file.read())
-                file.seek(0)
-
-            get_buffer = FileBufferHandle().get_buffer
-            for parse_qa_handle in parse_qa_handle_list:
-                if parse_qa_handle.support(file, get_buffer):
-                    documents = parse_qa_handle.handle(file, get_buffer, self.save_image)
-                    for doc in documents:
-                        doc["name"] = imported_document_name(doc["name"])
-                        doc["source_file_id"] = source_file_id
-                    return documents
-            raise AppApiException(500, _("Unsupported file format"))
+                source_file.save(get_buffer(file))
+            for doc in documents:
+                doc["name"] = imported_document_name(doc["name"])
+                doc["source_file_id"] = source_file_id
+            return documents
 
         def parse_table_file(self, file, source_file_id=None):
             if source_file_id is None:

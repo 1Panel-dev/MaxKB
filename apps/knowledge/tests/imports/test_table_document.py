@@ -11,6 +11,7 @@ from uuid import uuid4
 from common.exception.app_exception import AppApiException
 from django.core.files.base import ContentFile
 from django.test import SimpleTestCase
+from django.utils.translation import override
 from knowledge.serializers.document import DocumentInstanceFileIdsSerializer, DocumentSerializers
 from rest_framework import serializers
 
@@ -235,16 +236,68 @@ class QaDocumentFileTests(UploadedDocumentFileTestsMixin, SimpleTestCase):
             )
             file_model.assert_not_called()
 
-    def test_zip_documents_share_uploaded_source_id(self):
+    @staticmethod
+    def qa_zip(members):
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as archive:
-            archive.writestr("first.csv", self.csv_bytes)
-            archive.writestr("second.csv", self.csv_bytes)
+            for name, content in members.items():
+                archive.writestr(name, content)
+        return buffer.getvalue()
+
+    def test_zip_without_qa_content_rejects_import_before_batch_save(self):
+        for members in (
+            {"readme.txt": b"Instructions"},
+            {},
+            {"docs/": b"", "__MACOSX/qa.csv": self.csv_bytes, "image.png": b"image"},
+            {"empty.csv": b"title,content,questions\n"},
+            {"blank.csv": b"title,content,questions\nFAQ,   ,Question\n"},
+            {"a.csv": b"content\n[link](b.csv)\n", "b.csv": b"content\n[link](a.csv)\n"},
+        ):
+            source = self.source("qa.ZIP")
+            source.get_bytes.return_value = self.qa_zip(members)
+            with (
+                self.subTest(members=list(members)),
+                override("en"),
+                patch.object(
+                    self.creator, "_get_uploaded_files", return_value=(SimpleNamespace(file_size_limit=1), [source])
+                ),
+                patch.object(self.creator, "save_image") as save_image,
+                patch("knowledge.serializers.document.DocumentSerializers.Batch") as batch,
+            ):
+                with self.assertRaises(AppApiException) as raised:
+                    self.save({"file_id_list": [str(source.id)]})
+                self.assertEqual(raised.exception.code, 500)
+                self.assertIn("No valid QA files", str(raised.exception.message))
+                save_image.assert_not_called()
+                batch.assert_not_called()
+
+    def test_multipart_zip_without_qa_content_does_not_save_source(self):
+        file = ContentFile(self.qa_zip({"readme.txt": b"Instructions"}), name="qa.zip")
+        with patch("knowledge.serializers.document.File") as file_model:
+            with self.assertRaises(AppApiException):
+                self.creator.parse_qa_file(file)
+            file_model.assert_not_called()
+
+    def test_mixed_zip_imports_only_sheets_with_answers_and_allows_optional_questions(self):
+        workbook = openpyxl.Workbook()
+        workbook.active.append(["title", "content", "questions"])
+        sheet = workbook.create_sheet("Answers")
+        sheet.append(["title", "content", "questions"])
+        sheet.append(["FAQ", 0, None])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        archive = self.qa_zip({"readme.txt": b"Instructions", "docs/qa.xlsx": buffer.getvalue()})
+
+        documents = self.creator.parse_qa_file(ContentFile(archive, name="qa.zip"), source_file_id=uuid4())
+
+        self.assertEqual([doc["name"] for doc in documents], ["Answers"])
+        self.assertEqual(documents[0]["paragraphs"], [{"title": "FAQ", "content": "0", "problem_list": []}])
+
+    def test_zip_documents_share_uploaded_source_id(self):
+        archive = self.qa_zip({"first.csv": self.csv_bytes, "second.csv": self.csv_bytes})
         source_id = uuid4()
         with patch("knowledge.serializers.document.File") as file_model:
-            documents = self.creator.parse_qa_file(
-                ContentFile(buffer.getvalue(), name="qa.zip"), source_file_id=source_id
-            )
+            documents = self.creator.parse_qa_file(ContentFile(archive, name="qa.zip"), source_file_id=source_id)
             file_model.assert_not_called()
         self.assertEqual([doc["name"] for doc in documents], ["first.csv", "second.csv"])
         for document in documents:

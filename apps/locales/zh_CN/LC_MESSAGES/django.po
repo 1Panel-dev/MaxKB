@@ -5338,6 +5338,10 @@ msgstr "问题（可选，每个单元格一行）"
 msgid "knowledge id not exist"
 msgstr "知识库 ID 不存在"
 
+#: apps/common/handle/impl/qa/zip_parse_qa_handle.py:94
+msgid "No valid QA files found in the ZIP archive. Check the files and upload the archive again."
+msgstr "压缩包内未找到有效的 QA 问答文件，请检查文件后重新上传"
+
 #: apps/knowledge/serializers/document.py:1375
 msgid "No importable paragraphs found"
 msgstr "未找到可导入的分段"

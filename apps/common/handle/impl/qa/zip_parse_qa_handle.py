@@ -13,6 +13,7 @@ import zipfile
 
 from django.utils.translation import gettext_lazy as _
 
+from common.exception.app_exception import AppApiException
 from common.handle.base_parse_qa_handle import BaseParseQAHandle
 from common.handle.impl.qa.csv_parse_qa_handle import CsvParseQAHandle
 from common.handle.impl.qa.xls_parse_qa_handle import XlsParseQAHandle
@@ -49,9 +50,13 @@ def file_to_paragraph(file, save_inner_image):
     raise Exception(_("Unsupported file format"))
 
 
-def filter_image_file(result_list: list, image_list):
+def importable_documents(result_list: list, image_list):
     attachments = {image["source_file"] for image in image_list}
-    return [document for document in result_list if document.get("name") not in attachments]
+    return [
+        document
+        for document in result_list
+        if document["name"] not in attachments and any(row["content"].strip() for row in document["paragraphs"])
+    ]
 
 
 class ZipParseQAHandle(BaseParseQAHandle):
@@ -59,6 +64,7 @@ class ZipParseQAHandle(BaseParseQAHandle):
         buffer = get_buffer(file)
         bytes_io = io.BytesIO(buffer)
         result = []
+        pending_images = []
         # 打开zip文件
         with zipfile.ZipFile(bytes_io, "r") as zip_ref:
             # 获取压缩包中的文件名列表
@@ -71,9 +77,9 @@ class ZipParseQAHandle(BaseParseQAHandle):
                 with zip_ref.open(file) as f:
                     # 对文件内容进行处理
                     try:
-                        value = file_to_paragraph(f, save_image)
+                        value = file_to_paragraph(f, pending_images.extend)
                         if isinstance(value, list):
-                            result = [*result, *value]
+                            result.extend(value)
                         else:
                             result.append(value)
                     except Exception:
@@ -82,8 +88,11 @@ class ZipParseQAHandle(BaseParseQAHandle):
             image_list = []
             for document in result:
                 image_list.extend(rewrite_zip_links(document.get("name"), document.get("paragraphs", []), paths))
-            result = filter_image_file(result, image_list)
-            image_mode_list = []
+            result = importable_documents(result, image_list)
+            if not result:
+                raise AppApiException(
+                    500, _("No valid QA files found in the ZIP archive. Check the files and upload the archive again.")
+                )
             for image in image_list:
                 with zip_ref.open(image.get("source_file")) as f:
                     i = File(
@@ -91,8 +100,8 @@ class ZipParseQAHandle(BaseParseQAHandle):
                         file_name=os.path.basename(image.get("source_file")),
                         meta={"debug": False, "content": f.read()},
                     )
-                    image_mode_list.append(i)
-            save_image(image_mode_list)
+                    pending_images.append(i)
+            save_image(pending_images)
         return result
 
     def support(self, file, get_buffer):

@@ -5333,6 +5333,10 @@ msgstr "Question (optional, one per line in the cell)"
 msgid "knowledge id not exist"
 msgstr "knowledge id not exist"
 
+#: apps/common/handle/impl/qa/zip_parse_qa_handle.py:94
+msgid "No valid QA files found in the ZIP archive. Check the files and upload the archive again."
+msgstr "No valid QA files found in the ZIP archive. Check the files and upload the archive again."
+
 #: apps/knowledge/serializers/document.py:1375
 msgid "No importable paragraphs found"
 msgstr "No importable paragraphs found"
