@@ -5,7 +5,7 @@ from uuid import uuid4
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
 
-from application.models import Application, ApplicationFolder
+from application.models import Application, ApplicationFolder, ApplicationVersion
 from application.serializers.application import (
     ApplicationOperateSerializer,
     ApplicationSerializer,
@@ -318,7 +318,7 @@ class ApplicationWorkflowToolBindingTests(TestCase):
         self.auth.return_value = Auth({"USER:w:team"}, {})
         self.assert_edit_denied(work_flow={"nodes": [node]})
 
-    def test_saving_a_child_binding_does_not_grant_publish_or_runtime_access(self):
+    def test_saving_a_child_binding_does_not_grant_first_publish_or_runtime_access(self):
         child = self.child_id()
         original = self.graph(application_ids=[child])
         Application.objects.filter(pk=self.app.pk).update(work_flow=original)
@@ -332,6 +332,64 @@ class ApplicationWorkflowToolBindingTests(TestCase):
                 "APPLICATION", str(self.app.pk), [child], "team", {"workflow_user_id": self.actor["user_id"]}, None
             )
         self.assertEqual(error.exception.code, 403)
+
+    def publish_as_owner(self):
+        owner = User.objects.create(username="owner")
+        operate = ApplicationOperateSerializer(
+            data={**self.actor, "user_id": str(owner.pk), "application_id": str(self.app.pk)}
+        )
+        with patch.object(operate, "list_knowledge", return_value=[]):
+            operate.publish({"publish_name": "v1"})
+        self.auth.return_value = Auth({"USER:w:team"}, {})
+
+    def test_republish_keeps_the_same_ai_chat_child_but_not_a_moved_binding(self):
+        child = self.child_id()
+        graph = self.graph(application_ids=[child], prompt="Hello", dialogue_number=1, model_id_type="default")
+        graph["nodes"][0].update(x=1, y=1)
+        graph["nodes"][0]["properties"]["stepName"] = "Agent"
+        graph["nodes"].append(
+            {"id": "start-node", "type": "start-node", "x": 0, "y": 0, "properties": {"stepName": "Start"}}
+        )
+        Application.objects.filter(pk=self.app.pk).update(work_flow=graph)
+        self.publish_as_owner()
+
+        graph["nodes"][0]["properties"]["node_data"]["prompt"] = "Updated"
+        self.operate.edit({"work_flow": graph})
+        self.operate.publish({"publish_name": "v2"})
+        version = ApplicationVersion.objects.get(application=self.app, name="v2")
+        self.assertEqual(str(version.publish_user_id), self.actor["user_id"])
+        self.assertEqual(version.work_flow, graph)
+
+        # 其他编辑者已保存移动后的草稿，发布时仍需对照上一发布版本。
+        graph["nodes"][0]["id"] = "another"
+        Application.objects.filter(pk=self.app.pk).update(work_flow=graph)
+        with self.assertRaises(AppApiException) as error:
+            self.operate.publish({"publish_name": "v3"})
+        self.assertEqual(error.exception.code, 403)
+        self.assertEqual(ApplicationVersion.objects.filter(application=self.app).count(), 2)
+
+    def test_simple_republish_checks_added_child_and_workspace_of_retained_child(self):
+        existing, added = self.child_id(), self.child_id()
+        Application.objects.filter(pk=self.app.pk).update(type="SIMPLE", application_ids=[existing])
+        self.publish_as_owner()
+        self.operate.edit({"application_ids": [existing], "dialogue_number": 3})
+        self.operate.publish({"publish_name": "v2"})
+        version = ApplicationVersion.objects.get(application=self.app, name="v2")
+        self.assertEqual(version.application_ids, [existing])
+        self.assertEqual(version.dialogue_number, 3)
+
+        Application.objects.filter(pk=self.app.pk).update(application_ids=[existing, added])
+        with self.assertRaises(AppApiException) as error:
+            self.operate.publish({"publish_name": "v3"})
+        self.assertEqual(error.exception.code, 403)
+        with patch("application.serializers.application.get_authorized_application_ids", return_value=[added]) as check:
+            self.operate.publish({"publish_name": "v3"})
+        check.assert_called_once_with(self.actor["user_id"], "team", [added])
+        Application.objects.filter(pk=existing).update(workspace_id="other")
+        with self.assertRaises(AppApiException) as error:
+            self.operate.publish({"publish_name": "v4"})
+        self.assertEqual(error.exception.code, 403)
+        self.assertEqual(ApplicationVersion.objects.filter(application=self.app).count(), 3)
 
     def test_retained_child_must_still_exist_in_the_workspace(self):
         child = self.child_id()

@@ -294,7 +294,7 @@ def get_bound_application_ids(instance: Dict) -> List[str]:
 
 
 def _split_binding_ids(submitted, stored) -> tuple[set[str], set[str]]:
-    """只允许简易智能体和 AI 对话节点在原位置保留草稿已有的技能绑定。"""
+    """只允许简易智能体和 AI 对话节点在原位置保留已有的技能绑定。"""
     current = Counter(submitted)
     if not current:
         return set(), set()
@@ -362,7 +362,11 @@ def validate_bound_tool_permissions(
         )
         raise AppApiException(403, str(message))
 
-    added, retained = _split_binding_ids(_application_bindings(instance), _application_bindings(stored))
+    _validate_child_bindings(user_id, workspace_id, _application_bindings(instance), _application_bindings(stored))
+
+
+def _validate_child_bindings(user_id, workspace_id, submitted, stored):
+    added, retained = _split_binding_ids(submitted, stored)
     unauthorized_application_ids = set()
     if added:
         unauthorized_application_ids = added.difference(
@@ -379,6 +383,22 @@ def validate_bound_tool_permissions(
             application_ids=", ".join(sorted(unauthorized_application_ids)),
         )
         raise AppApiException(403, str(message))
+
+
+def _published_child_bindings(application):
+    # 发布前的草稿可能由其他人保存，只有同一智能体上一发布版本的原位绑定可以沿用。
+    previous = (
+        ApplicationVersion.objects.filter(application_id=application.pk)
+        .only("workspace_id", "type", "application_ids", "work_flow")
+        .order_by("-create_time")
+        .first()
+    )
+    if not previous or previous.workspace_id != application.workspace_id or previous.type != application.type:
+        return
+    if previous.type == ApplicationTypeChoices.SIMPLE:
+        yield from _application_bindings({"application_ids": previous.application_ids})
+    else:
+        yield from _application_bindings({"work_flow": previous.work_flow})
 
 
 def get_base_node_work_flow(work_flow):
@@ -1525,8 +1545,11 @@ class ApplicationOperateSerializer(serializers.Serializer):
             QuerySet(Application).filter(id=self.data.get("application_id"), workspace_id=workspace_id).first()
         )
         validate_application_models(application, stored_defaults=application.default_model_setting or {})
-        validate_application_bindings(
-            user_id, workspace_id, {"work_flow": application.work_flow, "application_ids": application.application_ids}
+        _validate_child_bindings(
+            user_id,
+            workspace_id,
+            _application_bindings({"work_flow": application.work_flow, "application_ids": application.application_ids}),
+            _published_child_bindings(application),
         )
         if application.type == ApplicationTypeChoices.WORK_FLOW:
             work_flow = application.work_flow
