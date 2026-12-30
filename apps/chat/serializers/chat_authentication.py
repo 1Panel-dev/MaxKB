@@ -87,12 +87,8 @@ class ChatAuthProfileSerializer(serializers.Serializer):
             }
             login_value = [value for value in login_value if value in available_types]
         configured_login_value = list(login_value)
-        if not application_access_token.authentication:
-            if "LOCAL" not in login_value:
-                login_value.insert(0, "LOCAL")
-        else:
-            if settings.edition == "CE":
-                login_value = ["LOCAL"]
+        if not application_access_token.authentication or settings.edition == "CE":
+            login_value = ["LOCAL"]
 
         application_setting_model = DatabaseModelManage.get_model("application_setting")
         application_setting = None
