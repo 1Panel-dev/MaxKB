@@ -29,6 +29,17 @@ function getLoginRoute(scope: string, to: RouteLocationNormalized) {
   return scope === PORTAL_AUTH_SCOPE ? { name: 'portal-login', query } : { name: 'chat-login', params: { accessToken: scope }, query }
 }
 
+/**
+ * 登录成功后的目标地址：指定对话改为当前智能体的新建对话，避免切换账号后打开不属于自己的会话。
+ * 其他地址不变，地址栏参数（如 mode=embed、接口传参）始终保留。
+ */
+export function getLoginSuccessRoute(redirect: string) {
+  const { name, path, params, query, hash } = chatRouter.resolve(redirect)
+  if (name === 'chat-home-detail') return { name: 'chat-home', params: { accessToken: params.accessToken }, query, hash }
+  if (name === 'portal-application-chat') return { name: 'portal-application', params: { applicationId: params.applicationId }, query, hash }
+  return { path, query, hash }
+}
+
 chatRouter.beforeEach(async (to) => {
   if (isUnknownPortalPath(to)) return { name: 'portal-home', replace: true }
 
@@ -37,12 +48,15 @@ chatRouter.beforeEach(async (to) => {
 
   const { auth } = useStore()
 
-  // 三方登录回调：后端重定向回本地址时通过 query 携带会话 token，这里保存后去掉 query 并跳回原地址
+  // 三方登录回调：后端重定向回本地址时通过 query 携带会话 token，这里保存后移除 token 并进入登录成功后的目标地址
   const callbackToken = typeof to.query.token === 'string' ? to.query.token : ''
   if (callbackToken) {
     const { token, redirect, ...query } = to.query
     auth.setToken(callbackToken, scope)
-    if (typeof redirect === 'string' && redirect.startsWith('/')) return { path: redirect, query, replace: true }
+    if (typeof redirect === 'string' && redirect.startsWith('/')) {
+      const successRoute = getLoginSuccessRoute(redirect)
+      return { ...successRoute, query: { ...successRoute.query, ...query }, replace: true }
+    }
     return scope === PORTAL_AUTH_SCOPE
       ? { name: 'portal-home', query, replace: true }
       : { name: 'chat-home', params: { accessToken: scope }, query, replace: true }

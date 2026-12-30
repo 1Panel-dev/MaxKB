@@ -133,7 +133,7 @@ Router base 优先读取 `window.MaxKB.prefix`（后端按 `CHAT_PATH` 替换）
 
 认证场景（scope）由路由决定：门户路由为 `PORTAL_AUTH_SCOPE`，单应用路由为其 accessToken。
 Chat 的第三方认证回跳若携带 `token`，守卫按目标认证场景保存后移除该参数，以替换导航进入
-`redirect` 指定的站内路径或场景首页。其余导航由 `chat/index.ts` 按以下流程处理：
+登录成功后的目标地址或场景首页。其余导航由 `chat/index.ts` 按以下流程处理：
 
 1. `/portal` 下未定义的子路径会被单应用路由匹配为 `accessToken = 'portal'`，重定向到 `portal-home`。
 2. 获取目标场景的认证前置配置（`AuthProfile`），与当前场景相同时复用。accessToken 无效、应用已停用或门户
@@ -141,7 +141,7 @@ Chat 的第三方认证回跳若携带 `token`，守卫按目标认证场景保�
    单应用认证前置配置的 `meta.is_publish` 为 false（应用未发布）时，同样在原地址展示服务不可用，登录页也不放行。
 3. 判断时只读取目标场景在本地存储中的 token，不切换 Store 的当前场景。
 4. 登录页始终放行：`enable_auth` 为 true 时必须登录；为 false 时匿名用户也可从账户菜单主动登录，
-   登录成功后回到 `redirect` 记录的原地址。
+   登录成功后按下述规则跳转，未登录直接返回时回到 `redirect` 记录的原地址。
 5. 进入登录页或已有可用 token 时，调用 `auth.activate()` 切换当前场景后放行。`enable_auth` 为 true 时，
    匿名认证颁发的 token（载荷 `login_type` 为 `ANNOTATION`，由 `isAnonymousToken` 判断）不可用，
    即使本地已保存也跳转登录页；该 token 保留在本地存储，登录时携带。
@@ -149,6 +149,10 @@ Chat 的第三方认证回跳若携带 `token`，守卫按目标认证场景保�
    token，后端据此沿用同一对话用户。401 时 token 只在 Store 中清除并标记为失效，本地存储保留以便
    重新认证时携带；退出登录才从本地存储删除。
 7. 否则跳转到对应登录页（`portal-login` 或 `chat-login`），并通过 `redirect` 查询参数保留原地址，同时透传客户端免登入口参数 `client`、`corpId`、`appId`。
+
+登录成功后的目标地址由 `getLoginSuccessRoute()` 根据 `redirect` 生成，登录页与第三方认证回跳共用：指定对话
+（`chat-home-detail`、`portal-application-chat`）改为当前智能体的新建对话（`chat-home`、`portal-application`），
+其他地址不变，地址栏参数始终保留。
 
 当前场景只在放行前切换，请求层直接读取 `auth.token`，导航未完成时不会带上目标场景的 token。
 

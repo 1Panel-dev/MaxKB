@@ -555,7 +555,7 @@ System 资源管理的修正内容与添加知识库选项仅包含当前智能�
   优先 requestAccess，错误码 103 或方法缺失时回退 requestAuthCode，再调用各入口 Store 的
   `loginWithLarkClient(code)`；SDK 不可用、授权失败或超时后恢复普通登录。
   Admin 登录成功使用替换导航进入工作空间首页，工作空间选择与权限回退见[路由规则](../router/ROUTE_README.md#workspace)。
-  Chat 登录成功使用替换导航，优先返回 `redirect` 记录的站内原地址，没有时进入对应场景首页。
+  Chat 登录成功使用替换导航，优先进入 `redirect` 记录的站内地址（指定对话改为当前智能体的新建对话），没有时进入对应场景首页。
 
 ### 历史对话列表
 

@@ -15,6 +15,7 @@ import LoginModePanel from '@/views/login/components/LoginModePanel.vue'
 import { hasLocalLoginMethod } from '@/views/login/constants'
 import { getDingTalkClientAuthCode } from '@/views/login/dingtalk-client-login'
 import { getLarkClientAuthCode } from '@/views/login/lark-client-login'
+import { getLoginSuccessRoute } from '@/router/chat'
 import { useStore } from '@/stores/chat'
 
 defineOptions({ name: 'ChatLogin' })
@@ -26,7 +27,6 @@ const router = useRouter()
 const { auth } = useStore()
 const unavailable = computed(() => auth.unavailablePath === route.fullPath)
 const isClientLoggingIn = ref(false)
-console.log(auth)
 const loginTitle = computed(() => {
   if (auth.isPortal) {
     return (auth.authProfile?.meta as PortalAuthProfileMeta | undefined)?.portal_name || t('portal.loginTitle')
@@ -101,10 +101,13 @@ const getLarkRedirectUri = () => {
   return `${window.location.origin}${CHAT_API_BASE_PATH}/auth/lark${queryString ? `?${queryString}` : ''}`
 }
 
-// 登录成功后回到守卫记录的原地址，没有时进入当前场景首页
-const getRedirectRoute = (): RouteLocationRaw => {
+// 守卫或账户菜单记录的站内原地址
+const getRedirectPath = () => {
   const { redirect } = route.query
-  if (typeof redirect === 'string' && redirect.startsWith('/')) return redirect
+  return typeof redirect === 'string' && redirect.startsWith('/') ? redirect : ''
+}
+
+const getHomeRoute = (): RouteLocationRaw => {
   if (auth.accessToken) return { name: 'chat-home', params: { accessToken: auth.accessToken } }
   return { name: 'portal-home' }
 }
@@ -129,7 +132,11 @@ const loginService: LoginService = {
   get wecomState() {
     return auth.accessToken ?? ''
   },
-  onLoginSuccess: () => router.replace(getRedirectRoute()),
+  // 登录成功后不回到指定对话，统一进入新建对话
+  onLoginSuccess: () => {
+    const redirectPath = getRedirectPath()
+    return router.replace(redirectPath ? getLoginSuccessRoute(redirectPath) : getHomeRoute())
+  },
 }
 // 客户端授权期间暂停普通登录，失败后恢复原登录方式。
 onBeforeMount(async () => {
@@ -167,7 +174,8 @@ const goBack = () => {
   if (enableAuth.value) {
     return
   }
-  router.replace(getRedirectRoute())
+  // 未登录直接返回时用户身份不变，仍回到原地址
+  router.replace(getRedirectPath() || getHomeRoute())
 }
 </script>
 
