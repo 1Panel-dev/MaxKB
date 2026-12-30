@@ -20,8 +20,8 @@ from common.constants.cache_version import Cache_Version
 
 
 class ChatHistory:
-    # 最近多少条历史进上下文（注意：若节点 dialogue_number 超过该值会喂不够）
-    LIMIT = 5
+    # 最近多少条历史进上下文，与历史记录配置的校验上限保持一致
+    LIMIT = 10
     TIMEOUT = 60 * 30
 
     def __init__(self, chat_id):
