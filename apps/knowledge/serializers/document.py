@@ -115,7 +115,7 @@ from knowledge.task.embedding import (
     tokenize_by_document,
     update_embedding_knowledge_id,
 )
-from knowledge.task.generate import generate_related_by_document_id
+from knowledge.task.generate import fail_generation_dispatch, generate_related_by_document_id
 from knowledge.web_assets import internalize_web_images
 from maxkb.const import PROJECT_DIR
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
@@ -2112,18 +2112,27 @@ class DocumentSerializers(serializers.Serializer):
             ListenerManagement.get_aggregation_document_status_by_query_set(
                 QuerySet(Document).filter(id__in=document_id_list)
             )()
-            try:
-                for document_id in document_id_list:
+            failed = False
+            for document_id in document_id_list:
+                try:
                     generate_related_by_document_id.delay(
                         document_id,
                         data["model_id"],
                         data["model_params_setting"],
                         data["prompt"],
-                        state_list,
+                        [State.PENDING.value],
                         knowledge_id=self.data["knowledge_id"],
                     )
-            except AlreadyQueued:
-                pass
+                except AlreadyQueued:
+                    continue
+                except Exception:
+                    fail_generation_dispatch(self.data["knowledge_id"], document_id)
+                    failed = True
+            if failed:
+                raise AppApiException(
+                    500,
+                    _("Some documents could not be queued for question generation. Please retry the failed documents."),
+                )
 
     class Tags(TagSerializers.Query):
         document_id = serializers.UUIDField(required=True, label=_("document id"))

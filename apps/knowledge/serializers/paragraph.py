@@ -688,6 +688,7 @@ class ParagraphSerializers(serializers.Serializer):
             delete_embedding_by_paragraph_ids(paragraph_id_list)
             return True
 
+        @transaction.atomic
         def batch_generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)

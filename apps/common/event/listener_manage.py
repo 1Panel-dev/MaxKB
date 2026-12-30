@@ -347,28 +347,32 @@ class ListenerManagement:
         return aggregation_document_status
 
     @staticmethod
-    def post_update_document_status(document_id, task_type: TaskType):
+    def post_update_document_status(document_id, task_type: TaskType, *, task_failed=False):
         _document = QuerySet(Document).filter(id=document_id).first()
         if _document is None:
             return
 
-        status = Status(_document.status)
-        if status[task_type] == State.REVOKE:
-            status[task_type] = State.REVOKED
+        current = Status(_document.status)[task_type]
+        paragraph_states = {
+            Status(item["status"])[task_type] for item in _document.status_meta.get("aggs", []) if item["count"] > 0
+        }
+        if current in (State.REVOKE, State.REVOKED):
+            state = State.REVOKED
+        elif task_failed or State.FAILURE in paragraph_states:
+            state = State.FAILURE
+        elif task_type == TaskType.GENERATE_PROBLEM and State.STARTED in paragraph_states:
+            state = State.STARTED
+        elif task_type == TaskType.GENERATE_PROBLEM and State.PENDING in paragraph_states:
+            state = State.PENDING
         else:
-            status[task_type] = State.SUCCESS
-        for item in _document.status_meta.get("aggs", []):
-            agg_status = item.get("status")
-            agg_count = item.get("count")
-            if Status(agg_status)[task_type] == State.FAILURE and agg_count > 0:
-                status[task_type] = State.FAILURE
-        ListenerManagement.update_status(QuerySet(Document).filter(id=document_id), task_type, status[task_type])
+            state = State.SUCCESS
+        ListenerManagement.update_status(QuerySet(Document).filter(id=document_id), task_type, state)
 
         ListenerManagement.update_status(
             QuerySet(Paragraph)
             .annotate(
                 reversed_status=Reverse("status"),
-                task_type_status=Substr("reversed_status", task_type.value, task_type.value),
+                task_type_status=Substr("reversed_status", task_type.value, 1),
             )
             .filter(task_type_status=State.REVOKE.value)
             .filter(document_id=document_id)

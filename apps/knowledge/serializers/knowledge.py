@@ -455,6 +455,7 @@ class KnowledgeSerializer(serializers.Serializer):
             except AlreadyQueued:
                 raise AppApiException(500, _("The task is being executed, please do not send it repeatedly."))
 
+        @transaction.atomic
         def generate_related(self, instance: Dict, with_valid=True):
             if with_valid:
                 self.is_valid(raise_exception=True)
@@ -478,10 +479,15 @@ class KnowledgeSerializer(serializers.Serializer):
             ListenerManagement.get_aggregation_document_status_by_knowledge_id(knowledge_id)()
             try:
                 generate_related_by_knowledge_id.delay(
-                    knowledge_id, data["model_id"], data["model_params_setting"], data["prompt"], state_list
+                    # 目标分段已从原始筛选状态切换到待处理。
+                    knowledge_id,
+                    data["model_id"],
+                    data["model_params_setting"],
+                    data["prompt"],
+                    [State.PENDING.value],
                 )
             except AlreadyQueued:
-                raise AppApiException(500, _("Failed to send the vectorization task, please try again later!"))
+                raise AppApiException(500, _("The task is being executed, please do not send it repeatedly."))
 
         def list_application(self, with_valid=True):
             if with_valid:

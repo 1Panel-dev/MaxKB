@@ -5609,6 +5609,9 @@ msgstr "%s 必須為布林值"
 msgid "Failed to send the vectorization task, please try again later!"
 msgstr "發送向量化任務失敗，請稍後再試！"
 
+msgid "Some documents could not be queued for question generation. Please retry the failed documents."
+msgstr "部分文件的產生問題任務提交失敗，請重試失敗的文件。"
+
 #: apps/knowledge/serializers/knowledge.py:858
 msgid "Hit handling method"
 msgstr "命中處理方式"
