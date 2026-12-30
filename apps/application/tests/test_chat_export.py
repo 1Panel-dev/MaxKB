@@ -117,6 +117,42 @@ class ChatExportToRowTests(SimpleTestCase):
         result = ApplicationChatQuerySerializers.to_row(self.make_row(details))
         self.assertEqual(result[4], "思考过程\n\n你好")
 
+    def test_tool_reply_list_answer_exports_as_json(self):
+        details = [
+            {
+                "type": "reply-node",
+                "content_type": "TOOL",
+                "answer": [{"id": "1", "name": "demo", "content": "ok"}],
+            }
+        ]
+
+        result = ApplicationChatQuerySerializers.to_row(self.make_row(details))
+
+        self.assertEqual(result[4], '[{"id": "1", "name": "demo", "content": "ok"}]')
+
+    def test_file_reply_list_answer_exports_as_json(self):
+        details = [
+            {
+                "type": "reply-node",
+                "content_type": "FILE",
+                "answer": [
+                    {
+                        "file_id": "file-1",
+                        "name": "report.pdf",
+                        "url": "./oss/file/file-1",
+                        "size": 128,
+                    }
+                ],
+            }
+        ]
+
+        result = ApplicationChatQuerySerializers.to_row(self.make_row(details))
+
+        self.assertEqual(
+            result[4],
+            '[{"file_id": "file-1", "name": "report.pdf", "url": "./oss/file/file-1", "size": 128}]',
+        )
+
     def test_empty_details(self):
         for details in ({}, None, []):
             result = ApplicationChatQuerySerializers.to_row(self.make_row(details))
