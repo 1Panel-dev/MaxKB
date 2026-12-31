@@ -20,7 +20,7 @@ from rest_framework import serializers
 from application.workflow.common import WorkflowType
 from application.workflow.i_node import INode
 from common.chunk import text_to_chunk
-from common.utils.common import bulk_create_in_batches, filter_special_character
+from common.utils.common import bulk_create_in_batches
 from knowledge.models import (
     ContentOrigin,
     Document,
@@ -35,6 +35,7 @@ from knowledge.models import (
 from knowledge.serializers.common import ProblemParagraphManage, ProblemParagraphObject
 from knowledge.serializers.document import DocumentNameField, DocumentSerializers, build_document_meta
 from knowledge.serializers.document_strategy import DocumentStrategySerializer
+from knowledge.serializers.paragraph import NullCharacterStrippedCharField
 from knowledge.services.document_name import imported_document_name
 from knowledge.services.document_strategy import (
     document_source_hash,
@@ -47,15 +48,17 @@ from knowledge.services.workflow_sync_source import DOCUMENT_IDENTITY_FIELDS
 
 
 class ParagraphInstanceSerializer(serializers.Serializer):
-    content = serializers.CharField(
+    content = NullCharacterStrippedCharField(
         required=True, label=_("content"), max_length=102400, min_length=1, allow_null=True, allow_blank=True
     )
-    title = serializers.CharField(
+    title = NullCharacterStrippedCharField(
         required=False, max_length=256, label=_("section title"), allow_null=True, allow_blank=True
     )
-    problem_list = serializers.ListField(required=False, child=serializers.CharField(required=False, allow_blank=True))
+    problem_list = serializers.ListField(
+        required=False, child=NullCharacterStrippedCharField(required=False, allow_blank=True)
+    )
     is_active = serializers.BooleanField(required=False, label=_("Is active"))
-    chunks = serializers.ListField(required=False, child=serializers.CharField(required=True))
+    chunks = serializers.ListField(required=False, child=NullCharacterStrippedCharField(required=True))
 
 
 class TagInstanceSerializer(serializers.Serializer):
@@ -94,21 +97,17 @@ class KnowledgeWriteNodeParamSerializer(serializers.Serializer):
 
 
 def get_paragraph_problem_model(knowledge_id: str, document_id: str, instance: Dict):
-    content = filter_special_character(instance.get("content"))
+    content = instance["content"]
+    chunks = instance.get("chunks")
+    if chunks is None:
+        chunks = text_to_chunk(content, instance.get("child_length", 256))
     paragraph = Paragraph(
         id=uuid.uuid7(),
         document_id=document_id,
         content=content,
         knowledge_id=knowledge_id,
         title=instance.get("title") if "title" in instance else "",
-        chunks=[
-            filter_special_character(c)
-            for c in (
-                instance.get("chunks")
-                if "chunks" in instance
-                else text_to_chunk(content, instance.get("child_length", 256))
-            )
-        ],
+        chunks=chunks,
         origin=instance.get("origin", ContentOrigin.SYNCED),
         source_key=instance.get("source_key", ""),
         source_hash=instance.get("source_hash", ""),
@@ -158,7 +157,6 @@ def get_document_paragraph_model(knowledge_id: str, instance: Dict):
         [
             {
                 **paragraph,
-                "content": filter_special_character(paragraph.get("content")),
                 "origin": ContentOrigin.SYNCED,
                 "child_length": strategy["split"]["child_length"],
             }

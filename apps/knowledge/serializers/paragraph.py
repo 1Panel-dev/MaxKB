@@ -62,10 +62,11 @@ def _lock_paragraph_documents(*document_ids):
 
 
 class NullCharacterStrippedCharField(serializers.CharField):
-    def to_internal_value(self, data):
+    def run_validation(self, data=serializers.empty):
+        # CharField checks allow_blank before calling to_internal_value.
         if isinstance(data, str):
             data = data.replace("\x00", "")
-        return super().to_internal_value(data)
+        return super().run_validation(data)
 
 
 class ParagraphSerializer(serializers.ModelSerializer):

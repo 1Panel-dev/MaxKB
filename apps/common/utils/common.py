@@ -516,16 +516,6 @@ def filter_workspace(query_list):
     return [q for q in query_list if q.name != "workspace_id"]
 
 
-def filter_special_character(_str):
-    """
-    过滤特殊字符
-    """
-    s_list = ["\\u0000"]
-    for t in s_list:
-        _str = _str.replace(t, "")
-    return _str
-
-
 def is_valid_uuid(uuid_string):
     """判断字符串是否为有效的UUID"""
     try:
