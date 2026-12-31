@@ -21,7 +21,7 @@ from rest_framework.request import Request
 from rest_framework.views import APIView
 from common.bus import emit
 from application.api.application_api import SpeechToTextAPI, TextToSpeechAPI
-from application.models import ChatUserType, ChatSourceChoices, ApplicationAccessToken, Chat, ChatRecord
+from application.models import ChatUserType, ChatSourceChoices, ApplicationAccessToken, Chat
 from chat.api.chat_api import ChatAPI
 from chat.api.chat_authentication_api import ChatAuthenticationAPI, ChatAuthenticationProfileAPI, ChatOpenAPI, OpenAIAPI
 from chat.serializers.chat import (
@@ -313,15 +313,9 @@ class ResumeStreamView(APIView):
     )
     @has_permissions(ChatPermissionConstants.get_aggregate_permissions())
     def post(self, request: Request, application_id: str, chat_id: str, chat_record_id: str):
-        # 对话端只能续传当前对话用户在该应用下的会话记录
-        if not ChatRecord.objects.filter(
-            id=chat_record_id,
-            chat_id=chat_id,
-            chat__application_id=application_id,
-            chat__chat_user_id=str(request.user.id),
-        ).exists():
-            raise AppApiException(500, _("Conversation does not exist"))
-        return ResumeSerializers(data={"chat_id": chat_id, "chat_record_id": chat_record_id}).resume(request)
+        return ResumeSerializers(
+            data={"application_id": application_id, "chat_id": chat_id, "chat_record_id": chat_record_id}
+        ).resume(request, not_found_message=_("Conversation does not exist"))
 
 
 class CaptchaView(APIView):

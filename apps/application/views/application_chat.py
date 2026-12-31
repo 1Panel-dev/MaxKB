@@ -234,7 +234,14 @@ class ResumeStreamView(APIView):
         RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
     )
     def post(self, request: Request, workspace_id: str, application_id: str, chat_id: str, chat_record_id: str):
-        return ResumeSerializers(data={"chat_id": chat_id, "chat_record_id": chat_record_id}).resume(request)
+        return ResumeSerializers(
+            data={
+                "workspace_id": workspace_id,
+                "application_id": application_id,
+                "chat_id": chat_id,
+                "chat_record_id": chat_record_id,
+            }
+        ).resume(request)
 
 
 class DebugHistoricalConversation(APIView):

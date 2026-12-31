@@ -810,14 +810,28 @@ class _ResumeStopped(Exception):
 
 
 class ResumeSerializers(serializers.Serializer):
+    workspace_id = serializers.CharField(required=False)
+    application_id = serializers.UUIDField(required=True)
     chat_id = serializers.UUIDField(required=True)
     chat_record_id = serializers.UUIDField(required=True)
 
-    def resume(self, request):
+    def resume(self, request: Request, *, not_found_message=_("Chat record not found")):
         self.is_valid(raise_exception=True)
-        chat_record_id = self.data.get("chat_record_id")
-        mq = get_message_queue()
+        chat_record_id = self.data["chat_record_id"]
+        records = ChatRecord.objects.filter(
+            id=chat_record_id,
+            chat_id=self.data["chat_id"],
+            chat__application_id=self.data["application_id"],
+            chat__chat_user_id=str(request.user.id),
+            chat__chat_user_type=request.user.type,
+        )
+        if "workspace_id" in self.data:
+            records = records.filter(chat__application__workspace_id=self.data["workspace_id"])
+        # 工作流运行前已创建占位记录，访问队列或占用续传名额前必须先校验归属。
+        if not records.exists():
+            return result.error(not_found_message)
 
+        mq = get_message_queue()
         start_id = self._resolve_start_id(request)
 
         is_running = mq.exists(chat_record_id) and not mq.is_done(chat_record_id)
@@ -826,9 +840,10 @@ class ResumeSerializers(serializers.Serializer):
             slot = ResumeSlot(chat_record_id)
             generator = self._stream_from_queue(mq, chat_record_id, start_id, slot)
         else:
-            chat_record = ChatRecord.objects.filter(id=chat_record_id).first()
-            if not chat_record:
-                return result.error(_("Chat record not found"))
+            # 判断队列状态后再读消息，避免漏掉归属校验期间刚落库的回答。
+            chat_record = records.only("messages").first()
+            if chat_record is None:
+                return result.error(not_found_message)
             generator = self._stream_from_db(chat_record, start_id)
 
         response = StreamingHttpResponse(
