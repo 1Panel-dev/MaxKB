@@ -6,7 +6,6 @@ from rest_framework.views import APIView
 
 from common.auth import TokenAuth
 from common.auth.authentication import has_permissions
-from common.auth.constants.compare_constants import CompareConstants
 from common.auth.constants.permission_constants import PermissionConstants
 from common.auth.constants.role_constants import RoleConstants
 from common.auth.struct.aggregate_permission import ViewPermission
@@ -112,16 +111,6 @@ class FolderView(APIView):
             lambda r, kwargs: PermissionConstants[
                 f"{kwargs.get('source')}_FOLDER_EDIT"
             ].get_workspace_permission_workspace_manage_role(),
-            ViewPermission(
-                [RoleConstants.USER.get_workspace_role()],
-                [
-                    lambda r, kwargs: PermissionConstants[kwargs.get("source")]._build_workspace_permission(
-                        resource_id_key="folder_id"
-                    )(r, **kwargs)
-                ],
-                compare=CompareConstants.AND,
-            ),
-            RoleConstants.USER.get_workspace_role(),
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
         )
         @log(
@@ -174,16 +163,6 @@ class FolderView(APIView):
             lambda r, kwargs: PermissionConstants[
                 f"{kwargs.get('source')}_FOLDER_DELETE"
             ].get_workspace_permission_workspace_manage_role(),
-            ViewPermission(
-                [RoleConstants.USER.get_workspace_role()],
-                [
-                    lambda r, kwargs: PermissionConstants[kwargs.get("source")]._build_workspace_permission(
-                        resource_id_key="folder_id"
-                    )(r, **kwargs)
-                ],
-                compare=CompareConstants.AND,
-            ),
-            RoleConstants.USER.get_workspace_role(),
             RoleConstants.WORKSPACE_MANAGE.get_workspace_role(),
         )
         @log(
