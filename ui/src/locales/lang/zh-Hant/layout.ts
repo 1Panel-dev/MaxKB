@@ -38,7 +38,7 @@ export default {
     neverExpires: '永不過期',
     daysValid: '天有效',
   },
-  copyright: '版權所有 © 2014-2026 杭州飛致雲信息科技有限公司',
+  copyright: '版權所有 © 2014-2027 杭州飛致雲信息科技有限公司',
   userManualUrl: 'https://docs.fit2cloud.com/maxkb/',
   forumUrl: 'https://github.com/1Panel-dev/MaxKB/discussions',
 }
