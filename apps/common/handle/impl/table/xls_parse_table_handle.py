@@ -3,7 +3,7 @@ import traceback
 
 import xlrd
 
-from common.handle.base_parse_table_handle import BaseParseTableHandle
+from common.handle.base_parse_table_handle import BaseParseTableHandle, dedupe_headers
 from common.utils.logger import maxkb_logger
 
 
@@ -26,7 +26,7 @@ class XlsParseTableHandle(BaseParseTableHandle):
                 merged_cells = sheet.merged_cells
                 paragraphs = []
                 # 获取第一行作为标题行
-                headers = [sheet.cell_value(0, col_idx) for col_idx in range(sheet.ncols)]
+                headers = dedupe_headers([sheet.cell_value(0, col_idx) for col_idx in range(sheet.ncols)])
                 # 从第二行开始遍历每一行（跳过标题行）
                 for row_idx in range(1, sheet.nrows):
                     fields = []
