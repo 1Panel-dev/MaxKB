@@ -89,7 +89,7 @@ docker run -d --name=maxkb --restart=always -p 8080:8080 -v C:/maxkb:/opt/maxkb 
 
 ## License
 
-Copyright (c) 2014-2026 飞致云 FIT2CLOUD, All rights reserved.
+Copyright (c) 2014-2027 飞致云 FIT2CLOUD, All rights reserved.
 
 Licensed under The GNU General Public License version 3 (GPLv3)  (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at
 
