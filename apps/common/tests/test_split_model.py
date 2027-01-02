@@ -98,6 +98,17 @@ class MarkdownHeadingBoundaryTests(SimpleTestCase):
                     full_title[255:] + f"\n{body}\n" + full_title[255:] + "\n第二节",
                 )
 
+    def test_heading_keeps_its_own_special_characters(self):
+        self.assertEqual(
+            self.split("# C# 与 F#\n正文\n## Issue #12\n说明\n# C:\\software\n路径\n# 结尾 #\n内容"),
+            [
+                {"title": "C# 与 F#", "content": "正文"},
+                {"title": "C# 与 F#  Issue #12", "content": "说明"},
+                {"title": "C:\\software", "content": "路径"},
+                {"title": "结尾", "content": "内容"},
+            ],
+        )
+
     def test_custom_capture_patterns_use_the_matched_group_position(self):
         result = SplitModel([r"(?m)^Section: (.+)$"], with_filter=False).parse(
             "Heading appears in this introduction.\nSection: Heading\nBody"

@@ -488,12 +488,15 @@ class SplitModel:
     @staticmethod
     def filter_title_special_characters(paragraph: Dict):
         title = paragraph.get("title") if "title" in paragraph else ""
+        title = title_marker_pattern.sub("", title)
         for title_special_characters in title_special_characters_list:
             title = title.replace(title_special_characters, "")
         return {**paragraph, "title": title}
 
 
-title_special_characters_list = ["#", "\n", "\r", "\\s"]
+title_special_characters_list = ["\n", "\r"]
+# 只去掉标题标记(开头的#,以及多级标题拼接后独立的#),保留标题文字中的#,例如 C#
+title_marker_pattern = re.compile(r"^\s*#+|(?<=\s)(?:##+|#(?=\s|$))")
 
 default_split_pattern = {
     "md": [
